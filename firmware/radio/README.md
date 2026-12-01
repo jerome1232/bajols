@@ -4,7 +4,7 @@ Build this sketch for two classic ESP32 Dev Modules with SparkFun 915 MHz
 RFM69HCW breakouts. The default build is the USB shore adapter. The buoy build
 forwards to a 3.3 V UART connected to the full-duplex tether transceiver.
 For direct actuator checks, start with the
-[Mega USB serial bench build](../../BUILD_AND_PROVISION.md#mega-compile-and-upload-with-actuator-writes).
+[Mega USB serial bench build](../BUILD_AND_PROVISION.md#mega-compile-and-upload-with-actuator-writes).
 
 | Radio signal | ESP32 GPIO |
 |---|---|
@@ -24,18 +24,18 @@ data port. Both serial links use 115200 baud, 8N1, without flow control.
 ## Build
 
 Install Arduino-ESP32 3.3.9 using the
-[firmware toolchain instructions](../../BUILD_AND_PROVISION.md). From the repo
+[firmware toolchain instructions](../BUILD_AND_PROVISION.md). From the repo
 root, run the following commands.
 
 ```sh
 arduino-cli lib install RFM69_LowPowerLab@1.6.0
 
 arduino-cli compile -b esp32:esp32:esp32 --libraries firmware/Libraries \
-  --output-dir /tmp/bajols-rf-shore firmware/Experimental/BcpRadioBridge
+  --output-dir /tmp/bajols-rf-shore firmware/radio
 
 arduino-cli compile -b esp32:esp32:esp32 --libraries firmware/Libraries \
   --build-property 'build.extra_flags=-DBAJOLS_RF_BUOY=1' \
-  --output-dir /tmp/bajols-rf-buoy firmware/Experimental/BcpRadioBridge
+  --output-dir /tmp/bajols-rf-buoy firmware/radio
 ```
 
 Flash the corresponding build to each ESP32. In the serial YAML, set `port` to
@@ -44,7 +44,7 @@ BCP vehicle or test peer. Select the file with **Load YAML…** before connectin
 For a USB-to-USB transport check with actuators disabled, wire the buoy's UART to a 3.3 V USB-UART
 adapter with TX/RX crossed and common ground, then attach a BCP test peer to
 that port. For a tethered Mega, build its vehicle firmware with
-[`BAJOLS_BCP_USE_SERIAL1`](../../BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether)
+[`BAJOLS_BCP_USE_SERIAL1`](../BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether)
 and connect Serial1 to the vehicle-side line transceiver.
 
 ## RF transport
@@ -72,4 +72,4 @@ plaintext and provides no peer authentication. The network ID and CRC are
 for packet filtering and error detection. Select the operating profile for the
 region and deployment before field use.
 
-See the [buoy and tether wiring guide](../../../Documentation/Wiring/RF_BUOY_TETHER.md).
+See the [buoy and tether wiring guide](../../Documentation/Wiring/RF_BUOY_TETHER.md).

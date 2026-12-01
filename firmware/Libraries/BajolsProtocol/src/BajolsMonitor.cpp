@@ -70,7 +70,7 @@ bool MonitoringRuntime::Begin() {
     return false;
   }
   begun_ = true;
-  if ((telemetry_mask_ & ~255UL) != 0 || !journal_.BeginBoot()) {
+  if ((telemetry_mask_ & ~kSupportedMeasurementBits) != 0 || !journal_.BeginBoot()) {
     failed_ = true;
   }
   return !failed_;
@@ -108,6 +108,7 @@ void MonitoringRuntime::Step(BytePort& port, MillisecondClock& clock) {
     telemetry_sent_at_ = now;
     Telemetry aged = telemetry_;
     uint32_t elapsed = now - telemetry_at_;
+    // Every publication includes time spent waiting since acquisition.
     for (uint8_t i = 0; i < aged.count; ++i) {
       uint16_t age = aged.records[i].sample_age_ms;
       if (age != kUnknownAgeMs) {
@@ -132,11 +133,12 @@ bool MonitoringRuntime::SetTelemetry(const Telemetry& telemetry, uint32_t now) {
     return false;
   }
   for (uint8_t i = 0; i < telemetry.count; ++i) {
-    uint8_t id = static_cast<uint8_t>(telemetry.records[i].measurement_id);
-    if (id < 1 || id > 8 || (telemetry_mask_ & (1UL << (id - 1))) == 0) {
+    const auto id = telemetry.records[i].measurement_id;
+    if ((telemetry_mask_ & MeasurementBit(id)) == 0) {
       return false;
     }
   }
+  // The codec also checks duplicates, flags and limits before snapshot replacement.
   Packet packet = {};
   packet.header.type = MessageType::kTelemetry;
   packet.message.telemetry = telemetry;

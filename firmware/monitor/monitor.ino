@@ -21,7 +21,8 @@
 
 static_assert(
     BAJOLS_MONITOR_EEPROM_BASE >= 0 &&
-        BAJOLS_MONITOR_EEPROM_BASE <= bajols::bcp::kBoardStorageCapacity - 192,
+        BAJOLS_MONITOR_EEPROM_BASE <= bajols::bcp::kBoardStorageCapacity -
+                                          bajols::bcp::IdentityJournal::kWindowSize,
     "Journal window must fit board storage; ESP32 logical base is zero.");
 static_assert(BAJOLS_MONITOR_WRITE_TIMEOUT_MS > 0 &&
                   BAJOLS_MONITOR_WRITE_TIMEOUT_MS < 32768,

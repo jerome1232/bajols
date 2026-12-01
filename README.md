@@ -5,7 +5,7 @@ Experimental firmware and a desktop ground station for a remotely controlled sub
 ## 1. Bench test actuators over USB serial
 
 Start with a **Mega 2560** connected directly to the ground station by USB. Use a dry
-bench with the propeller removed. The opt-in `TelemetryProof` bench build drives
+bench with the propeller removed. The opt-in vehicle bench build drives
 the rudder, dive plane and unloaded motor. It limits motor PWM to 20% and holds
 the ballast outputs off.
 
@@ -25,7 +25,7 @@ the ballast outputs off.
 
 Build a shore adapter and a buoy bridge using two classic ESP32 Dev Modules and two
 915 MHz RFM69HCW breakouts. Start with the transport checks using an actuator-disabled
-BCP peer. [Bridge builds and bench setup](firmware/Experimental/BcpRadioBridge/README.md#build)
+BCP peer. [Bridge builds and bench setup](firmware/radio/README.md#build)
 
 For a tethered Mega bench test, rebuild the vehicle firmware with
 `BAJOLS_BCP_USE_SERIAL1` and connect the Mega’s Serial1 to the buoy through the
@@ -35,9 +35,9 @@ full-duplex RS-422 tether. In the ground-station YAML, change the port to the
 
 ## Other builds and references
 
-- [Vehicle firmware build modes](firmware/Experimental/TelemetryProof/README.md#build-modes)
-  cover actuator-disabled Mega/ESP32 monitoring, synthetic telemetry and the legacy
-  FlySky experiment.
+- [Vehicle firmware build modes](firmware/vehicle/README.md#build-modes)
+  cover actuator-disabled Mega/ESP32 monitoring, synthetic telemetry and Mega
+  bench actuator control.
 - [Ground-station simulator](groundstation/README.md#operate-the-simulator) exercises
   BCP sessions and controls without vehicle hardware.
 - [BCP v1 draft](protocol/BCP_V1_DRAFT.md), [firmware protocol library](firmware/Libraries/BajolsProtocol/README.md)

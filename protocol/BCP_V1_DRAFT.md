@@ -480,6 +480,9 @@ estimated and sensor-fault conditions; bit positions are defined in section 12.
 | `0x06` | Pitch | centidegrees |
 | `0x07` | Roll | centidegrees |
 | `0x08` | Water temperature | millidegrees Celsius |
+| `0x09` | Battery current, positive on discharge | mA |
+| `0x0A` | Net battery charge used since onboard counter reset | mAh |
+| `0x0B` | Battery energy used since onboard counter reset (discharge-only operation) | mWh |
 
 Heading reference, attitude coordinate convention and physical validity ranges
 are defined in section 12. Existing simulated/uncalibrated data cannot be
@@ -601,7 +604,7 @@ Agreed bit assignments (unlisted bits reserved):
 |---|---|
 | Arming blockers | 0 no owner; 1 stale/unavailable owner; 2 non-neutral input; 3 neutral hold incomplete; 4 command-loss latch; 5 emergency latch; 6 blocking fault; 7 required subsystem unavailable; 8 arm action must reset; 9 fault-failsafe latch |
 | Supported systems | 0 emergency evacuation; 1 neutral seeking; 2 positive seeking; 3 negative seeking; 4 object reporting |
-| Supported telemetry | Bit `measurement_id - 1` for IDs 1 through 8 |
+| Supported telemetry | Bit `measurement_id - 1` for IDs 1 through 11 |
 | Active restrictions | 0 depth limit active; 1 depth unavailable; 2 downward control inhibited |
 | Telemetry quality | 0 valid; 1 simulated; 2 estimated; 3 sensor fault |
 

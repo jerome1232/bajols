@@ -10,22 +10,30 @@ constexpr uint8_t kOwnerPin = 28;
 constexpr uint8_t kStopPin = 29;
 constexpr uint8_t kResetPin = 30;
 
+constexpr uint32_t kFullDutyTicks = 4096;
 constexpr uint16_t kMaxMotorTicks =
     819;  // At most 20% of the 4096-count period.
-constexpr int16_t kFullEffort = 1000;
+#ifndef BAJOLS_FULL_DUTY_RPM
+#define BAJOLS_FULL_DUTY_RPM 3000
+#endif
+static_assert(BAJOLS_FULL_DUTY_RPM > 0 && BAJOLS_FULL_DUTY_RPM <= 1000000,
+              "Set a positive full-duty RPM estimate.");
 constexpr uint32_t kResetDebounceMs = 25;
 constexpr uint32_t kShieldCheckIntervalMs = 50;
 
 uint16_t ServoPulse(int16_t effort, uint16_t minimum_us,
                     uint16_t maximum_us) {
-  const int32_t span = effort < 0 ? legacy::kServoCenterUs - minimum_us
-                                  : maximum_us - legacy::kServoCenterUs;
-  return legacy::kServoCenterUs + span * effort / kFullEffort;
+  // Use the configured endpoint for each side, since travel may be asymmetric.
+  const int32_t span = effort < 0
+      ? legacy::kServoCenterUs - minimum_us
+      : maximum_us - legacy::kServoCenterUs;
+  return legacy::kServoCenterUs + span * effort / bcp::kFullEffort;
 }
 
 }  // namespace
 
 void BenchHardware::Begin() {
+  // Open contacts read high. An open or broken stop loop asserts stop.
   pinMode(kOwnerPin, INPUT_PULLUP);
   pinMode(kStopPin, INPUT_PULLUP);
   pinMode(kResetPin, INPUT_PULLUP);
@@ -49,6 +57,7 @@ bool BenchHardware::ReadReset(bool permitted, uint32_t now) {
     return false;
   }
   if (released) {
+    // A stable release is required before a press can request a reset.
     reset_ready_ = true;
     return false;
   }
@@ -69,10 +78,18 @@ void BenchHardware::ReadInputs(bcp::MonitoringRuntime& runtime, uint32_t now) {
   if (runtime.SetBenchInputs(pc_selected, stop_asserted, reset, now)) {
     stop_during_boot_ = false;
   } else {
+    // Until the runtime is ready, retain any stop seen during startup.
     stop_during_boot_ |= stop_open;
     reset_ready_ = false;
     reset_changed_at_ = now;
   }
+}
+
+int32_t BenchHardware::EstimatedRpm() const {
+  // This reports a duty-based estimate. It does not read shaft speed.
+  const uint32_t scaled_rpm =
+      static_cast<uint32_t>(actuators_.MotorLevel()) * BAJOLS_FULL_DUTY_RPM;
+  return (scaled_rpm + kFullDutyTicks / 2) / kFullDutyTicks;
 }
 
 void BenchHardware::Apply(const bcp::ControlOutputs& outputs) {
@@ -82,16 +99,16 @@ void BenchHardware::Apply(const bcp::ControlOutputs& outputs) {
     actuators_.CheckShield();
   }
 
-  const uint16_t magnitude = outputs.forward < 0 ? -outputs.forward
-                                                  : outputs.forward;
+  const uint16_t magnitude =
+      outputs.forward < 0 ? -outputs.forward : outputs.forward;
   const uint16_t ticks =
-      static_cast<uint32_t>(magnitude) * kMaxMotorTicks / kFullEffort;
+      static_cast<uint32_t>(magnitude) * kMaxMotorTicks / bcp::kFullEffort;
   if (ticks == 0) {
     actuators_.DisableMotor();
   } else {
-    actuators_.SetMotor(outputs.forward > 0 ? legacy::Direction::kForward
-                                           : legacy::Direction::kBackward,
-                        ticks);
+    const auto direction = outputs.forward > 0 ? legacy::Direction::kForward
+                                               : legacy::Direction::kBackward;
+    actuators_.SetMotor(direction, ticks);
   }
   actuators_.SetSurfaces(
       ServoPulse(outputs.yaw, legacy::kRudderMinUs, legacy::kRudderMaxUs),

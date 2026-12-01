@@ -34,11 +34,12 @@ jobs:
           if [[ '${{ matrix.mode }}' == 'demo-writable' ]]; then
             build_flags=(--build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=3000 -DBAJOLS_BCP_DEMO_TELEMETRY')
           fi
-          arduino-cli compile --fqbn esp32:esp32:esp32 --libraries firmware/Libraries "${build_flags[@]}" firmware/Experimental/TelemetryProof
+          arduino-cli compile --fqbn esp32:esp32:esp32 --libraries firmware/Libraries "${build_flags[@]}" firmware/vehicle
       - name: Compile portable fixtures and monitoring target
         if: matrix.mode == 'read-only'
         shell: bash
         run: |
-          for sketch in BcpCodecCheck BcpSessionCheck BcpSerialCheck BcpStorageCheck BcpMonitor; do
-            arduino-cli compile --fqbn esp32:esp32:esp32 --libraries firmware/Libraries "firmware/Experimental/$sketch"
+          for sketch in BcpCodecCheck BcpSessionCheck BcpSerialCheck BcpStorageCheck; do
+            arduino-cli compile --fqbn esp32:esp32:esp32 --libraries firmware/Libraries "firmware/tests/sketches/$sketch"
           done
+          arduino-cli compile --fqbn esp32:esp32:esp32 --libraries firmware/Libraries firmware/monitor

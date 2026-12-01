@@ -18,7 +18,7 @@ PC ownership on the Mega, then follow the bench arming sequence in the build gui
 
 For the RFM69HCW bridge, set the serial YAML’s `port` to the shore ESP32’s USB
 serial port and keep `expected_vehicle_id` set to the provisioned BCP peer’s ID.
-Load the YAML before connecting. [Radio bridge builds and bench setup](../firmware/Experimental/BcpRadioBridge/README.md#build) · [RF and tether wiring](../Documentation/Wiring/RF_BUOY_TETHER.md)
+Load the YAML before connecting. [Radio bridge builds and bench setup](../firmware/radio/README.md#build) · [RF and tether wiring](../Documentation/Wiring/RF_BUOY_TETHER.md)
 
 ## Build, test and run
 
@@ -103,7 +103,8 @@ session. It has no durable emergency-latch storage across application restarts.
 ## Dashboard layout and depth indicator
 
 Use the **Theme** picker beside the connection controls to switch between
-**Modern**, **Green CRT**, and **Amber CRT**. The CRT themes use system
+**Modern**, **Green CRT**, and **Amber CRT**. The app restores your selected
+theme on startup. The CRT themes use system
 monospace text, square panels, and a pixelated attitude display with scanlines.
 The app starts in **Modern** each time.
 
@@ -186,7 +187,12 @@ previous configuration stays active. To switch files during a session, press
 **Disconnect** first. For simulator use, save a local copy of the
 [example simulator YAML](Bajols.GroundStation/station.yaml).
 
-You can also supply a file at startup with `--config`. For a source checkout,
+The app remembers your last successfully loaded YAML file and reloads it on
+startup. Press **Connect** to start a session. If the file was moved or no longer
+validates, select a replacement with **Load YAML…**.
+
+You can override the remembered file at startup with `--config`. A successful
+load becomes the new remembered file. For a source checkout,
 run the following from `groundstation/`. For an installed Linux build, run
 `bajols-groundstation --config /path/to/station.yaml`.
 
@@ -198,9 +204,9 @@ Schema 1 selects `transport: simulator` or `transport: serial`. Serial also requ
 an explicit port (such as `/dev/ttyACM0` or `COM3`) and the actual provisioned
 32-hex-character vehicle ID; the simulator ID cannot be used for serial. Baud is
 fixed at the BCP v1 115200/8N1 profile. This adapter requires BCP firmware/another BCP
-peer. The default `TelemetryProof` build now integrates BCP without actuator
+peer. The default vehicle build now integrates BCP without actuator
 support; it requires verified writable startup before establishing a session.
-See [vehicle integration](../firmware/Experimental/TelemetryProof/README.md) and
+See [vehicle integration](../firmware/vehicle/README.md) and
 [the Mega/ESP32 build and provisioning guide](../firmware/BUILD_AND_PROVISION.md).
 Its default unavailable instrument reports are not live sensor readings; an
 optional firmware demo explicitly marks synthetic readings. Missing movement

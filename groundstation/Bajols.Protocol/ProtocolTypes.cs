@@ -688,7 +688,16 @@ public enum MeasurementId : byte
     /// <summary>
     /// Water temperature in millidegrees Celsius.
     /// </summary>
-    WaterTemperature
+    WaterTemperature,
+
+    /// <summary>Battery current in milliamps, positive during discharge.</summary>
+    BatteryCurrent,
+
+    /// <summary>Net charge used in milliamp-hours since the onboard counter was reset.</summary>
+    BatteryChargeUsed,
+
+    /// <summary>Energy used in milliwatt-hours since the onboard counter was reset.</summary>
+    BatteryEnergyUsed
 }
 
 /// <summary>Eight wire bytes: boot counter first, then session counter. Not an authorization check.</summary>

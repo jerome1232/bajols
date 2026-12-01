@@ -1,4 +1,4 @@
-#if defined(BAJOLS_ENABLE_LEGACY_CONTROL) || defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
+#if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
 /*
  * The TelemetryStreamTest application.
  *
@@ -24,6 +24,7 @@ namespace bajols {
 namespace legacy {
 
 void HBridge::Begin() {
+  // Preset the GPIO latches low before the pins become outputs.
   HBridge::Off();
   pinMode(input_1_, OUTPUT);
   pinMode(input_2_, OUTPUT);
@@ -101,6 +102,7 @@ void HBridgePwm::SetSpeed(uint16_t pwm) {
   }
   if (backend_.write) {
     if (!backend_.write(pwm)) {
+      // A shield fault can leave the enable line high. Remove drive via GPIO.
       pwm_fault_ = true;
       pwm_level_ = 0;
       HBridge::Off();
@@ -125,34 +127,6 @@ void HBridgePwm::Off() {
   SetSpeed(kMinPwmValue);
 }
 
-#if defined(BAJOLS_ENABLE_LEGACY_CONTROL)
-namespace {
-
-constexpr float kMillisecondsPerMinute = 60000.0f;
-constexpr uint32_t kRpmIntervalMs = 50;
-constexpr int16_t kPulsesPerRevolution = 8400;
-
-}  // namespace
-
-void HBridgePwmEncoder::Read() {
-  uint32_t now = millis();
-  uint32_t elapsed_ms = now - last_rpm_at_;
-  if (elapsed_ms == 0) {
-    return;
-  }
-
-  if (elapsed_ms >= kRpmIntervalMs) {
-    int32_t pulses = encoder_.readAndReset();
-    if (pulses < 0) {
-      pulses = pulses * -1;
-    }
-    rpm_ = (pulses / static_cast<double>(kPulsesPerRevolution)) *
-           (kMillisecondsPerMinute / elapsed_ms);
-    last_rpm_at_ = now;
-  }
-}
-
-#endif  // BAJOLS_ENABLE_LEGACY_CONTROL
 }  // namespace legacy
 }  // namespace bajols
 

@@ -1,7 +1,7 @@
-#ifndef BAJOLS_FIRMWARE_EXPERIMENTAL_TELEMETRY_PROOF_ACTUATOR_HARDWARE_H_
-#define BAJOLS_FIRMWARE_EXPERIMENTAL_TELEMETRY_PROOF_ACTUATOR_HARDWARE_H_
+#ifndef BAJOLS_FIRMWARE_VEHICLE_ACTUATOR_HARDWARE_H_
+#define BAJOLS_FIRMWARE_VEHICLE_ACTUATOR_HARDWARE_H_
 
-#if defined(BAJOLS_ENABLE_LEGACY_CONTROL) || defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
+#if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
 
 #include "data_utils.h"
 #include "motor.h"
@@ -20,20 +20,12 @@ class ActuatorHardware {
   void SetMotor(legacy::Direction direction, uint16_t level);
   void SetSurfaces(uint16_t rudder_us, uint16_t dive_plane_us);
 
-#if defined(BAJOLS_ENABLE_LEGACY_CONTROL)
-  void SetThrottle(legacy::Direction direction, uint8_t throttle);
-  void SetPump(bool fill);
-  int32_t ReadRpm();
-#endif
+  uint16_t MotorLevel() const { return engine_.GetSpeed(); }
 
  private:
   void Fail();
 
-#if defined(BAJOLS_ENABLE_LEGACY_CONTROL)
-  legacy::HBridgePwmEncoder engine_;
-#else
   legacy::HBridgePwm engine_;
-#endif
   legacy::HBridge pump_;
   bool failed_ = false;
   uint16_t rudder_us_ = legacy::kServoCenterUs;
@@ -44,4 +36,4 @@ class ActuatorHardware {
 }  // namespace bajols
 
 #endif  // Actuator-enabled build
-#endif  // BAJOLS_FIRMWARE_EXPERIMENTAL_TELEMETRY_PROOF_ACTUATOR_HARDWARE_H_
+#endif  // BAJOLS_FIRMWARE_VEHICLE_ACTUATOR_HARDWARE_H_

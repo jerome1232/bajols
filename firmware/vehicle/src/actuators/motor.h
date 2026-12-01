@@ -17,13 +17,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef BAJOLS_FIRMWARE_EXPERIMENTAL_TELEMETRY_PROOF_MOTOR_H_
-#define BAJOLS_FIRMWARE_EXPERIMENTAL_TELEMETRY_PROOF_MOTOR_H_
+#ifndef BAJOLS_FIRMWARE_VEHICLE_MOTOR_H_
+#define BAJOLS_FIRMWARE_VEHICLE_MOTOR_H_
 
 #include <Arduino.h>
-#if defined(BAJOLS_ENABLE_LEGACY_CONTROL)
-#include <Encoder.h>
-#endif
 #include <stdint.h>
 
 namespace bajols {
@@ -35,8 +32,6 @@ constexpr uint8_t kMinPwmValue = 0;
 constexpr uint8_t kDefaultInput1Pin = 22;
 constexpr uint8_t kDefaultInput2Pin = 23;
 constexpr uint8_t kDefaultPwmPin = 2;
-constexpr uint8_t kDefaultEncoderSignalAPin = 21;
-constexpr uint8_t kDefaultEncoderSignalBPin = 20;
 
 enum class Direction : uint8_t {
   kCoast,
@@ -140,43 +135,7 @@ class HBridgePwm : public HBridge {
   bool pwm_fault_ = false;
 };
 
-#if defined(BAJOLS_ENABLE_LEGACY_CONTROL)
-class HBridgePwmEncoder : public HBridgePwm {
- public:
-  HBridgePwmEncoder()
-      : HBridgePwmEncoder(kDefaultInput1Pin, kDefaultInput2Pin, kDefaultPwmPin,
-                          kDefaultEncoderSignalAPin,
-                          kDefaultEncoderSignalBPin) {}
-
-  HBridgePwmEncoder(uint8_t input_1, uint8_t input_2, uint8_t pwm_pin,
-                    uint8_t encoder_pin_a, uint8_t encoder_pin_b)
-      : HBridgePwm(input_1, input_2, pwm_pin),
-        encoder_(encoder_pin_a, encoder_pin_b) {}
-
-  HBridgePwmEncoder(uint8_t input_1, uint8_t input_2, PwmBackend backend,
-                    uint8_t encoder_pin_a, uint8_t encoder_pin_b)
-      : HBridgePwm(input_1, input_2, backend),
-        encoder_(encoder_pin_a, encoder_pin_b) {}
-
-  // Returns the most recent shaft RPM.
-  int32_t GetRpm() const {
-    return rpm_;
-  }
-
-  // Updates RPM once the encoder sampling interval has elapsed.
-  void Read();
-
- private:
-  // Latest shaft speed in revolutions per minute.
-  int32_t rpm_ = 0;
-
-  // Timestamp of the last encoder sample.
-  uint32_t last_rpm_at_ = 0;
-
-  Encoder encoder_;
-};
-#endif  // BAJOLS_ENABLE_LEGACY_CONTROL
 }  // namespace legacy
 }  // namespace bajols
 
-#endif  // BAJOLS_FIRMWARE_EXPERIMENTAL_TELEMETRY_PROOF_MOTOR_H_
+#endif  // BAJOLS_FIRMWARE_VEHICLE_MOTOR_H_

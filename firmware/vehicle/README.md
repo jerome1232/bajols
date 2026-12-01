@@ -1,0 +1,112 @@
+# Vehicle BCP integration
+
+## 1. USB serial actuator bench build
+
+Use the Mega 2560 BCP bench profile on a dry bench with the propeller removed.
+It requires provisioned writable EEPROM and physical ownership, stop and reset
+switches. BCP runs on the Mega’s USB serial port at 115200 baud, 8N1.
+[Compile, upload and test](../BUILD_AND_PROVISION.md#mega-compile-and-upload-with-actuator-writes) · [Actuator and switch wiring](../../Documentation/Wiring/MEGA_ACTUATORS.md#mega-bcp-bench-control-profile)
+
+## 2. RF bench build
+
+Build the two ESP32 radio bridges and check the RF transport with an actuator-disabled
+peer. For a tethered Mega, add `BAJOLS_BCP_USE_SERIAL1` to the writable vehicle build
+and connect through the shore ESP32’s USB serial port.
+[Radio bridge builds](../radio/README.md#build) · [Mega tether setup](../BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether)
+
+## Build modes
+
+| Build definition | Behavior |
+|---|---|
+| None | BCP binary serial at 115200/8N1; Persistent writes disabled; no actuator support |
+| `BAJOLS_BCP_DEMO_TELEMETRY` | Synthetic depth, 12 V supply, changing heading and zero pitch; every sample is explicitly marked simulated |
+| `BAJOLS_BCP_DEMO_DEPTH_MM` | Fixed simulated depth in millimetres. Requires the demo flag and defaults to `2000` (2 m) |
+| `BAJOLS_BCP_ENABLE_EEPROM_WRITES` | Permits verified EEPROM/NVS boot/latch journal writes; requires explicit `BAJOLS_BCP_EEPROM_BASE` and `BAJOLS_BCP_WRITE_TIMEOUT_MS` |
+| `BAJOLS_BCP_ENABLE_BENCH_CONTROL` | Mega-only dry bench control for propulsion and control surfaces. Requires writable identity storage and physical switches. |
+| `BAJOLS_BCP_USE_SERIAL1` | Mega-only BCP over Serial1 (D18 TX, D19 RX) for the RS-422 tether. See the [tether build guide](../BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether). |
+
+### Monitoring builds
+
+The default monitoring build supports the Mega 2560 and classic ESP32 Dev Module
+with 4 MB flash.
+
+On ESP32, the supplied partition table isolates BCP NVS at `0x310000`; the
+`BAJOLS_BCP_EEPROM_BASE` setting is logical **0**, not this flash address.
+
+The default read-only build cannot advance the durable boot counter and therefore
+cannot establish a BCP session, even on provisioned EEPROM. A live serial session
+requires the separately reviewed writable mapping/timeout, deliberate write-enabled
+build and an already provisioned identity image. Blank/corrupt storage fails closed;
+this sketch never provisions identity automatically. See
+[offline provisioning](../tools/README.md) and
+[storage policy](../../protocol/FIRMWARE_STORAGE_PROPOSAL.md).
+
+From the repository root, compile the default path with the local library:
+
+```sh
+arduino-cli compile --fqbn arduino:avr:mega --libraries firmware/Libraries firmware/vehicle
+arduino-cli compile --fqbn esp32:esp32:esp32 --libraries firmware/Libraries firmware/vehicle
+```
+
+## Telemetry and command boundary
+
+The sketch acquires a BCP telemetry snapshot every 200 ms. Missing or invalid
+readings carry `SensorFault` and unknown age. Heading and pitch still need
+hardware drivers.
+
+- **INA219 battery telemetry.** Set `BAJOLS_INA219_SHUNT_UOHM` to the
+  module's actual shunt resistance in microohms. The build defaults to I²C
+  address `0x41` and publishes signed battery current in mA and load-side
+  voltage in mV. A missing sensor or saturated shunt reports unavailable
+  current. [INA219 bench wiring](../../Documentation/Wiring/MEGA_ACTUATORS.md#ina219-battery-monitor)
+- **INA228 alternative.** Set `BAJOLS_INA228_SHUNT_UOHM` to the actual high-side shunt
+  resistance in microohms (1–2499). Use the board's default I²C pins and set
+  `BAJOLS_INA228_ADDRESS` if the strapped address differs from `0x40`. Connect
+  IN+ on the pack side and IN− on the load side. Connect VBUS to the pack
+  voltage being reported. Select a shunt that fits the INA228's ±163.84 mV range
+  at expected peak current and is rated for the resulting dissipation. The
+  3S pack is 11.1 V nominal, 12.6 V at full charge, 3,000 mAh and 33.3 Wh.
+  The ground station shows V, A, mAh used and Wh used. Totals start when
+  firmware initializes the monitor, so start with a charged pack for a
+  full-run total. Energy assumes discharge-only operation. A detected sensor
+  reset or accumulator overflow invalidates the totals until the controller
+  restarts. The monitor uses the INA228's hardware accumulators.
+- **Depth.** The XGZP040 is treated as a 40 kPa differential or gauge sensor
+  with an analog signal conditioned for the board's ADC. At the water surface
+  and at a known positive reference pressure, measure ADC counts with the
+  installed amplifier and plumbing. Set `BAJOLS_DEPTH_ADC_PIN`,
+  `BAJOLS_DEPTH_SURFACE_COUNTS`, `BAJOLS_DEPTH_SPAN_COUNTS` and
+  `BAJOLS_DEPTH_SPAN_PA` to those readings and the reference pressure in Pa.
+  The conversion assumes freshwater and a surface-referenced pressure. A
+  40 kPa span covers about 4.08 m of freshwater. Confirm the exact sensor
+  module and its pressure-port and electrical requirements before wiring.
+- **RPM.** The bench build estimates RPM from applied PWM duty in either
+  direction and marks it `Estimated`. `BAJOLS_FULL_DUTY_RPM` defaults to
+  3000. The existing 20% bench duty limit yields approximately 600 RPM at
+  full bench throttle.
+- **Forward distance.** The assumed sensor is front-facing sonar calibrated
+  for water. The specific hardware interface is open. A future driver can
+  publish measured range in millimetres at 0° bearing through the BCP object
+  report path.
+
+For a demo at 4.5 m, add `-DBAJOLS_BCP_DEMO_TELEMETRY
+-DBAJOLS_BCP_DEMO_DEPTH_MM=4500` to the compile flags. The depth safety
+interlock remains independent of telemetry.
+
+Trusted instrument adapters can call `MonitoringRuntime::SetTelemetry(snapshot,
+acquired_at)`; each record's sample age is relative to that timestamp. Publication
+adds elapsed onboard time rather than refreshing an old reading. Unknown ages stay
+unknown; known ages saturate, then become unknown until a new acquisition. Counts,
+IDs, duplicates, quality bits and advertised support are validated before replacing
+the retained snapshot. The serial endpoint coalesces unsent telemetry frames.
+
+A verified monitor-only session supports handshake, capabilities, status, heartbeat, command
+results, Disarm and Emergency stop. Movement modes, axes, ballast systems and
+movement ownership remain unavailable. Arm is rejected; the ground station must
+not treat a successful connection or telemetry decode as movement authorization.
+Emergency stop still follows the existing durable-latch rules. No vehicle-local
+reset pin/procedure, sensor calibration or ballast completion feedback is invented.
+
+The [Mega BCP bench build](../../Documentation/Wiring/MEGA_ACTUATORS.md#mega-bcp-bench-control-profile)
+uses the shared BCP session manager with physical owner, stop and reset inputs.
+The in-water profile still requires calibrated depth and ballast feedback.

@@ -17,16 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef BAJOLS_FIRMWARE_EXPERIMENTAL_TELEMETRY_PROOF_DATA_UTILS_H_
-#define BAJOLS_FIRMWARE_EXPERIMENTAL_TELEMETRY_PROOF_DATA_UTILS_H_
+#ifndef BAJOLS_FIRMWARE_VEHICLE_DATA_UTILS_H_
+#define BAJOLS_FIRMWARE_VEHICLE_DATA_UTILS_H_
 
 #include <stdint.h>
 
 namespace bajols {
 namespace legacy {
-constexpr uint16_t kMinRawInput = 1000;
-constexpr uint16_t kMidRawInput = 1500;
-constexpr uint16_t kMaxRawInput = 2000;
 // Servo travel and pulse widths from the HD-3001HB datasheet.
 // https://www.pololu.com/file/0J728/HD-3001HB.pdf
 constexpr uint32_t kServoMaxUs = 2200;
@@ -48,12 +45,7 @@ constexpr uint32_t kDivePlaneMaxUs =
     (15 / static_cast<double>(kDegreesOfTravel)) * (kServoMaxUs - kServoMinUs) +
     kServoCenterUs;
 
-// Two-position FlySky switch.
-enum class SwitchPos { kUp, kDown };
-
-// Three-position FlySky switch.
-enum class ThreeWaySwitchPos { kUp, kMiddle, kDown };
 }  // namespace legacy
 }  // namespace bajols
 
-#endif  // BAJOLS_FIRMWARE_EXPERIMENTAL_TELEMETRY_PROOF_DATA_UTILS_H_
+#endif  // BAJOLS_FIRMWARE_VEHICLE_DATA_UTILS_H_

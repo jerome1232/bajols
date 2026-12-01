@@ -86,7 +86,7 @@ is not a claim about brownout performance, EEPROM endurance or emergency hardwar
 
 ## Actuator-free monitoring firmware
 
-`firmware/Experimental/BcpMonitor` waits for the asynchronous journal to advance
+`firmware/monitor` waits for the asynchronous journal to advance
 and verify its boot counter before constructing a manager, endpoint and persistence
 coordinator in fixed storage. It advertises no movement modes, axes, ballast
 systems or telemetry sensors, assigns no movement owner and cannot arm. It can

@@ -37,6 +37,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// </summary>
     private StationConfiguration? configuration;
     private string? configurationFileName;
+    private readonly string? recentConfigurationFile;
 
     /// <summary>
     /// Thread-safe fresh operator input shared with the background session client.
@@ -225,8 +226,16 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// <summary>
     /// Initializes validated configuration, fresh operator input, explicit commands and presentation refresh scheduling.
     /// </summary>
-    public MainWindowViewModel() : this(LoadConfiguration, TimeProvider.System)
+    public MainWindowViewModel()
+        : this(StationPreferences.GetFilePath("last-yaml"), Environment.GetCommandLineArgs())
     {
+    }
+
+    internal MainWindowViewModel(string? recentConfigurationFile, string[] args)
+        : this(() => null, TimeProvider.System)
+    {
+        this.recentConfigurationFile = recentConfigurationFile;
+        LoadStartupConfiguration(args);
     }
 
     /// <summary>
@@ -298,18 +307,42 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     }
 
     /// <summary>
-    /// Loads a configuration at startup when an explicit command-line path is supplied.
+    /// Loads an explicit command-line path or restores the last successful selection.
     /// </summary>
-    private static StationConfiguration? LoadConfiguration()
+    private void LoadStartupConfiguration(string[] args)
     {
-        string[] args = Environment.GetCommandLineArgs();
         int index = Array.IndexOf(args, "--config");
-        if (index >= 0 && index + 1 >= args.Length)
+        if (index >= 0)
         {
-            throw new ConfigurationException("--config requires a file path.");
+            if (index + 1 < args.Length)
+            {
+                LoadConfiguration(args[index + 1]);
+            }
+            else
+            {
+                ReportConfigurationError("--config requires a file path.");
+            }
+            return;
         }
 
-        return index >= 0 ? StationConfiguration.Load(args[index + 1]) : null;
+        if (recentConfigurationFile is null)
+        {
+            return;
+        }
+
+        try
+        {
+            string path = File.ReadAllText(recentConfigurationFile);
+            LoadConfiguration(path, remember: false);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // No previous selection.
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ReportConfigurationError($"Could not read the last YAML selection. {e.Message}");
+        }
     }
 
     /// <summary>
@@ -320,7 +353,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// <summary>
     /// Validates a selected YAML file before replacing the configuration of an idle station.
     /// </summary>
-    public void LoadConfiguration(string path)
+    public void LoadConfiguration(string path) => LoadConfiguration(path, remember: true);
+
+    private void LoadConfiguration(string path, bool remember)
     {
         if (!CanLoadConfiguration)
         {
@@ -330,9 +365,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
         StationConfiguration loaded;
         try
         {
+            path = Path.GetFullPath(path);
             loaded = StationConfiguration.Load(path);
         }
-        catch (Exception e) when (e is ConfigurationException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is ConfigurationException or IOException or UnauthorizedAccessException
+                                  or ArgumentException or NotSupportedException)
         {
             ReportConfigurationError(e.Message);
             return;
@@ -343,6 +380,17 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
         configuration = loaded;
         configurationFileName = Path.GetFileName(path);
         problem = null;
+        if (remember && recentConfigurationFile is not null)
+        {
+            try
+            {
+                StationPreferences.Write(recentConfigurationFile, path);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                problem = $"Loaded {configurationFileName}. Could not remember it for the next launch. {e.Message}";
+            }
+        }
         Refresh();
     }
 
@@ -1158,6 +1206,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// Fresh supply voltage formatted in volts with provenance, or an unavailable placeholder.
     /// </summary>
     public string Voltage => Measurement(MeasurementId.SupplyVoltage, 1000, "V");
+
+    /// <summary>Fresh battery current in amps, or an unavailable placeholder.</summary>
+    public string BatteryCurrent => Measurement(MeasurementId.BatteryCurrent, 1000, "A");
+
+    /// <summary>Charge and energy used since the onboard counter was reset.</summary>
+    public string BatteryUsage =>
+        $"{Measurement(MeasurementId.BatteryChargeUsed, 1, "mAh")} / {Measurement(MeasurementId.BatteryEnergyUsed, 1000, "Wh")} used";
 
     /// <summary>
     /// Fresh propulsion speed formatted in RPM with provenance, or an unavailable placeholder.

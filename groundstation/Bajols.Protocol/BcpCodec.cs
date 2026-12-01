@@ -328,7 +328,7 @@ public static class BcpCodec
         BuoyancyCommand m => Enum.IsDefined(m.Target),
         VehicleStatus m => !m.HasUnknownControlValues,
         CommandResult m => Enum.IsDefined(m.Result) && m.OriginalMessageType is MessageType.Arm or MessageType.Disarm or MessageType.ClearFailsafe or MessageType.EmergencyStop,
-        Capabilities m => (m.SupportedModes & ~1) == 0 && (m.SupportedAxes & ~7) == 0 && (m.SupportedSystems & ~31) == 0 && (m.SupportedTelemetry & ~255u) == 0,
+        Capabilities m => (m.SupportedModes & ~1) == 0 && (m.SupportedAxes & ~7) == 0 && (m.SupportedSystems & ~31) == 0 && (m.SupportedTelemetry & ~((1u << (int)MeasurementId.BatteryEnergyUsed) - 1u)) == 0,
         Telemetry m => m.Records is not null && m.Records.Count <= 11 && m.Records.All(r => Enum.IsDefined(r.MeasurementId) && r.HasKnownQualityFlags),
         ObjectReport m => m.Observations is not null && m.Observations.Count <= 4 && m.Observations.All(o => o is not null),
         Fault m => Enum.IsDefined(m.FaultCode) && Enum.IsDefined(m.Severity),

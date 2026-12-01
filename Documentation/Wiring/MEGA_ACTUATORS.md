@@ -1,9 +1,7 @@
 # Mega 2560 actuator wiring
 
-The FlySky `TelemetryProof` build drives the main motor, rudder servo, dive
-plane servo, and ballast pump. For a Mega fitted with the
-PCA9685 servo shield, the optional shield PWM build moves the main motor
-H-bridge's PWM signal from Mega D11 to PCA9685 channel 2.
+The Mega BCP bench build uses the PCA9685 shield for the rudder, dive planes,
+and the propulsion H-bridge's PWM input.
 
 ## Output assignments
 
@@ -11,20 +9,19 @@ H-bridge's PWM signal from Mega D11 to PCA9685 channel 2.
 | --- | --- | --- |
 | PCA9685 channel 0 | Rudder servo | Position pulse |
 | PCA9685 channel 1 | Dive plane servo | Position pulse |
-| PCA9685 channel 2 | Main motor L298N `ENA` | Active-high duty cycle in the shield PWM build |
+| PCA9685 channel 2 | Main motor L298N `ENA` | Active-high duty cycle |
 | Mega D22, D23 | Main motor L298N `IN1`, `IN2` | D22 high for forward, D23 high for reverse |
 | L298N `OUT1`, `OUT2` | Main motor leads | Bridge A motor output |
-| PCA9685 channel 3 | Ballast pump L298N `ENB` | High to fill, low to disable |
-| Mega D24, D25 | Ballast pump L298N `IN3`, `IN4` | D24 high and D25 low to fill, both low to stop |
+| PCA9685 channel 3 | Ballast pump L298N `ENB` | Held low during bench operation |
+| Mega D24, D25 | Ballast pump L298N `IN3`, `IN4` | Both held low during bench operation |
 | L298N `OUT3`, `OUT4` | Ballast pump leads | Bridge B motor output |
 
-In the shield PWM build, disconnect the D11-to-PWM wire. Remove the module's
+Remove the module's
 `ENA` and `ENB` jumpers, then connect the shield's channel 2 and 3 **signal**
 pins to `ENA` and `ENB` respectively. These jumpers are separate from the
 module's 5 V regulator jumper. The Mega, shield and L298N logic share ground.
 The Mega connects to the shield through SDA (D20) and SCL (D21) at I²C address
-`0x40`. The main motor encoder remains on Mega D2 and D3. Channels 4–15 are
-unassigned. Mega D27 is available.
+`0x40`. Channels 4–15 are unassigned. Mega D27 is available.
 
 The shield runs all channels at a shared nominal **50 Hz** for the servos.
 Channel 2 provides a logic-level duty signal to the L298N's TTL-compatible
@@ -34,33 +31,25 @@ Servo, motor and pump power go through their respective supplies and
 drivers. [PCA9685 datasheet](https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf) ·
 [L298 datasheet, table 5](https://www.st.com/resource/en/datasheet/l298.pdf)
 
-| FlySky ballast switch C | Pump |
-| --- | --- |
-| Up | Off |
-| Middle | Fill |
-| Down | Off |
-
-## Build the shield PWM variant
-
-Extract the [bundled legacy libraries](../../firmware/Experimental/TelemetryProof/README.md#legacy-flysky-build) into
-`/tmp/bajols-legacy-libraries` as shown in the README, then compile from the
-repository root:
-
-```sh
-arduino-cli compile --fqbn arduino:avr:mega \
-  --libraries firmware/Libraries --libraries /tmp/bajols-legacy-libraries \
-  --output-dir /tmp/bajols-build/mega-flysky-shield \
-  --build-property 'compiler.cpp.extra_flags=-DBAJOLS_ENABLE_LEGACY_CONTROL -DBAJOLS_LEGACY_SHIELD_ENGINE_PWM' \
-  firmware/Experimental/TelemetryProof
-```
-
-The legacy build with only `BAJOLS_ENABLE_LEGACY_CONTROL` uses D11 for main
-motor PWM and expects the pump driver to be enabled separately.
-
 ## Mega BCP bench control profile
 
 This opt-in build uses BCP to check control-surface movement and motor
 direction on a dry bench with the propeller removed.
+
+### INA219 battery monitor
+
+Set the INA219 to I²C address `0x41` (A0 high, A1 low) so it can share
+SDA (D20) and SCL (D21) with the PWM shield at `0x40`. Connect module VCC
+to the Mega's 5 V logic supply and GND to common ground. Connect battery
+positive to VIN+ and the positive feed to the loads to VIN−. The sensor measures
+the current through that feed and the voltage at VIN−.
+
+Set the shunt resistance in the build flags. For an R100 (0.1 Ω) shunt,
+use `-DBAJOLS_INA219_SHUNT_UOHM=100000`. If you strap a different INA219
+address, also pass `-DBAJOLS_INA219_ADDRESS=<address>`. Size the module and
+shunt for the expected peak current and dissipation. With 0.1 Ω, the sensor's
+±320 mV range corresponds to ±3.2 A, subject to the module's own rating.
+[INA219 datasheet](https://www.ti.com/lit/ds/symlink/ina219.pdf)
 
 ### Physical switches
 
@@ -84,7 +73,7 @@ to interrupt motor power when the controller cannot respond.
 ### Output limits and arming
 
 - PCA9685 channel 0 drives yaw through the rudder and channel 1 drives pitch
-  through the dive plane. Reuse the FlySky calibration of **1,500 µs center**
+  through the dive plane. Use **1,500 µs center**
   and **1,372–1,627 µs** endpoints for both. On the bench, verify that positive
   yaw turns starboard and positive dive requests nose down.
 - Channel 2 drives L298N `ENA`, with direction on D22/D23 as shown above.

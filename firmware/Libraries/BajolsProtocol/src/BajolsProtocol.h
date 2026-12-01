@@ -314,7 +314,23 @@ enum class MeasurementId : uint8_t {
   kRoll = 7,
   /// WaterTemperature numeric value.
   kWaterTemperature = 8,
+  kBatteryCurrent = 9,
+  kBatteryChargeUsed = 10,
+  kBatteryEnergyUsed = 11,
 };
+
+constexpr uint8_t kLastMeasurementId =
+    static_cast<uint8_t>(MeasurementId::kBatteryEnergyUsed);
+constexpr uint32_t kSupportedMeasurementBits = (1UL << kLastMeasurementId) - 1;
+
+/// Bit advertised for a known measurement ID. ID 1 maps to bit 0.
+/// Unknown IDs have no bit in the supported telemetry mask.
+constexpr uint32_t MeasurementBit(MeasurementId id) {
+  return static_cast<uint8_t>(id) >= 1 &&
+                 static_cast<uint8_t>(id) <= kLastMeasurementId
+             ? 1UL << (static_cast<uint8_t>(id) - 1)
+             : 0;
+}
 
 /// Syntax and caller-buffer errors; none imply control authorization.
 enum class Error : uint8_t {

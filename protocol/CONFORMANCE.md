@@ -168,7 +168,7 @@ feedback in tests are explicit fixtures. No hardware-verified persistent
 boot transaction, physical emergency latch, receiver adapter, real sensor profile,
 actuator mapping or ballast controller has been implemented. The separate
 `BcpSessionCheck` Mega sketch verifies toolchain compatibility only and starts with
-unverified boot evidence. The existing `TelemetryProof` control loop is unchanged.
+unverified boot evidence. The existing vehicle control loop is unchanged.
 
 ### Serial integration coverage
 
@@ -246,7 +246,7 @@ Startup and runtime preserve the one-storage-byte-per-step bound. Zero/partial
 capability profiles may monitor, but incomplete control support blocks arming even
 for a selected owner with otherwise qualified input.
 
-The new `BcpMonitor` Mega target initializes USB serial only. It defaults read-only;
+The Mega `firmware/monitor` target initializes USB serial only. It defaults read-only;
 write-enabled compilation requires explicit permission, physical base and timeout.
 Both variants compile. No initial image was programmed and no firmware uploaded.
 Native tests are RAM models, not proof of physical endurance, power-loss response,
@@ -304,8 +304,7 @@ physical clearance guarantees or changes to onboard safety thresholds.
 
 ### Vehicle sketch integration — actuator-disabled stage
 
-The default `TelemetryProof` path now runs the composed BCP runtime, with the old
-FlySky/actuator path behind `BAJOLS_ENABLE_LEGACY_CONTROL`. The default adapter
+The default vehicle build runs the composed BCP runtime. This build
 initializes USB serial only; no motor, servo/PWM board, receiver or ballast setup
 runs. It reports depth/supply/heading/pitch health at up to 5 Hz, unavailable by
 default. Explicit demo builds mark synthetic values simulated. The report mask

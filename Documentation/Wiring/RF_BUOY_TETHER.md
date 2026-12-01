@@ -86,7 +86,7 @@ is the electrical reference. A breakout does not automatically imply a 5 V-toler
 SPI interface. ESP32 logic is the preferred starting point for the two bridges;
 any 5 V MCU connection needs compatible level handling.
 
-The [ESP32 bridge sketch](../../firmware/Experimental/BcpRadioBridge/README.md)
+The [ESP32 bridge sketch](../../firmware/radio/README.md)
 assigns the shore and buoy SPI, interrupt, reset and buoy UART pins for a classic
 ESP32-WROOM Dev Module.
 
@@ -166,7 +166,7 @@ sets `RF69_MAX_DATA_LEN` to **61 application bytes**. BCP frames can reach
 fits a single ordinary driver packet. The FIFO size alone is not a universal
 hardware payload limit; a more complex streaming driver is a separate option.
 
-The [bridge transport](../../firmware/Experimental/BcpRadioBridge/README.md#rf-transport)
+The [bridge transport](../../firmware/radio/README.md#rf-transport)
 uses bounded RF fragmentation, a half-duplex shore-poll/buoy-reply schedule and
 expiry of incomplete frames. Most small control frames fit one radio packet.
 
@@ -196,7 +196,7 @@ not replace that identity or provide command authorization.
 
 ## Implementation status and next decisions
 
-The [bridge sketch](../../firmware/Experimental/BcpRadioBridge/README.md#build)
+The [bridge sketch](../../firmware/radio/README.md#build)
 provides ESP32 shore and buoy builds. The existing desktop serial transport can
 open the shore adapter as a normal BCP port. The
 [Mega tether build](../../firmware/BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether)

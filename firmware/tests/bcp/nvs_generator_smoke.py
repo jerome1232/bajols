@@ -25,8 +25,8 @@ def main():
         manifest = provision.prepare(original, "0102030405060708090A0B0C0D0E0F10", output, generator)
         image = (output / "bajols-nvs.bin").read_bytes()
         provision.verify_readback(original[:start] + image + original[end:], original, manifest, generator)
-    for sketch in ("TelemetryProof", "BcpMonitor"):
-        rows = (TOOLS.parent / "Experimental" / sketch / "partitions.csv").read_text()
+    for sketch in ("vehicle", "monitor"):
+        rows = (TOOLS.parent / sketch / "partitions.csv").read_text()
         assert "bajols,data,nvs,0x310000,0x6000," in rows
     print("PASS: official NVS generator and supplied partition tables agree with provisioning")
 

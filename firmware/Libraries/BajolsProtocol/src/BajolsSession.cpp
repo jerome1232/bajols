@@ -130,7 +130,7 @@ bool SessionManager::ValidProfile(const ControllerProfile& p) {
   }
   if ((c.supported_modes & ~1U) != 0 || (c.supported_axes & ~7U) != 0 ||
       (c.supported_systems & ~31U) != 0 ||
-      (c.supported_telemetry & ~255UL) != 0 ||
+      (c.supported_telemetry & ~kSupportedMeasurementBits) != 0 ||
       c.movement_interval_ms != kMovementIntervalMs ||
       c.command_timeout_ms != kCommandTimeoutMs ||
       c.ticket_interval_ms != kTicketIntervalMs ||
@@ -1088,9 +1088,8 @@ bool SessionManager::PublishTelemetry(const Telemetry& telemetry, uint32_t now,
     return false;
   }
   for (uint8_t i = 0; i < telemetry.count; ++i) {
-    uint8_t id = static_cast<uint8_t>(telemetry.records[i].measurement_id);
-    if (id < 1 || id > 8 ||
-        (profile_.capabilities.supported_telemetry & (1UL << (id - 1))) == 0) {
+    const auto id = telemetry.records[i].measurement_id;
+    if ((profile_.capabilities.supported_telemetry & MeasurementBit(id)) == 0) {
       return false;
     }
   }

@@ -5,7 +5,7 @@ using the draft 0.9 [shared wire vectors](../../../protocol/test-vectors/wire-v1
 The stateless codec handles syntax only. The separate `BajolsSession.h` manager
 implements session and authorization policy; neither component drives actuators.
 Successful decoding never authorizes a command.
-The default [`TelemetryProof` sketch](../../Experimental/TelemetryProof/README.md)
+The default [vehicle sketch](../../vehicle/README.md)
 now composes this library for actuator-disabled BCP startup, serial and telemetry;
 its legacy direct-control path is an explicit build option.
 
@@ -275,7 +275,7 @@ can display the connection but will report unsupported control capabilities. No
 actual sensor data or simulated healthy depth is injected. An initially provisioned
 vehicle remains emergency latched. Local reset hardware is not implemented here.
 
-`BcpMonitor` uses the real Mega adapters. The default build disables EEPROM writes
+The `firmware/monitor` sketch uses the real Mega adapters. The default build disables EEPROM writes
 and cannot complete boot identity verification. Enabling writes requires explicit
 build definitions for permission, EEPROM base and validated byte timeout, described
 in the tooling README. A later upload of that opt-in build will perform actual boot
@@ -299,22 +299,22 @@ python3 firmware/tests/bcp/run_native_tests.py
 python3 firmware/tests/bcp/run_native_tests.py --sanitize
 arduino-cli compile --fqbn arduino:avr:mega \
   --library firmware/Libraries/BajolsProtocol \
-  firmware/Experimental/BcpCodecCheck
+  firmware/tests/sketches/BcpCodecCheck
 arduino-cli compile --fqbn arduino:avr:mega \
   --library firmware/Libraries/BajolsProtocol \
-  firmware/Experimental/BcpSessionCheck
+  firmware/tests/sketches/BcpSessionCheck
 arduino-cli compile --fqbn arduino:avr:mega \
   --library firmware/Libraries/BajolsProtocol \
-  firmware/Experimental/BcpSerialCheck
+  firmware/tests/sketches/BcpSerialCheck
 arduino-cli compile --fqbn arduino:avr:mega \
   --library firmware/Libraries/BajolsProtocol \
-  firmware/Experimental/BcpStorageCheck
+  firmware/tests/sketches/BcpStorageCheck
 arduino-cli compile --fqbn arduino:avr:mega \
   --library firmware/Libraries/BajolsProtocol \
-  firmware/Experimental/BcpEepromCheck
+  firmware/tests/sketches/BcpEepromCheck
 arduino-cli compile --fqbn arduino:avr:mega \
   --library firmware/Libraries/BajolsProtocol \
-  firmware/Experimental/BcpMonitor
+  firmware/monitor
 ```
 
 The Python runner requires Python 3 and a C++11 compiler (`g++` by default,
@@ -352,9 +352,7 @@ with C++11 and C integer headers for the Arduino AVR toolchain. The Arduino
 library include name and sketch naming follow Arduino discovery conventions;
 `setup()` and `loop()` retain their required names. Use fixed-width integers for
 wire values, explicit little-endian reads/writes, braced control bodies, documented
-public fields/methods, and one statement per line. The legacy FlySky sketch
-follows the same conventions while retaining Arduino sketch entry points and
-library APIs.
+public fields/methods, and one statement per line.
 
 Object reporting uses vehicle-to-PC `0x33` and SupportedSystems bit 4. Each complete
 per-sensor snapshot contains at most four observations (95 payload bytes), with
@@ -379,7 +377,7 @@ optional telemetry mask (zero by default), retaining its no-actuator profile.
 5 Hz accumulates onboard acquisition age, preserves unknown age and never makes
 an old sample fresh. No sensor values are inferred from movement commands.
 
-The existing BcpMonitor keeps its zero-sensor default. The vehicle sketch advertises
+The monitoring sketch keeps its zero-sensor default. The vehicle sketch advertises
 depth/supply/heading/pitch report paths with unavailable quality until a trusted
 driver or explicitly simulated demo supplies readings. Both retain verified boot,
 fixed storage and disabled actuator support.

@@ -8,11 +8,10 @@ The historical filename is retained to preserve links.
 
 ## Verified checkout and user requirements
 
-The current `TelemetryProof/output.cpp` registers iBus speed, RPM, pressure,
-voltage and heading. Its header calls several values fake sensor data. No object,
+The former FlySky sketch registered iBus speed, RPM, pressure,
+voltage and heading. Its header described several values as fake sensor data. No object,
 sonar, range or bearing acquisition/reporting implementation was found in that
-sketch. The debug column headed `Object` in `input.cpp` labels channel values;
-it is not an obstacle report. Distance-sensor choice/driver remains deferred.
+sketch. Its debug column headed `Object` displayed receiver channel values. Distance-sensor choice/driver remains deferred.
 
 The user requested distance **and bearing**, with a six-metre display range,
 flashing current detections and greater visual prominence at shorter range.

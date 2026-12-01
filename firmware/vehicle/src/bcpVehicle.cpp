@@ -1,15 +1,16 @@
 #include "bcpVehicle.h"
 
-#if !defined(BAJOLS_ENABLE_LEGACY_CONTROL)
 #include <BajolsArduinoSerial.h>
 #include <BajolsBoardStorage.h>
 #include <BajolsMonitor.h>
+
+#include "telemetry/telemetrySensors.h"
 
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
 #if !defined(__AVR_ATmega2560__) || !defined(BAJOLS_BCP_ENABLE_EEPROM_WRITES)
 #error "BCP bench control requires the Mega 2560 and writable identity storage."
 #endif
-#include "benchVehicle.h"
+#include "actuators/benchVehicle.h"
 #endif
 
 #if defined(BAJOLS_BCP_DEMO_TELEMETRY)
@@ -38,7 +39,8 @@ static_assert(BAJOLS_BCP_DEMO_DEPTH_MM >= 0 &&
 
 static_assert(
     BAJOLS_BCP_EEPROM_BASE >= 0 &&
-        BAJOLS_BCP_EEPROM_BASE <= bajols::bcp::kBoardStorageCapacity - 192,
+        BAJOLS_BCP_EEPROM_BASE <= bajols::bcp::kBoardStorageCapacity -
+                                      bajols::bcp::IdentityJournal::kWindowSize,
     "The journal window must fit board storage; ESP32 uses logical base zero.");
 static_assert(BAJOLS_BCP_WRITE_TIMEOUT_MS > 0 &&
                   BAJOLS_BCP_WRITE_TIMEOUT_MS < 32768,
@@ -48,6 +50,9 @@ namespace bajols {
 namespace vehicle {
 namespace {
 namespace bcp = bajols::bcp;
+using bcp::MeasurementId;
+
+constexpr uint32_t kSampleIntervalMs = 200;
 
 #if defined(BAJOLS_BCP_ENABLE_EEPROM_WRITES)
 // Deliberate build opt-in; no automatic provisioning is performed.
@@ -57,8 +62,32 @@ constexpr bool kWritesEnabled = true;
 // updates.
 constexpr bool kWritesEnabled = false;
 #endif
-// Depth, supply, heading and pitch report paths; health may be unavailable.
-constexpr uint32_t kTelemetryMask = 0x35;
+// The mask advertises report types. Each record carries its own sensor health.
+constexpr uint32_t kBaseTelemetryMask =
+    bcp::MeasurementBit(MeasurementId::kDepth) |
+    bcp::MeasurementBit(MeasurementId::kSupplyVoltage) |
+    bcp::MeasurementBit(MeasurementId::kHeading) |
+    bcp::MeasurementBit(MeasurementId::kPitch);
+
+#if defined(BAJOLS_INA228_SHUNT_UOHM) && !defined(BAJOLS_BCP_DEMO_TELEMETRY)
+constexpr uint32_t kBatteryTelemetryMask =
+    bcp::MeasurementBit(MeasurementId::kBatteryCurrent) |
+    bcp::MeasurementBit(MeasurementId::kBatteryChargeUsed) |
+    bcp::MeasurementBit(MeasurementId::kBatteryEnergyUsed);
+#elif defined(BAJOLS_INA219_SHUNT_UOHM) && !defined(BAJOLS_BCP_DEMO_TELEMETRY)
+constexpr uint32_t kBatteryTelemetryMask =
+    bcp::MeasurementBit(MeasurementId::kBatteryCurrent);
+#else
+constexpr uint32_t kBatteryTelemetryMask = 0;
+#endif
+#if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
+constexpr uint32_t kBenchTelemetryMask =
+    bcp::MeasurementBit(MeasurementId::kPropulsionRpm);
+#else
+constexpr uint32_t kBenchTelemetryMask = 0;
+#endif
+constexpr uint32_t kTelemetryMask =
+    kBaseTelemetryMask | kBatteryTelemetryMask | kBenchTelemetryMask;
 // BCP SensorFault bit; never accompanied by Valid for unavailable instruments.
 constexpr uint8_t kUnavailableQuality = 8;
 // BCP Valid and Simulated bits, used only by the explicit demo build.
@@ -90,20 +119,18 @@ bcp::ArduinoMillisecondClock clock_source;
 // Last new instrument acquisition, independent of serial transmission times.
 uint32_t last_sample_at = 0;
 
-// Explicit driver stand-in. No uncalibrated ADC/pressure value becomes valid
-// depth or voltage. The optional demo build labels all generated values
-// simulated.
+// Start each acquisition with unavailable instruments and fill in fresh readings.
 bcp::Telemetry Acquire(uint32_t now) {
   bcp::Telemetry telemetry = {};
   telemetry.count = 4;
-  telemetry.records[0] = {bcp::MeasurementId::kDepth, kUnavailableQuality,
-                          65535, 0};
-  telemetry.records[1] = {bcp::MeasurementId::kSupplyVoltage,
-                          kUnavailableQuality, 65535, 0};
-  telemetry.records[2] = {bcp::MeasurementId::kHeading, kUnavailableQuality,
-                          65535, 0};
-  telemetry.records[3] = {bcp::MeasurementId::kPitch, kUnavailableQuality,
-                          65535, 0};
+  telemetry.records[0] = {MeasurementId::kDepth, kUnavailableQuality,
+                          bcp::kUnknownAgeMs, 0};
+  telemetry.records[1] = {MeasurementId::kSupplyVoltage, kUnavailableQuality,
+                          bcp::kUnknownAgeMs, 0};
+  telemetry.records[2] = {MeasurementId::kHeading, kUnavailableQuality,
+                          bcp::kUnknownAgeMs, 0};
+  telemetry.records[3] = {MeasurementId::kPitch, kUnavailableQuality,
+                          bcp::kUnknownAgeMs, 0};
 #if defined(BAJOLS_BCP_DEMO_TELEMETRY)
   telemetry.records[0] = {bcp::MeasurementId::kDepth, kDemoQuality, 0,
                           BAJOLS_BCP_DEMO_DEPTH_MM};
@@ -114,6 +141,17 @@ bcp::Telemetry Acquire(uint32_t now) {
   telemetry.records[3] = {bcp::MeasurementId::kPitch, kDemoQuality, 0, 0};
 #else
   (void)now;
+  ReadTelemetrySensors(telemetry);
+#endif
+#if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
+  auto& rpm = telemetry.records[telemetry.count++];
+  rpm = {MeasurementId::kPropulsionRpm, kUnavailableQuality,
+         bcp::kUnknownAgeMs, 0};
+  if (bench_hardware.RpmEstimateAvailable()) {
+    constexpr uint8_t kValidEstimated = 5;
+    rpm = {rpm.measurement_id, kValidEstimated, 0,
+           bench_hardware.EstimatedRpm()};
+  }
 #endif
   return telemetry;
 }
@@ -123,6 +161,9 @@ void Begin() {
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   bench_hardware.Begin();
 #endif
+#if !defined(BAJOLS_BCP_DEMO_TELEMETRY)
+  BeginTelemetrySensors();
+#endif
   bcp_serial.begin(bcp::kSerialBaudRate, SERIAL_8N1);
   if (bcp::InitializeBoardStorage(storage)) {
     runtime.Begin();
@@ -130,19 +171,20 @@ void Begin() {
 }
 
 void Step() {
-  uint32_t now = clock_source.Now();
+  const uint32_t now = clock_source.Now();
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
+  // Give the physical stop and owner switches priority over serial commands.
   bench_hardware.ReadInputs(runtime, now);
 #endif
-  if (static_cast<uint32_t>(now - last_sample_at) >= 200) {
+  if (now - last_sample_at >= kSampleIntervalMs) {
     last_sample_at = now;
     runtime.SetTelemetry(Acquire(now), now);
   }
   runtime.Step(port, clock_source);
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
+  // Serial and storage service take time. Recheck authorization with a fresh clock.
   bench_hardware.Apply(runtime.BenchOutputs(clock_source.Now()));
 #endif
 }
 }  // namespace vehicle
 }  // namespace bajols
-#endif  // !BAJOLS_ENABLE_LEGACY_CONTROL

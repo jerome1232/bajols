@@ -139,7 +139,7 @@ so a legitimate boot advance cannot race verification of the initial zero counte
 
 `MonitoringRuntime` now provides deferred fixed-storage controller construction
 from verified journal evidence and binds endpoint/persistence runtime service.
-`BcpMonitor` is an actuator-free target with no advertised control/sensor support.
+`firmware/monitor` is an actuator-free target with no advertised control/sensor support.
 Its default build is read-only; deliberate write opt-in additionally requires an
 explicit base matching the image and a validated byte timeout. After a separately
 authorized upload of such a build, boot and emergency writes would be real. No

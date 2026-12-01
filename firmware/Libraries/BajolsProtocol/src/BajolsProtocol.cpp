@@ -291,7 +291,7 @@ bool ValidSenderValues(const Packet& packet) {
       return (p.capabilities.supported_modes & ~1U) == 0 &&
              (p.capabilities.supported_axes & ~7U) == 0 &&
              (p.capabilities.supported_systems & ~31U) == 0 &&
-             (p.capabilities.supported_telemetry & ~255UL) == 0;
+             (p.capabilities.supported_telemetry & ~kSupportedMeasurementBits) == 0;
     case MessageType::kFault:
       return static_cast<uint16_t>(p.fault.fault_code) >= 1 &&
              static_cast<uint16_t>(p.fault.fault_code) <= 7 &&
@@ -305,7 +305,7 @@ bool ValidSenderValues(const Packet& packet) {
       for (uint8_t i = 0; i < p.telemetry.count; ++i) {
         const TelemetryRecord& record = p.telemetry.records[i];
         uint8_t id = static_cast<uint8_t>(record.measurement_id);
-        if (id < 1 || id > 8 || !HasKnownQualityFlags(record)) {
+        if (id < 1 || id > kLastMeasurementId || !HasKnownQualityFlags(record)) {
           return false;
         }
       }
@@ -924,7 +924,7 @@ bool Decode(const uint8_t* wire, size_t length, Direction direction,
       for (uint8_t i = 0; i < bytes[0]; ++i) {
         size_t offset = 1 + i * 8;
         uint8_t id = bytes[offset];
-        if (id >= 1 && id <= 8) {
+        if (id >= 1 && id <= kLastMeasurementId) {
           TelemetryRecord& record = value.records[value.count++];
           record.measurement_id = static_cast<MeasurementId>(id);
           record.quality_flags = bytes[offset + 1];

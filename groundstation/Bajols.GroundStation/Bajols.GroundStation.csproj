@@ -10,6 +10,7 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Bajols.Desktop.Tests" />
     <ProjectReference Include="../Bajols.Configuration/Bajols.Configuration.csproj" />
     <ProjectReference Include="../Bajols.Core/Bajols.Core.csproj" />
     <ProjectReference Include="../Bajols.Communication/Bajols.Communication.csproj" />

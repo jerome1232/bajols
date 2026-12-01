@@ -33,8 +33,8 @@ public sealed class DashboardTests
         {
             UseHeadlessDrawing = false
         }).SetupWithoutStarting();
-        var vm = new MainWindowViewModel();
-        var window = new MainWindow
+        var vm = new MainWindowViewModel(() => null, TimeProvider.System);
+        var window = new MainWindow(null)
         {
             DataContext = vm
         };
@@ -206,6 +206,7 @@ public sealed class DashboardTests
             window.Close();
             Dispatcher.UIThread.RunJobs();
         }
+        AssertConfigurationPersistence();
     }
 
     /// <summary>
@@ -396,6 +397,73 @@ public sealed class DashboardTests
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    private static void AssertConfigurationPersistence()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        var preference = Path.Combine(directory.FullName, "last-yaml");
+        var first = Path.Combine(directory.FullName, "first.yaml");
+        var second = Path.Combine(directory.FullName, "second.yaml");
+        var invalid = Path.Combine(directory.FullName, "invalid.yaml");
+        try
+        {
+            File.WriteAllText(first, "transport: simulator");
+            File.WriteAllText(second, "transport: simulator");
+            File.WriteAllText(invalid, "schema_version: 2");
+            WithStation(new MainWindowViewModel(preference, []), station =>
+            {
+                station.LoadConfiguration(first);
+                station.LoadConfiguration(invalid);
+                Assert.Equal(first, File.ReadAllText(preference));
+            });
+            WithStation(new MainWindowViewModel(preference, []), station =>
+            {
+                Assert.Contains("Active config: first.yaml", station.StatusMessage);
+                Assert.Equal(ConnectionState.Disconnected, station.Connection);
+                Assert.True(station.ConnectCommand.CanExecute(null));
+            });
+            WithStation(new MainWindowViewModel(preference, ["--config", second]), station =>
+            {
+                Assert.Contains("Active config: second.yaml", station.StatusMessage);
+                Assert.Equal(second, File.ReadAllText(preference));
+            });
+            File.Delete(second);
+            WithStation(new MainWindowViewModel(preference, []), station =>
+            {
+                Assert.Contains("Configuration error", station.StatusMessage);
+                Assert.False(station.ConnectCommand.CanExecute(null));
+            });
+
+            var themePreference = Path.Combine(directory.FullName, "last-theme");
+            var window = new MainWindow(themePreference);
+            window.FindControl<ComboBox>("ThemePicker")!.SelectedIndex = 2;
+            Assert.Equal("amber-crt", File.ReadAllText(themePreference));
+            window.Close();
+
+            var reopened = new MainWindow(themePreference);
+            Assert.Equal(2, reopened.FindControl<ComboBox>("ThemePicker")!.SelectedIndex);
+            Assert.Equal(StationThemes.Amber, Application.Current!.RequestedThemeVariant);
+            reopened.FindControl<ComboBox>("ThemePicker")!.SelectedIndex = 0;
+            Assert.Equal("modern", File.ReadAllText(themePreference));
+            reopened.Close();
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+
+        static void WithStation(MainWindowViewModel station, Action<MainWindowViewModel> check)
+        {
+            try
+            {
+                check(station);
+            }
+            finally
+            {
+                Wait(station.DisposeAsync().AsTask(), station);
+            }
         }
     }
 

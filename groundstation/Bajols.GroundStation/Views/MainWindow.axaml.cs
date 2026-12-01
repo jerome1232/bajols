@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -15,6 +16,14 @@ namespace Bajols.GroundStation.Views;
 /// </summary>
 public partial class MainWindow : Window
 {
+    private static readonly (string Key, ThemeVariant Variant)[] ThemeOptions =
+    [
+        ("modern", ThemeVariant.Dark),
+        ("green-crt", StationThemes.Green),
+        ("amber-crt", StationThemes.Amber)
+    ];
+
+    private readonly string? themePreferenceFile;
     private readonly Gamepad gamepad = new();
     private readonly DispatcherTimer gamepadTimer;
     private GamepadButtons? previousGamepadButtons;
@@ -27,9 +36,21 @@ public partial class MainWindow : Window
     /// <summary>
     /// Loads the dashboard and registers focus, keyboard and shutdown handlers.
     /// </summary>
-    public MainWindow()
+    public MainWindow() : this(StationPreferences.GetFilePath("last-theme"))
     {
+    }
+
+    internal MainWindow(string? themePreferenceFile)
+    {
+        this.themePreferenceFile = themePreferenceFile;
         InitializeComponent();
+        var themeIndex = LoadThemeIndex();
+        ThemePicker.SelectedIndex = themeIndex;
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeVariant = ThemeOptions[themeIndex].Variant;
+        }
+        ThemePicker.SelectionChanged += ChangeTheme;
         gamepadTimer = new(TimeSpan.FromMilliseconds(25), DispatcherPriority.Input, (_, _) => PollGamepad());
         gamepadTimer.Stop();
         Activated += (_, _) => gamepadTimer.Start();
@@ -108,16 +129,43 @@ public partial class MainWindow : Window
         }
     }
 
+    private int LoadThemeIndex()
+    {
+        if (themePreferenceFile is not null)
+        {
+            try
+            {
+                string key = File.ReadAllText(themePreferenceFile);
+                return Math.Max(0, Array.FindIndex(ThemeOptions, option => option.Key == key));
+            }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+            {
+                // The Modern theme is used when the preference is unavailable.
+            }
+        }
+        return 0;
+    }
+
     private void ChangeTheme(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is ComboBox picker && Application.Current is { } app)
+        int index = ThemePicker.SelectedIndex;
+        if (index < 0 || index >= ThemeOptions.Length || Application.Current is not { } app)
         {
-            app.RequestedThemeVariant = picker.SelectedIndex switch
+            return;
+        }
+
+        var theme = ThemeOptions[index];
+        app.RequestedThemeVariant = theme.Variant;
+        if (themePreferenceFile is not null)
+        {
+            try
             {
-                1 => StationThemes.Green,
-                2 => StationThemes.Amber,
-                _ => ThemeVariant.Dark
-            };
+                StationPreferences.Write(themePreferenceFile, theme.Key);
+            }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+            {
+                Trace.TraceWarning("Could not remember the ground station theme. {0}", failure.Message);
+            }
         }
     }
 

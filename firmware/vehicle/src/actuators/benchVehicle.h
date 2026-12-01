@@ -1,5 +1,5 @@
-#ifndef BAJOLS_FIRMWARE_EXPERIMENTAL_TELEMETRY_PROOF_BENCH_VEHICLE_H_
-#define BAJOLS_FIRMWARE_EXPERIMENTAL_TELEMETRY_PROOF_BENCH_VEHICLE_H_
+#ifndef BAJOLS_FIRMWARE_VEHICLE_BENCH_VEHICLE_H_
+#define BAJOLS_FIRMWARE_VEHICLE_BENCH_VEHICLE_H_
 
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
 
@@ -20,6 +20,8 @@ class BenchHardware {
   void ReadInputs(bcp::MonitoringRuntime& runtime, uint32_t now);
   // Applies only the authorized output intent from the current runtime step.
   void Apply(const bcp::ControlOutputs& outputs);
+  bool RpmEstimateAvailable() const { return !actuators_.Failed(); }
+  int32_t EstimatedRpm() const;
 
  private:
   bool ReadReset(bool permitted, uint32_t now);
@@ -36,4 +38,4 @@ class BenchHardware {
 }  // namespace bajols
 
 #endif  // BAJOLS_BCP_ENABLE_BENCH_CONTROL
-#endif  // BAJOLS_FIRMWARE_EXPERIMENTAL_TELEMETRY_PROOF_BENCH_VEHICLE_H_
+#endif  // BAJOLS_FIRMWARE_VEHICLE_BENCH_VEHICLE_H_

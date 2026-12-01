@@ -31,8 +31,7 @@
       <Border Grid.Column="1" Classes="panel" VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="12">
           <TextBlock Text="Theme" VerticalAlignment="Center" />
-          <ComboBox x:Name="ThemePicker" SelectedIndex="0" MinWidth="164"
-                    AutomationProperties.Name="Theme" SelectionChanged="ChangeTheme">
+          <ComboBox x:Name="ThemePicker" MinWidth="164" AutomationProperties.Name="Theme">
             <ComboBoxItem Content="Modern" />
             <ComboBoxItem Content="Green CRT" />
             <ComboBoxItem Content="Amber CRT" />

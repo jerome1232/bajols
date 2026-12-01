@@ -4,18 +4,34 @@ This guide covers the standard BCP firmware on **Arduino Mega 2560** and
 **classic ESP32 Dev Module with 4 MB flash**. The wire protocol and 192-byte journal
 record format are the same. The storage adapters and programming commands differ.
 Other ESP32 boards need their own FQBN, flash-size/partition and USB settings checked;
-the BCP actuator bench build and legacy FlySky experiment are both Mega-only.
+the BCP actuator bench build is Mega-only.
 
 All commands below are manual examples, run from the repository root in Bash.
 Replace serial ports with your actual board. Close the ground station and Serial
 Monitor before service operations. Compile CI and offline tests never upload,
 provision, erase a board or change ground-station configuration.
 
+## Firmware layout
+
+| Directory | Contents |
+| --- | --- |
+| [`firmware/vehicle`](vehicle/README.md) | Vehicle sketch and board profiles. `src/actuators` contains bench control, PWM and motor hardware. `src/telemetry` contains vehicle sensor drivers. |
+| [`firmware/monitor`](monitor/monitor.ino) | Standalone BCP monitor for identity provisioning and actuator-free checks. |
+| [`firmware/radio`](radio/README.md) | ESP32 BCP radio bridge, with shore and buoy builds from one sketch. |
+| [`firmware/Libraries/BajolsProtocol`](Libraries/BajolsProtocol/README.md) | Shared BCP codecs, runtime, transport interfaces and storage adapters. |
+| [`firmware/tests/sketches`](tests/sketches) and [`firmware/tests/bcp`](tests/bcp) | Arduino check sketches and host-side protocol tests. |
+| [`firmware/tools`](tools/README.md) | Host-side identity and storage provisioning tools. |
+
+Keep each Arduino sketch's main `.ino` and any board-specific `partitions.csv`
+in its sketch directory. Keep drivers used by one sketch under its `src/`
+directory. Put code shared across sketches in `firmware/Libraries`.
+Wiring diagrams live in [Documentation/Wiring](../Documentation/Wiring).
+
 ## Bench build paths
 
 1. [USB serial actuator bench build](#mega-compile-and-upload-with-actuator-writes)
    for a Mega 2560 connected directly to the ground station.
-2. [RF bench setup](Experimental/BcpRadioBridge/README.md#build) for the two ESP32
+2. [RF bench setup](radio/README.md#build) for the two ESP32
    bridges, followed by the [Mega Serial1 tether build](#mega-use-the-rf-buoy-and-rs-422-tether)
    when testing a tethered vehicle.
 
@@ -62,7 +78,7 @@ arduino-cli board list
 
 ESP32 core installation includes compilers for several chips and needs several
 GB of disk space. The default BCP sketch uses the local `BajolsProtocol` library
-and board core, not the legacy receiver/servo libraries.
+and board core.
 
 In Arduino IDE, add the Espressif board-manager URL above, install the same board
 core, and select Mega 2560 or ESP32 Dev Module. The latter requires 4 MB flash and
@@ -75,8 +91,8 @@ Python venv activation uses `Scripts` instead of `bin`.
 ## Compile without hardware writes
 
 ```sh
-arduino-cli compile --fqbn arduino:avr:mega --libraries firmware/Libraries --output-dir /tmp/bajols-build/mega-readonly firmware/Experimental/TelemetryProof
-arduino-cli compile --fqbn esp32:esp32:esp32 --libraries firmware/Libraries --output-dir /tmp/bajols-build/esp32-readonly firmware/Experimental/TelemetryProof
+arduino-cli compile --fqbn arduino:avr:mega --libraries firmware/Libraries --output-dir /tmp/bajols-build/mega-readonly firmware/vehicle
+arduino-cli compile --fqbn esp32:esp32:esp32 --libraries firmware/Libraries --output-dir /tmp/bajols-build/esp32-readonly firmware/vehicle
 ```
 
 Both are actuator-disabled. `BAJOLS_BCP_DEMO_TELEMETRY` optionally generates clearly
@@ -85,18 +101,12 @@ not enable control or bypass verified identity. A demo-only build is still read-
 Add `-DBAJOLS_BCP_DEMO_DEPTH_MM=4500` alongside that flag to report a fixed
 simulated depth of 4.5 m. The default demo depth is 2 m.
 
-The Mega legacy experiment can be selected with
-`--build-property 'compiler.cpp.extra_flags=-DBAJOLS_ENABLE_LEGACY_CONTROL'` plus
-its separately installed libraries. This directly drives hardware, bypasses BCP
-arbitration, and is deliberately rejected on ESP32.
-To move the main H-bridge PWM input to the servo shield, build with both legacy
-flags and follow the [Mega actuator wiring](../Documentation/Wiring/MEGA_ACTUATORS.md).
 For ground-station actuator testing, use the opt-in
 [Mega actuator bench build](#mega-compile-and-upload-with-actuator-writes).
 
 ### Monitoring-only target
 
-`firmware/Experimental/BcpMonitor` also builds for both boards and uses the same
+`firmware/monitor` also builds for both boards and uses the same
 provisioned records and partition map. To build it, substitute that sketch path
 in the commands above. Its writable definitions use `BAJOLS_MONITOR_ENABLE_EEPROM_WRITES`,
 `BAJOLS_MONITOR_EEPROM_BASE` and `BAJOLS_MONITOR_WRITE_TIMEOUT_MS`, with the same
@@ -112,7 +122,7 @@ For a new board on the bench, manually upload the read-only build:
 
 ```sh
 MEGA_PORT=/dev/ttyACM0
-arduino-cli upload --fqbn arduino:avr:mega --port "$MEGA_PORT" --input-dir /tmp/bajols-build/mega-readonly firmware/Experimental/TelemetryProof
+arduino-cli upload --fqbn arduino:avr:mega --port "$MEGA_PORT" --input-dir /tmp/bajols-build/mega-readonly firmware/vehicle
 ```
 
 Do not use a running EEPROM-write-enabled application while preparing/verifying an
@@ -204,8 +214,8 @@ The following 10 ms byte timeout is a development example requiring validation f
 the actual board. The base must match the reviewed provisioned window.
 
 ```sh
-arduino-cli compile --fqbn arduino:avr:mega --libraries firmware/Libraries --output-dir /tmp/bajols-build/mega-live --build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=10' firmware/Experimental/TelemetryProof
-arduino-cli upload --fqbn arduino:avr:mega --port "$MEGA_PORT" --input-dir /tmp/bajols-build/mega-live firmware/Experimental/TelemetryProof
+arduino-cli compile --fqbn arduino:avr:mega --libraries firmware/Libraries --output-dir /tmp/bajols-build/mega-live --build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=10' firmware/vehicle
+arduino-cli upload --fqbn arduino:avr:mega --port "$MEGA_PORT" --input-dir /tmp/bajols-build/mega-live firmware/vehicle
 ```
 
 Actual boot-counter/latch writes now occur. Do not run initial-image verification
@@ -222,14 +232,17 @@ from the provisioning manifest for an already provisioned board. Set
 arduino-cli compile --fqbn arduino:avr:mega \
   --libraries firmware/Libraries \
   --output-dir /tmp/bajols-build/mega-bcp-bench \
-  --build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_ENABLE_BENCH_CONTROL -DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=10' \
-  firmware/Experimental/TelemetryProof
+  --build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_ENABLE_BENCH_CONTROL -DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=10 -DBAJOLS_INA219_SHUNT_UOHM=100000' \
+  firmware/vehicle
 
 arduino-cli upload --fqbn arduino:avr:mega --port "$MEGA_PORT" \
-  --input-dir /tmp/bajols-build/mega-bcp-bench firmware/Experimental/TelemetryProof
+  --input-dir /tmp/bajols-build/mega-bcp-bench firmware/vehicle
 ```
 
 Replace the example EEPROM base of `0` if the manifest records a different base.
+The INA219 example assumes a 0.1 Ω shunt. Set `BAJOLS_INA219_SHUNT_UOHM` to
+your module's actual shunt resistance, or omit it for a build without the
+sensor. See the [INA219 bench wiring](../Documentation/Wiring/MEGA_ACTUATORS.md#ina219-battery-monitor).
 `BAJOLS_BCP_ENABLE_BENCH_CONTROL` enables actuator output.
 `BAJOLS_BCP_ENABLE_EEPROM_WRITES` permits the boot-counter and emergency-latch
 journal writes required by this profile. The build uses the AVR core's `Wire`
@@ -265,7 +278,7 @@ Use a UART interface compatible with the Mega's 5 V logic and follow the
 
 Select the **shore ESP32's USB port** in the ground station and keep the
 Mega's provisioned ID as `expected_vehicle_id`. Build the two ESP32s using
-the [radio bridge instructions](Experimental/BcpRadioBridge/README.md).
+the [radio bridge instructions](radio/README.md).
 For direct USB BCP, rebuild and upload without `BAJOLS_BCP_USE_SERIAL1`.
 
 ## ESP32: initial provisioning
@@ -278,7 +291,7 @@ partition layouts need a separate reviewed process; do not adapt offsets by gues
 
 ```sh
 ESP32_PORT=/dev/ttyUSB0
-arduino-cli upload --fqbn esp32:esp32:esp32 --port "$ESP32_PORT" --input-dir /tmp/bajols-build/esp32-readonly firmware/Experimental/TelemetryProof
+arduino-cli upload --fqbn esp32:esp32:esp32 --port "$ESP32_PORT" --input-dir /tmp/bajols-build/esp32-readonly firmware/vehicle
 ```
 
 The upload uses the sketch's custom partition table. The BCP partition is at
@@ -350,8 +363,8 @@ storage timeout includes worker scheduling, NVS commit and readback. Validate
 worst-case timing, including flash garbage collection, for the actual board.
 
 ```sh
-arduino-cli compile --fqbn esp32:esp32:esp32 --libraries firmware/Libraries --output-dir /tmp/bajols-build/esp32-live --build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=3000' firmware/Experimental/TelemetryProof
-arduino-cli upload --fqbn esp32:esp32:esp32 --port "$ESP32_PORT" --input-dir /tmp/bajols-build/esp32-live firmware/Experimental/TelemetryProof
+arduino-cli compile --fqbn esp32:esp32:esp32 --libraries firmware/Libraries --output-dir /tmp/bajols-build/esp32-live --build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=3000' firmware/vehicle
+arduino-cli upload --fqbn esp32:esp32:esp32 --port "$ESP32_PORT" --input-dir /tmp/bajols-build/esp32-live firmware/vehicle
 ```
 
 The boot counter advances before a session can be established. NVS recovery may
