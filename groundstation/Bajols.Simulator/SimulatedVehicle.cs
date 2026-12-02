@@ -949,7 +949,19 @@ public sealed class SimulatedVehicle
             {
                 if (State == SafetyState.EmergencyStopLatched)
                 {
-                    code = CommandResultCode.LocalResetRequired;
+                    if (message is not ClearFailsafe clear)
+                    {
+                        code = CommandResultCode.LocalResetRequired;
+                    }
+                    else if (Owner != MovementOwner.Pc)
+                    {
+                        code = CommandResultCode.NotMovementOwner;
+                    }
+                    else if (TryTicket(clear.TicketId, clear.ControlGeneration, now, out _, out code))
+                    {
+                        LocalEmergencyReset(now);
+                        Cause = SafetyCause.RemoteEmergencyStopReset;
+                    }
                 }
                 else
                 {

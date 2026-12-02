@@ -19,7 +19,7 @@ and connect through the shore ESP32’s USB serial port.
 | Build definition | Behavior |
 |---|---|
 | None | BCP binary serial at 115200/8N1; Persistent writes disabled; no actuator support |
-| `BAJOLS_BCP_DEMO_TELEMETRY` | Synthetic depth, 12 V supply, changing heading and zero pitch; every sample is explicitly marked simulated |
+| `BAJOLS_BCP_DEMO_TELEMETRY` | Simulated depth, changing heading and zero pitch. Supply voltage is simulated at 12 V when no battery monitor is configured. |
 | `BAJOLS_BCP_DEMO_DEPTH_MM` | Fixed simulated depth in millimetres. Requires the demo flag and defaults to `2000` (2 m) |
 | `BAJOLS_BCP_ENABLE_EEPROM_WRITES` | Permits verified EEPROM/NVS boot/latch journal writes; requires explicit `BAJOLS_BCP_EEPROM_BASE` and `BAJOLS_BCP_WRITE_TIMEOUT_MS` |
 | `BAJOLS_BCP_ENABLE_BENCH_CONTROL` | Mega-only dry bench control for propulsion and control surfaces. Requires writable identity storage and physical switches. |
@@ -54,6 +54,10 @@ The sketch acquires a BCP telemetry snapshot every 200 ms. Missing or invalid
 readings carry `SensorFault` and unknown age. Heading and pitch still need
 hardware drivers.
 
+- **Simulated bench battery.** With neither battery monitor compiled in, the
+  bench profile reports a fixed 12 V, 1 A, 450 mAh used, and 5.4 Wh used,
+  all marked simulated. A build configured for a real monitor reports
+  unavailable readings if the monitor is disconnected.
 - **INA219 battery telemetry.** Set `BAJOLS_INA219_SHUNT_UOHM` to the
   module's actual shunt resistance in microohms. The build defaults to I²C
   address `0x41` and publishes signed battery current in mA and load-side
@@ -71,6 +75,7 @@ hardware drivers.
   full-run total. Energy assumes discharge-only operation. A detected sensor
   reset or accumulator overflow invalidates the totals until the controller
   restarts. The monitor uses the INA228's hardware accumulators.
+  [INA228 wiring and remaining-charge estimate](../../Documentation/Wiring/BATTERY_MONITOR.md)
 - **Depth.** The XGZP040 is treated as a 40 kPa differential or gauge sensor
   with an analog signal conditioned for the board's ADC. At the water surface
   and at a known positive reference pressure, measure ADC counts with the
@@ -82,8 +87,7 @@ hardware drivers.
   module and its pressure-port and electrical requirements before wiring.
 - **RPM.** The bench build estimates RPM from applied PWM duty in either
   direction and marks it `Estimated`. `BAJOLS_FULL_DUTY_RPM` defaults to
-  3000. The existing 20% bench duty limit yields approximately 600 RPM at
-  full bench throttle.
+  3000, the estimated RPM at full bench throttle.
 - **Forward distance.** The assumed sensor is front-facing sonar calibrated
   for water. The specific hardware interface is open. A future driver can
   publish measured range in millimetres at 0° bearing through the BCP object

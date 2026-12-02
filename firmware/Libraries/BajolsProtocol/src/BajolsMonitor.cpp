@@ -170,16 +170,13 @@ bool MonitoringRuntime::GetStatus(uint32_t now, VehicleStatus& status) {
 }
 
 bool MonitoringRuntime::SetBenchInputs(bool pc_selected, bool stop_asserted,
-                                       bool reset_pressed, uint32_t now) {
+                                       uint32_t now) {
   if (!ready_ || !bench_control_) {
     return false;
   }
   SessionManager& manager = storage_.active.manager;
   manager.SetEmergencyInput(stop_asserted, now);
   manager.SetOwner(pc_selected ? MovementOwner::kPc : MovementOwner::kNone, now);
-  if (reset_pressed && !stop_asserted) {
-    manager.RequestLocalReset(now);
-  }
   return true;
 }
 

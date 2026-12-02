@@ -40,7 +40,7 @@ CLEAR and continuous commands additionally require the relevant owner/ticket che
 | Fresh movement arrives | Qualification only | Apply permitted intent, bounded deadline | C; no resumption | F; no resumption | E; no resumption |
 | Heartbeat/new ticket | No movement renewal | No movement renewal | No clear | No clear | No clear |
 | New emergency stop | E; stop/evacuate | E; stop/evacuate | E; stop/evacuate | E; stop/evacuate | E; do not restart procedure |
-| Qualified CLEAR, all blockers resolved | Reject wrong state | Reject wrong state | D; cancel recovery, restart qualification | D; cancel recovery, restart qualification | Reject local reset required |
+| Qualified CLEAR, all blockers resolved | Reject wrong state | Reject wrong state | D; cancel recovery, restart qualification | D; cancel recovery, restart qualification | PC owner with current ticket can request a verified latch reset once evacuation ends and the physical stop is released |
 | CLEAR with blockers/non-owner/stale ticket | Reject; unchanged | Reject; unchanged | Reject; unchanged | Reject; unchanged | Reject; unchanged |
 | Local emergency reset, procedure ended/input released | No emergency latch to clear | No emergency latch to clear | No emergency latch to clear | No emergency latch to clear | D; restart qualification |
 | Local emergency reset conditions unmet | No change | No change | No change | No change | E |
@@ -87,7 +87,7 @@ implemented buoyancy functions unless the scenario explicitly faults them.
 | T20 qualified release | Below release; neutral target/no downward effort fresh for 1000 ms | Release, generation advances; require post-release tickets |
 | T21 sensor loss | Depth becomes stale while A | F; thrust off; neutral attempt or unavailable status |
 | T22 failsafe clear | Blockers resolved; owner sends valid CLEAR | D; recovery target ends; neutral outputs; explicit rearm required |
-| T23 emergency reset | Remote CLEAR versus local eligible reset | Remote rejected; local returns D |
+| T23 emergency reset | Held physical stop, then authorized CLEAR after evacuation | Both reset paths reject while the stop is held; verified remote clear returns D |
 | T24 reset power loss | Ambiguous/torn emergency persistence | E; never infer cleared |
 | T25 timer wrap | Ticket issue 0xFFFFFF00; receipt 0x00000090 | Elapsed 400 ms; 100 ms remaining |
 | T26 handshake timeout | Pending created t=0, retry t=1900, confirm t=2000 | Expired; retry did not extend deadline; assigned session never recycled |

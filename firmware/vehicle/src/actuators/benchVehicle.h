@@ -24,13 +24,8 @@ class BenchHardware {
   int32_t EstimatedRpm() const;
 
  private:
-  bool ReadReset(bool permitted, uint32_t now);
-
   ActuatorHardware actuators_;
   bool stop_during_boot_ = false;
-  bool reset_level_ = true;
-  bool reset_ready_ = false;
-  uint32_t reset_changed_at_ = 0;
   uint32_t next_shield_check_at_ = 0;
 };
 

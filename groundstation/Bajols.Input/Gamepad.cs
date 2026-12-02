@@ -25,7 +25,9 @@ public enum GamepadButtons
     /// <summary>D-pad down.</summary>
     NegativeBuoyancy = 64,
     /// <summary>D-pad left or right.</summary>
-    NeutralBuoyancy = 128
+    NeutralBuoyancy = 128,
+    /// <summary>Y (north face button).</summary>
+    ClearEmergencyLatch = 256
 }
 
 /// <summary>A fresh snapshot from an SDL-mapped gamepad.</summary>
@@ -87,6 +89,7 @@ public sealed class Gamepad : IDisposable
             Button(ControllerButton.LeftShoulder, GamepadButtons.Enable) |
             Button(ControllerButton.RightShoulder, GamepadButtons.ClearFailsafe) |
             Button(ControllerButton.A, GamepadButtons.EmergencyStop) |
+            Button(ControllerButton.Y, GamepadButtons.ClearEmergencyLatch) |
             Button(ControllerButton.DpadUp, GamepadButtons.PositiveBuoyancy) |
             Button(ControllerButton.DpadDown, GamepadButtons.NegativeBuoyancy) |
             Button(ControllerButton.DpadLeft, GamepadButtons.NeutralBuoyancy) |
@@ -156,7 +159,7 @@ public sealed class Gamepad : IDisposable
 
     private enum ControllerAxis { LeftX, LeftY, RightY = 3, LeftTrigger, RightTrigger }
 
-    private enum ControllerButton { A, LeftShoulder = 9, RightShoulder, DpadUp, DpadDown, DpadLeft, DpadRight }
+    private enum ControllerButton { A, Y = 3, LeftShoulder = 9, RightShoulder, DpadUp, DpadDown, DpadLeft, DpadRight }
 
     private static class Native
     {

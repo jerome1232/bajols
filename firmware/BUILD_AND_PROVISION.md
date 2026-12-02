@@ -232,7 +232,7 @@ from the provisioning manifest for an already provisioned board. Set
 arduino-cli compile --fqbn arduino:avr:mega \
   --libraries firmware/Libraries \
   --output-dir /tmp/bajols-build/mega-bcp-bench \
-  --build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_ENABLE_BENCH_CONTROL -DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=10 -DBAJOLS_INA219_SHUNT_UOHM=100000' \
+  --build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_ENABLE_BENCH_CONTROL -DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=10 -DBAJOLS_INA228_SHUNT_UOHM=1000 -DBAJOLS_INA228_ADDRESS=0x41' \
   firmware/vehicle
 
 arduino-cli upload --fqbn arduino:avr:mega --port "$MEGA_PORT" \
@@ -240,23 +240,25 @@ arduino-cli upload --fqbn arduino:avr:mega --port "$MEGA_PORT" \
 ```
 
 Replace the example EEPROM base of `0` if the manifest records a different base.
-The INA219 example assumes a 0.1 Ω shunt. Set `BAJOLS_INA219_SHUNT_UOHM` to
-your module's actual shunt resistance, or omit it for a build without the
-sensor. See the [INA219 bench wiring](../Documentation/Wiring/MEGA_ACTUATORS.md#ina219-battery-monitor).
+The INA228 example assumes a 1 mΩ shunt and a monitor strapped to `0x41`.
+Set `BAJOLS_INA228_SHUNT_UOHM` to the actual shunt resistance in microohms.
+Omit both INA228 flags to use simulated battery telemetry on the bench. See the
+[INA228 wiring guide](../Documentation/Wiring/BATTERY_MONITOR.md).
 `BAJOLS_BCP_ENABLE_BENCH_CONTROL` enables actuator output.
 `BAJOLS_BCP_ENABLE_EEPROM_WRITES` permits the boot-counter and emergency-latch
 journal writes required by this profile. The build uses the AVR core's `Wire`
 library and the repository's `BajolsProtocol` library. Add
-`-DBAJOLS_BCP_DEMO_TELEMETRY` to the build flags if you want simulated instruments.
+`-DBAJOLS_BCP_DEMO_TELEMETRY` to the build flags to simulate depth and attitude. A configured battery
+monitor still supplies live battery telemetry.
 
 Follow the [Mega bench wiring and switch pinout](../Documentation/Wiring/MEGA_ACTUATORS.md#mega-bcp-bench-control-profile).
-The profile drives yaw and pitch, limits propulsion PWM to 20%, and holds the
+The profile drives yaw and pitch, allows up to 100% propulsion PWM, and holds the
 ballast outputs off.
 
 1. Connect the ground station at 115200 baud using the provisioned vehicle ID.
 2. Close D28 to select PC ownership and verify that the normally closed D29
-   stop loop is healthy. If the emergency latch is set, press and release D30
-   with the stop loop closed.
+   stop loop is healthy. If the emergency latch is set, select **Clear emergency
+   latch** in the ground station and wait for **Disarmed**.
 3. Center all axes and hold Space or the gamepad's left shoulder for one
    continuous second of fresh neutral input, then select **Arm**.
 4. Verify control-surface direction and unloaded motor direction. Check that

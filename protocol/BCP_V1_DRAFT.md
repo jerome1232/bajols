@@ -69,7 +69,7 @@ The states below describe agreed behavior. Numeric encodings are in section 12.
 | `ARMED` | Fresh movement commands from the selected owner may control the vehicle |
 | `COMMAND_LOSS_FAILSAFE` | Thrust off; onboard firmware attempts neutral buoyancy; movement remains inhibited |
 | `FAULT_FAILSAFE` | Thrust off; inhibit negative seeking; attempt neutral buoyancy; explicit recovery required |
-| `ESTOP_LATCHED` | Thrust off; onboard firmware initiates ballast blow; movement remains inhibited until local reset |
+| `ESTOP_LATCHED` | Thrust off; onboard firmware initiates ballast blow; movement remains inhibited until verified reset |
 
 Configured neutral ballast controls do not imply neutral buoyancy.
 
@@ -158,17 +158,19 @@ If none arrives within 500 ms after arming, enter command-loss failsafe.
 | `COMMAND_LOSS_FAILSAFE` | Commands or connection return | Remain in failsafe |
 | `COMMAND_LOSS_FAILSAFE` | Explicit clear accepted | `DISARMED`; restart neutral qualification |
 | Any state | Emergency stop asserted | `ESTOP_LATCHED` |
-| `ESTOP_LATCHED` | Remote clear/arm request | Reject |
-| `ESTOP_LATCHED` | Deliberate local reset accepted | `DISARMED`; restart neutral qualification |
+| `ESTOP_LATCHED` | Arm request | Reject |
+| `ESTOP_LATCHED` | Local reset or authorized ground-station latch clear, with durable clear verified | `DISARMED`; restart neutral qualification |
 
 Agreed safety completion rules:
 
 - Ordinary `DISARM` must not clear any active safety latch or cancel its buoyancy action.
 - Failsafe clear comes from the selected owner and requires restored fresh input
   and no blocking fault.
-- A local emergency-stop reset is accepted only after any physical stop input is
-  released and the onboard emergency procedure is no longer active. Reset returns
-  to `DISARMED` and restarts qualification.
+- Emergency reset requires a released physical stop, a terminal evacuation
+  status (completed, failed, or unavailable), and a healthy, idle latch journal.
+  The remote path additionally requires the PC owner and a fresh ticket for the
+  current generation. Verified storage completion returns to `DISARMED` and
+  restarts qualification. A new stop supersedes a pending clear.
 
 Startup enters `DISARMED` unless a persisted emergency-stop latch requires
 `ESTOP_LATCHED`. Power cycling cannot clear emergency stop. Ownership changes do
@@ -337,8 +339,10 @@ Envelope parameters were accepted in the completion package (section 9).
 | `0x32` | `FAULT` | Vehicle → PC | See section 8.5 |
 | `0x33` | `OBJECT_REPORT` | Vehicle → PC | Bounded source snapshot; see section 16 |
 
-No remote emergency-stop-reset operation exists. A successful result means acceptance, not
-physical completion of ballast evacuation or neutral-buoyancy recovery.
+The ground station's **Clear emergency latch** action sends `CLEAR_FAILSAFE`
+with a current ticket while the vehicle is in `ESTOP_LATCHED`. Acceptance starts
+the persistent clear. The vehicle remains latched until the write is verified
+and reports safety cause 12 for a verified remote reset.
 
 ### Agreed renewable buoyancy message
 
@@ -436,7 +440,7 @@ Arming blockers report all applicable reasons:
 - Movement input outside neutral tolerance.
 - Neutral hold incomplete.
 - Command-loss failsafe requires clearing.
-- Emergency stop requires local reset.
+- Emergency stop requires a verified reset.
 - Blocking onboard fault.
 - Required subsystem unavailable.
 - Explicit arm action has not been reset, such as a FlySky switch still on after reconnecting.
@@ -549,7 +553,7 @@ The simulator and shared C++/C# test vectors must verify:
 - Source changes with displaced controls.
 - Neutral qualification interrupted before arming.
 - Replayed arm and clear requests after a later stop.
-- Emergency-stop priority and rejection of remote reset.
+- Emergency-stop priority and guarded remote reset.
 - Malformed frames and bounded parser resource use.
 
 Additional verification must cover session handshake retries and replacement,
@@ -626,6 +630,7 @@ ignored; reserved telemetry-quality bits make the record unusable for control.
 | Depth unavailable/stale | 9 |
 | Other blocking fault | 10 |
 | Fault failsafe cleared | 11 |
+| Ground-station emergency latch reset | 12 |
 
 Repeated events leaving the state unchanged do not overwrite its entry cause.
 Agreed fault codes: 1 depth unavailable; 2 buoyancy controller unavailable;

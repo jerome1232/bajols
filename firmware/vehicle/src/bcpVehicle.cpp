@@ -69,16 +69,25 @@ constexpr uint32_t kBaseTelemetryMask =
     bcp::MeasurementBit(MeasurementId::kHeading) |
     bcp::MeasurementBit(MeasurementId::kPitch);
 
-#if defined(BAJOLS_INA228_SHUNT_UOHM) && !defined(BAJOLS_BCP_DEMO_TELEMETRY)
-constexpr uint32_t kBatteryTelemetryMask =
+#if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL) && \
+    !defined(BAJOLS_INA219_SHUNT_UOHM) && !defined(BAJOLS_INA228_SHUNT_UOHM)
+constexpr bool kSimulateBenchBattery = true;
+#else
+constexpr bool kSimulateBenchBattery = false;
+#endif
+constexpr uint32_t kFullBatteryTelemetryMask =
     bcp::MeasurementBit(MeasurementId::kBatteryCurrent) |
     bcp::MeasurementBit(MeasurementId::kBatteryChargeUsed) |
     bcp::MeasurementBit(MeasurementId::kBatteryEnergyUsed);
-#elif defined(BAJOLS_INA219_SHUNT_UOHM) && !defined(BAJOLS_BCP_DEMO_TELEMETRY)
+#if defined(BAJOLS_INA228_SHUNT_UOHM)
+constexpr uint32_t kBatteryTelemetryMask =
+    kFullBatteryTelemetryMask;
+#elif defined(BAJOLS_INA219_SHUNT_UOHM)
 constexpr uint32_t kBatteryTelemetryMask =
     bcp::MeasurementBit(MeasurementId::kBatteryCurrent);
 #else
-constexpr uint32_t kBatteryTelemetryMask = 0;
+constexpr uint32_t kBatteryTelemetryMask =
+    kSimulateBenchBattery ? kFullBatteryTelemetryMask : 0;
 #endif
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
 constexpr uint32_t kBenchTelemetryMask =
@@ -90,7 +99,7 @@ constexpr uint32_t kTelemetryMask =
     kBaseTelemetryMask | kBatteryTelemetryMask | kBenchTelemetryMask;
 // BCP SensorFault bit; never accompanied by Valid for unavailable instruments.
 constexpr uint8_t kUnavailableQuality = 8;
-// BCP Valid and Simulated bits, used only by the explicit demo build.
+// BCP Valid and Simulated bits.
 constexpr uint8_t kDemoQuality = 3;
 // Exclusive, explicitly bounded journal ownership.
 bcp::BoardStorage storage(BAJOLS_BCP_EEPROM_BASE,
@@ -134,15 +143,26 @@ bcp::Telemetry Acquire(uint32_t now) {
 #if defined(BAJOLS_BCP_DEMO_TELEMETRY)
   telemetry.records[0] = {bcp::MeasurementId::kDepth, kDemoQuality, 0,
                           BAJOLS_BCP_DEMO_DEPTH_MM};
+#if !defined(BAJOLS_INA219_SHUNT_UOHM) && !defined(BAJOLS_INA228_SHUNT_UOHM)
   telemetry.records[1] = {bcp::MeasurementId::kSupplyVoltage, kDemoQuality, 0,
                           12000};
+#endif
   telemetry.records[2] = {bcp::MeasurementId::kHeading, kDemoQuality, 0,
                           static_cast<int32_t>((now / 100) % 36000)};
   telemetry.records[3] = {bcp::MeasurementId::kPitch, kDemoQuality, 0, 0};
 #else
   (void)now;
-  ReadTelemetrySensors(telemetry);
 #endif
+  ReadTelemetrySensors(telemetry);
+  if (kSimulateBenchBattery) {
+    telemetry.records[1] = {MeasurementId::kSupplyVoltage, kDemoQuality, 0, 12000};
+    telemetry.records[telemetry.count++] = {
+        MeasurementId::kBatteryCurrent, kDemoQuality, 0, 1000};
+    telemetry.records[telemetry.count++] = {
+        MeasurementId::kBatteryChargeUsed, kDemoQuality, 0, 450};
+    telemetry.records[telemetry.count++] = {
+        MeasurementId::kBatteryEnergyUsed, kDemoQuality, 0, 5400};
+  }
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   auto& rpm = telemetry.records[telemetry.count++];
   rpm = {MeasurementId::kPropulsionRpm, kUnavailableQuality,
@@ -161,9 +181,7 @@ void Begin() {
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   bench_hardware.Begin();
 #endif
-#if !defined(BAJOLS_BCP_DEMO_TELEMETRY)
   BeginTelemetrySensors();
-#endif
   bcp_serial.begin(bcp::kSerialBaudRate, SERIAL_8N1);
   if (bcp::InitializeBoardStorage(storage)) {
     runtime.Begin();

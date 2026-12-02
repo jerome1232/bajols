@@ -447,7 +447,8 @@ bool HasUnknownControlValues(const VehicleStatus& s) {
          static_cast<uint8_t>(s.control_mode) > 1 ||
          static_cast<uint8_t>(s.buoyancy_action) > 4 ||
          static_cast<uint8_t>(s.buoyancy_action_status) > 4 ||
-         static_cast<uint8_t>(s.safety_cause) > 11 ||
+         static_cast<uint8_t>(s.safety_cause) >
+             static_cast<uint8_t>(SafetyCause::kRemoteEmergencyStopReset) ||
          static_cast<uint8_t>(s.estimated_buoyancy) > 3 ||
          static_cast<uint8_t>(s.authorized_normal_target) > 3 ||
          (s.arming_blockers & ~1023UL) != 0 ||

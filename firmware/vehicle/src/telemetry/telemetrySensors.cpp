@@ -1,6 +1,5 @@
 #include "telemetrySensors.h"
 
-#if !defined(BAJOLS_BCP_DEMO_TELEMETRY)
 #include <Arduino.h>
 #include <math.h>
 
@@ -33,6 +32,10 @@ constexpr uint8_t kAddress = BAJOLS_INA219_ADDRESS;
 #endif
 static_assert(BAJOLS_INA228_ADDRESS >= 0x40 && BAJOLS_INA228_ADDRESS <= 0x4F,
               "Use the INA228's strapped I2C address.");
+#if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
+static_assert(BAJOLS_INA228_ADDRESS != 0x40,
+              "The bench PWM shield already uses I2C address 0x40.");
+#endif
 static_assert(BAJOLS_INA228_SHUNT_UOHM > 0 && BAJOLS_INA228_SHUNT_UOHM < 2500,
               "The 1 mA current LSB requires a shunt below 2500 microohms.");
 constexpr uint8_t kAddress = BAJOLS_INA228_ADDRESS;
@@ -200,7 +203,7 @@ void ReadBattery(bcp::TelemetryRecord& voltage, bcp::Telemetry& telemetry) {
 }
 #endif
 
-#if defined(BAJOLS_DEPTH_ADC_PIN)
+#if defined(BAJOLS_DEPTH_ADC_PIN) && !defined(BAJOLS_BCP_DEMO_TELEMETRY)
 constexpr int kSurfaceCounts = BAJOLS_DEPTH_SURFACE_COUNTS;
 constexpr int kSpanCounts = BAJOLS_DEPTH_SPAN_COUNTS;
 constexpr int32_t kSpanPa = BAJOLS_DEPTH_SPAN_PA;
@@ -254,7 +257,7 @@ void ReadTelemetrySensors(bcp::Telemetry& telemetry) {
 #if defined(BAJOLS_INA219_SHUNT_UOHM) || defined(BAJOLS_INA228_SHUNT_UOHM)
   ReadBattery(telemetry.records[1], telemetry);
 #endif
-#if defined(BAJOLS_DEPTH_ADC_PIN)
+#if defined(BAJOLS_DEPTH_ADC_PIN) && !defined(BAJOLS_BCP_DEMO_TELEMETRY)
   ReadDepth(telemetry.records[0]);
 #endif
   (void)telemetry;
@@ -262,4 +265,3 @@ void ReadTelemetrySensors(bcp::Telemetry& telemetry) {
 
 }  // namespace vehicle
 }  // namespace bajols
-#endif

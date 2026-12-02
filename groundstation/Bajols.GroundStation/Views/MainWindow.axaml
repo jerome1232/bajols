@@ -99,11 +99,12 @@
           </Grid>
           <Border x:Name="ArmActionsBox" Grid.Row="3" BorderBrush="{DynamicResource StationOutline}" BorderThickness="1"
                   CornerRadius="{DynamicResource StationInsetRadius}" Padding="8">
-            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
+            <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="8">
               <Button Content="Arm" Command="{Binding ArmCommand}" HorizontalAlignment="Stretch" />
               <Button Grid.Column="1" Content="Disarm" Command="{Binding DisarmCommand}" HorizontalAlignment="Stretch" />
               <Button Grid.Column="2" Content="Clear failsafe" Command="{Binding ClearFailsafeCommand}" HorizontalAlignment="Stretch" />
-              <Button Grid.Column="3" Content="Emergency stop" Command="{Binding EmergencyStopCommand}" Background="#902F37" HorizontalAlignment="Stretch" />
+              <Button Grid.Column="3" Content="Clear emergency latch" Command="{Binding ClearEmergencyLatchCommand}" HorizontalAlignment="Stretch" />
+              <Button Grid.Column="4" Content="Emergency stop" Command="{Binding EmergencyStopCommand}" Background="#902F37" HorizontalAlignment="Stretch" />
             </Grid>
           </Border>
         </Grid>

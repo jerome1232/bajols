@@ -93,10 +93,12 @@ and gamepad reference. Opening it releases held input.
 | Throttle ahead / reverse | W / S, or move the throttle slider up / down |
 | Arm, clear failsafe, disarm, emergency stop | Corresponding dashboard buttons |
 | Positive, neutral or negative buoyancy | Top, center or bottom of the buoyancy slider |
+| Clear emergency latch | Use the dashboard button once the PC owns control and the emergency procedure has ended |
 
 Simulation controls inject movement loss, the 5 m depth condition and depth-sensor
 loss. **Local emergency reset** represents an action at the simulated vehicle and
-is only available in simulation. No remote BCP reset message is sent. The model
+is available in the simulation panel. The dashboard latch-clear button sends a
+BCP request to the connected vehicle. The model
 preserves emergency state across link reconnects and model reboots during the app
 session. It has no durable emergency-latch storage across application restarts.
 
@@ -263,13 +265,14 @@ controller by USB or Bluetooth and keep the ground-station window focused.
 | Right shoulder | Clear failsafe when the normal checks allow it. |
 | Left trigger | Disarm. |
 | A (south face button) | Emergency stop. |
+| Y (north face button) | Clear the emergency latch once the PC owns control and the emergency procedure has ended. |
 | D-pad up/down | Select positive/negative buoyancy while holding left shoulder. |
 | D-pad left/right | Select neutral buoyancy while holding left shoulder. |
 
 Releasing left shoulder, unplugging the controller, or losing window focus
 clears gamepad movement and buoyancy. Press left shoulder again to resume
-sampling. Disarm and emergency stop work with an active session without holding
-left shoulder. The vehicle still determines which actions are available.
+sampling. Disarm, emergency stop, and emergency latch clear are available with
+left shoulder released. The vehicle still determines which actions are available.
 
 ## Simulator limitations and next hardware work
 

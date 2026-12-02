@@ -185,6 +185,11 @@ public sealed class DashboardTests
             Until(() => vm.LinkFreshness == "CONFIRMED", vm);
             Assert.Equal("EmergencyStopLatched", vm.VehicleState);
             Assert.False(vm.CanArm);
+            Until(() => vm.ClearEmergencyLatchCommand.CanExecute(null), vm);
+            vm.ClearEmergencyLatchCommand.Execute(null);
+            Until(() => vm.VehicleState == "Disarmed", vm);
+            Assert.False(vm.CanArm);
+            Assert.False(vm.ClearEmergencyLatchCommand.CanExecute(null));
             Wait(vm.DisconnectAsync(), vm);
             Assert.Equal("— m", vm.Depth);
             Assert.False(vm.HasDepth);

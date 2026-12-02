@@ -1,7 +1,7 @@
 # Shore radio, buoy bridge and submarine tether
 
 Status: architecture discussion and component recommendations, 2026-11-20.
-The user selected the **915 MHz RFM69HCW** for initial RF trials and a buoy radio
+The user selected the **Adafruit RFM69HCW breakout at 915 MHz** for initial RF trials and a buoy radio
 with a hard line down to the submarine. ESP32 Dev Module is the selected ESP32
 platform. Specific bridge boards, tether transceivers, pin assignments, electrical
 protection and RF settings below remain recommendations, not a finalized BOM.
@@ -42,8 +42,7 @@ or advertised maximum ranges as measured BAJOLS performance.
 
 | Role | Quantity | Selected or recommended hardware | Reason and qualification |
 |---|---:|---|---|
-| RF | 2 | **Selected:** [SparkFun RFM69HCW 915 MHz, COM-13909](https://www.sparkfun.com/rfm69hcw-wireless-transceiver-915mhz.html) | SPI radio with up to 300 kbit/s FSK; this listing is the bare module and needs a carrier/appropriate wiring. |
-| RF carrier alternative | 2, replacing the bare modules | **Recommended for bench assembly:** [SparkFun RFM69 Breakout 915 MHz, WRL-12775](https://www.sparkfun.com/sparkfun-rfm69-breakout-915mhz.html) | Same radio family with accessible breakout connections. Choose bare modules or populated breakouts, not both sets. |
+| RF | 2 | **Selected:** [Adafruit RFM69HCW 900 MHz breakout, product 3070](https://www.adafruit.com/product/3070) | Configure both radios for 915 MHz. The breakout provides a regulator and level shifting on its inputs. |
 | Shore and buoy bridge MCUs | 2 | **Recommended:** classic ESP32 Dev Module with 4 MB flash; [Espressif ESP32-DevKitC](https://www.espressif.com/en/products/devkits/esp32-devkitc/overview) is a carrier candidate | Reuses the project's ESP32 toolchain; provides SPI, hardware UART and a USB programming/serial connection. Confirm the purchased module's flash size. |
 | Compact tether interface | 2 | **Recommended non-isolated prototype:** [MIKROE RS485 3 Click, MIKROE-2821](https://www.mikroe.com/rs485-3-click) | 3.3 V UART interface using SN65HVD31DR, full-duplex four-wire connection. Requires mikroBUS/header wiring or an adapter; do not assume direct ESP32 pin compatibility. |
 | Isolated tether alternative | 2, replacing the compact interfaces | **Bench candidate:** [Waveshare TTL TO RS422 (B)](https://www.waveshare.com/ttl-to-rs422-b.htm) | Manufacturer specifies full duplex, 3.3–5 V TTL compatibility and power/signal isolation. Its DIN-rail enclosure is bulky; verify enclosure fit and the exact revision's wiring before selection. |

@@ -265,6 +265,7 @@ class SessionManager {
   // Allocates a new asynchronous emergency transaction, never wrapping its
   // token.
   bool BeginEmergencyWrite(bool latched);
+  bool RequestEmergencyReset(uint32_t now, bool remote);
   // Validates a ticket against this generation and original issuance time.
   CommandResultCode CheckTicket(uint32_t id, uint32_t generation, uint32_t now,
                                 uint32_t& issued_at) const;
@@ -396,6 +397,7 @@ class SessionManager {
   bool emergency_input_;
   // Whether reset is awaiting verified durable clear.
   bool reset_pending_;
+  bool remote_reset_pending_ = false;
   // Movement age is meaningful only after acceptance in the current generation.
   bool accepted_in_generation_;
   // Whether previous_status_ has been initialized.

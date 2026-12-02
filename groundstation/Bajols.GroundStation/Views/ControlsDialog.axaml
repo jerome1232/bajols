@@ -6,7 +6,7 @@
         FontFamily="{DynamicResource StationFont}">
   <ScrollViewer>
     <StackPanel Margin="24" Spacing="16">
-      <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+      <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
             ColumnSpacing="12" RowSpacing="8">
         <TextBlock Text="Action" FontWeight="SemiBold" />
         <TextBlock Grid.Column="1" Text="Keyboard / on-screen" FontWeight="SemiBold" />
@@ -41,6 +41,9 @@
         <TextBlock Grid.Row="10" Text="Neutral buoyancy" />
         <TextBlock Grid.Row="10" Grid.Column="1" Text="Buoyancy slider center" />
         <TextBlock Grid.Row="10" Grid.Column="2" Text="D-pad left / right" />
+        <TextBlock Grid.Row="11" Text="Clear emergency latch" />
+        <TextBlock Grid.Row="11" Grid.Column="1" Text="Clear emergency latch button" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="11" Grid.Column="2" Text="Y (north face button)" />
       </Grid>
       <TextBlock Foreground="{DynamicResource StationMuted}" TextWrapping="Wrap"
                  Text="Center the movement controls while holding input enable to qualify as neutral. Hold left shoulder to select buoyancy with the D-pad." />

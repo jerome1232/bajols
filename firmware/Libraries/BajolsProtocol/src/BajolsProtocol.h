@@ -264,6 +264,8 @@ enum class SafetyCause : uint8_t {
   kOtherBlockingFault = 10,
   /// FaultFailsafeCleared numeric value.
   kFaultFailsafeCleared = 11,
+  /// A ground station requested a verified emergency latch reset.
+  kRemoteEmergencyStopReset = 12,
 };
 
 /// Assigned CommandResultCode values; unknown receive-side reporting values are

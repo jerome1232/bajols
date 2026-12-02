@@ -438,9 +438,11 @@ void TestRequestsAndPriority() {
       priority.manager.Status(priority.now).control_generation == generation &&
           priority.manager.PendingEmergencyWrite().token == write.token,
       "T13 repeated emergency does not restart");
+  priority.At(priority.now + 50);
+  priority.GetTicket();
   Check(priority.Action(bcp::MessageType::kClearFailsafe) ==
             bcp::CommandResultCode::kLocalResetRequired,
-        "T23 remote clear rejected");
+        "T23 remote clear rejected while the emergency procedure is running");
   priority.Action(bcp::MessageType::kDisarm);
   Check(priority.manager.Outputs(priority.now).buoyancy ==
             bcp::BuoyancyAction::kEmergencyEvacuation,
@@ -485,11 +487,16 @@ void TestRecoveryAndPersistence() {
                                    bcp::ActionStatus::kCompleted,
                                    bcp::EstimatedBuoyancy::kUnknown, peer.now);
   peer.manager.SetEmergencyInput(true, peer.now);
-  Check(!peer.manager.RequestLocalReset(peer.now),
-        "held physical stop cannot reset");
+  peer.At(peer.now + 50);
+  peer.GetTicket();
+  Check(peer.Action(bcp::MessageType::kClearFailsafe) ==
+            bcp::CommandResultCode::kLocalResetRequired &&
+            !peer.manager.RequestLocalReset(peer.now),
+        "held physical stop blocks both reset paths");
   peer.manager.SetEmergencyInput(false, peer.now);
-  Check(peer.manager.RequestLocalReset(peer.now),
-        "T23 local ended procedure reset eligible");
+  Check(peer.Action(bcp::MessageType::kClearFailsafe) ==
+            bcp::CommandResultCode::kAccepted,
+        "T23 authorized remote reset starts after evacuation ends");
   bcp::EmergencyWrite clear = peer.manager.PendingEmergencyWrite();
   Check(!clear.latched && clear.token > write.token &&
             peer.manager.Status(peer.now).safety_state ==
@@ -502,8 +509,10 @@ void TestRecoveryAndPersistence() {
   peer.manager.CompleteEmergencyWrite(clear.token, true, peer.now);
   Check(peer.manager.Status(peer.now).safety_state ==
                 bcp::SafetyState::kDisarmed &&
-            peer.manager.Status(peer.now).neutral_hold_progress_ms == 0,
-        "T23 verified local reset requires requalification");
+            peer.manager.Status(peer.now).neutral_hold_progress_ms == 0 &&
+            peer.manager.Status(peer.now).safety_cause ==
+                bcp::SafetyCause::kRemoteEmergencyStopReset,
+        "T23 verified remote reset requires requalification");
   bcp::VerifiedBootState boot = Boot();
   boot.emergency = bcp::StoredEmergency::kAmbiguous;
   bcp::SessionManager reboot(Profile(), boot);

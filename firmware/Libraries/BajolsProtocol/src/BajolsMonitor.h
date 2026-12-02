@@ -31,8 +31,7 @@ class MonitoringRuntime {
   void Step(BytePort& port, MillisecondClock& clock);
   // Applies physical inputs before servicing serial. Returns false until a
   // verified bench session manager exists.
-  bool SetBenchInputs(bool pc_selected, bool stop_asserted, bool reset_pressed,
-                      uint32_t now);
+  bool SetBenchInputs(bool pc_selected, bool stop_asserted, uint32_t now);
   // Reads authorized, fresh movement or a zero-initialized safe output.
   ControlOutputs BenchOutputs(uint32_t now);
   // Replaces the latest acquired instrument snapshot; sample age is relative to

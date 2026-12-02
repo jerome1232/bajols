@@ -179,6 +179,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
         get;
     }
 
+    /// <summary>Requests a remote clear after the emergency procedure ends.</summary>
+    public AsyncCommand ClearEmergencyLatchCommand { get; }
+
     /// <summary>
     /// Represents a local reset at the simulated vehicle; never sends a remote reset message.
     /// </summary>
@@ -270,6 +273,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
         DisarmCommand = new(() => Request(MessageType.Disarm), Error, () => CanStop);
         EmergencyStopCommand = new(() => Request(MessageType.EmergencyStop), Error, () => CanStop);
         ClearFailsafeCommand = new(() => Request(MessageType.ClearFailsafe), Error, () => CanClear);
+        ClearEmergencyLatchCommand = new(
+            () => client?.ClearEmergencyLatchAsync() ?? Task.FromException(new InvalidOperationException("Connect first.")),
+            Error, () => CanClearEmergencyLatch);
         LocalResetCommand = new(() =>
         {
             simulator?.LocalReset();
@@ -930,7 +936,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
 
             if (status.SafetyState == SafetyState.EmergencyStopLatched)
             {
-                return "Reset emergency stop at the vehicle";
+                return "Clear the emergency latch after the stop is released and evacuation ends";
             }
 
             var blockers = status.ArmingBlockers;
@@ -967,7 +973,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
 
             if (blockers.HasFlag(ArmingBlockers.EmergencyLatch))
             {
-                reasons.Add("Reset emergency stop at the vehicle");
+                reasons.Add("Emergency latch must be cleared");
             }
 
             if (blockers.HasFlag(ArmingBlockers.BlockingFault))
@@ -1053,6 +1059,22 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// Whether fresh owned status and held input permit requesting a non-emergency failsafe clear.
     /// </summary>
     public bool CanClear => InputEnableHeld && Snapshot is { StatusFresh: true, CompatibleCapabilities: true, Status: { HasUnknownControlValues: false, MovementOwner: Bajols.Protocol.MovementOwner.Pc, SafetyState: SafetyState.CommandLossFailsafe or SafetyState.FaultFailsafe } };
+
+    /// <summary>Whether confirmed status permits offering the remote latch clear.</summary>
+    public bool CanClearEmergencyLatch => Snapshot is
+    {
+        StatusFresh: true,
+        TicketFresh: true,
+        CompatibleCapabilities: true,
+        Status:
+        {
+            HasUnknownControlValues: false,
+            MovementOwner: Bajols.Protocol.MovementOwner.Pc,
+            SafetyState: SafetyState.EmergencyStopLatched,
+            BuoyancyAction: BuoyancyAction.EmergencyEvacuation,
+            BuoyancyActionStatus: ActionStatus.Completed or ActionStatus.Failed or ActionStatus.Unavailable
+        }
+    };
 
     private bool InputEnableHeld => enableHeld || (GamepadInputHeld && input.TrySample(out _));
 
@@ -1248,6 +1270,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
             DisarmCommand,
             EmergencyStopCommand,
             ClearFailsafeCommand,
+            ClearEmergencyLatchCommand,
             LocalResetCommand,
             DepthLimitCommand,
             DepthSensorFaultCommand,

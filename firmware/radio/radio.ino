@@ -19,9 +19,15 @@ constexpr bool kBuoy = BAJOLS_RF_BUOY == 1;
 constexpr uint8_t kLocalNode = kBuoy ? 2 : 1;
 constexpr uint8_t kPeerNode = kBuoy ? 1 : 2;
 constexpr uint8_t kNetwork = 73;
-constexpr uint8_t kChipSelect = 27;
-constexpr uint8_t kInterrupt = 26;
-constexpr uint8_t kReset = 25;
+// Adafruit 900 MHz RFM69HCW breakout on a classic ESP32 Dev Module.
+constexpr uint8_t kRadioBand = RF69_915MHZ;
+constexpr bool kRadioHighPower = true;  // RFM69HCW PA configuration.
+constexpr uint8_t kRadioSck = 18;
+constexpr uint8_t kRadioMiso = 19;
+constexpr uint8_t kRadioMosi = 23;
+constexpr uint8_t kRadioCs = 27;
+constexpr uint8_t kRadioG0 = 26;
+constexpr uint8_t kRadioRst = 25;
 constexpr uint32_t kFrameLifetimeMs = 50;
 constexpr uint32_t kReplyWindowMs = 10;
 constexpr uint32_t kReplyGuardMs = 2;
@@ -149,18 +155,17 @@ class SerialFramer {
 
 class Radio : public RFM69 {
  public:
-  Radio() : RFM69(kChipSelect, kInterrupt, true) {}
+  Radio() : RFM69(kRadioCs, kRadioG0, kRadioHighPower) {}
 
   bool begin() {
-    pinMode(kReset, OUTPUT);
-    digitalWrite(kReset, HIGH);
+    pinMode(kRadioRst, OUTPUT);
+    digitalWrite(kRadioRst, HIGH);
     delay(1);
-    digitalWrite(kReset, LOW);
+    digitalWrite(kRadioRst, LOW);
     delay(10);
-    SPI.begin(18, 19, 23, kChipSelect);
-    if (!initialize(RF69_915MHZ, kLocalNode, kNetwork)) return false;
+    SPI.begin(kRadioSck, kRadioMiso, kRadioMosi, kRadioCs);
+    if (!initialize(kRadioBand, kLocalNode, kNetwork)) return false;
 
-    setHighPower(true);
     setPowerDBm(0);
     // 32 MHz / 128 = 250 kbit/s. Deviation is about 125 kHz.
     writeReg(REG_BITRATEMSB, 0);

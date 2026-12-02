@@ -6,13 +6,13 @@ Experimental firmware and a desktop ground station for a remotely controlled sub
 
 Start with a **Mega 2560** connected directly to the ground station by USB. Use a dry
 bench with the propeller removed. The opt-in vehicle bench build drives
-the rudder, dive plane and unloaded motor. It limits motor PWM to 20% and holds
+the rudder, dive plane and unloaded motor. It allows up to 100% motor PWM and holds
 the ballast outputs off.
 
 1. Install the Arduino AVR toolchain. For a new board, provision its BCP identity
    and verify the EEPROM readback. For an existing board, reuse its provisioned ID
    and EEPROM base. [Toolchain setup](firmware/BUILD_AND_PROVISION.md#toolchains) · [Mega provisioning](firmware/BUILD_AND_PROVISION.md#mega-initial-provisioning)
-2. Wire the actuators and the D28 PC ownership, D29 stop and D30 reset switches.
+2. Wire the actuators and the D28 PC ownership and D29 stop switches.
    [Mega wiring and switch pinout](Documentation/Wiring/MEGA_ACTUATORS.md#mega-bcp-bench-control-profile)
 3. Compile and upload the **Mega BCP bench build**. It enables
    `BAJOLS_BCP_ENABLE_BENCH_CONTROL` and writable identity storage, with BCP on the
@@ -24,8 +24,8 @@ the ballast outputs off.
 ## 2. Bench test with RF modules
 
 Build a shore adapter and a buoy bridge using two classic ESP32 Dev Modules and two
-915 MHz RFM69HCW breakouts. Start with the transport checks using an actuator-disabled
-BCP peer. [Bridge builds and bench setup](firmware/radio/README.md#build)
+Adafruit RFM69HCW breakouts at 915 MHz. Start with the transport checks using an
+actuator-disabled BCP peer. [Bridge builds and bench setup](firmware/radio/README.md#build)
 
 For a tethered Mega bench test, rebuild the vehicle firmware with
 `BAJOLS_BCP_USE_SERIAL1` and connect the Mega’s Serial1 to the buoy through the

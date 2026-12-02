@@ -457,6 +457,10 @@ void SessionManager::SetBuoyancyFeedback(BuoyancyAction action,
 }
 
 bool SessionManager::RequestLocalReset(uint32_t now) {
+  return RequestEmergencyReset(now, false);
+}
+
+bool SessionManager::RequestEmergencyReset(uint32_t now, bool remote) {
   Advance(now);
   bool ended = feedback_action_ == BuoyancyAction::kEmergencyEvacuation &&
                (feedback_status_ == ActionStatus::kCompleted ||
@@ -467,6 +471,7 @@ bool SessionManager::RequestLocalReset(uint32_t now) {
     return false;
   }
   reset_pending_ = BeginEmergencyWrite(false);
+  remote_reset_pending_ = reset_pending_ && remote;
   return reset_pending_;
 }
 
@@ -487,11 +492,13 @@ void SessionManager::CompleteEmergencyWrite(uint32_t token, bool verified,
   if (reset_pending_ && !emergency_write_.latched && !emergency_input_) {
     reset_pending_ = false;
     emergency_latched_ = false;
-    // A local reset returns D, but any unresolved faults still block arming.
+    // Reset returns to disarmed. Unresolved faults still block arming.
     command_loss_latched_ = false;
     fault_latched_ = false;
     state_ = SafetyState::kDisarmed;
-    cause_ = SafetyCause::kLocalEmergencyStopReset;
+    cause_ = remote_reset_pending_ ? SafetyCause::kRemoteEmergencyStopReset
+                                  : SafetyCause::kLocalEmergencyStopReset;
+    remote_reset_pending_ = false;
     ChangeGeneration();
   }
 }
@@ -750,7 +757,7 @@ void SessionManager::Discrete(const Packet& packet, uint32_t now,
       uint32_t issued_at = 0;
       if (request.type == MessageType::kArm ||
           request.type == MessageType::kClearFailsafe) {
-        if (emergency_latched_) {
+        if (emergency_latched_ && request.type == MessageType::kArm) {
           result.result = CommandResultCode::kLocalResetRequired;
         } else if (owner_ != MovementOwner::kPc) {
           result.result = CommandResultCode::kNotMovementOwner;
@@ -760,7 +767,13 @@ void SessionManager::Discrete(const Packet& packet, uint32_t now,
         }
       }
       if (result.result == CommandResultCode::kAccepted) {
-        result.result = ApplyAction(request.type, now);
+        if (request.type == MessageType::kClearFailsafe && emergency_latched_) {
+          if (!RequestEmergencyReset(now, true)) {
+            result.result = CommandResultCode::kLocalResetRequired;
+          }
+        } else {
+          result.result = ApplyAction(request.type, now);
+        }
       }
       result.control_generation = generation_;
       request.result = result;

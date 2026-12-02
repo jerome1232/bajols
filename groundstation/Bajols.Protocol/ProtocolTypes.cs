@@ -455,7 +455,10 @@ public enum SafetyCause : byte
     /// <summary>
     /// The reported safety-state entry was caused by fault failsafe cleared.
     /// </summary>
-    FaultFailsafeCleared
+    FaultFailsafeCleared,
+
+    /// <summary>The emergency latch was reset at the ground station’s request.</summary>
+    RemoteEmergencyStopReset
 }
 
 /// <summary>

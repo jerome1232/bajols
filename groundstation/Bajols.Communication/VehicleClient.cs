@@ -27,6 +27,9 @@ public sealed record ReceivedMeasurement(TelemetryRecord Record, long ReceivedAt
 /// <param name="Error">Latest connection or cleanup error retained for display.</param>
 public sealed record ClientSnapshot(ConnectionState Connection, bool SessionEstablished, bool StatusFresh, VehicleStatus? Status, Capabilities? Capabilities, bool CompatibleCapabilities, IReadOnlyDictionary<MeasurementId, ReceivedMeasurement> Measurements, CommandResult? LastResult, Fault? LastFault, string? Error)
 {
+    /// <summary>Whether a current-generation ticket is still valid.</summary>
+    public bool TicketFresh { get; init; }
+
     /// <summary>Latest complete snapshots for at most sixteen sources; age must be checked before display.</summary>
     public IReadOnlyDictionary<byte, ReceivedObjectReport> ObjectReports
     {
@@ -214,7 +217,8 @@ public sealed class VehicleClient(IByteTransport transport, OpaqueId128 expected
             {
                 return new(connection, established, FreshStatus(), status, capabilities, Compatible(), new ReadOnlyDictionary<MeasurementId, ReceivedMeasurement>(new Dictionary<MeasurementId, ReceivedMeasurement>(measurements)), result, lastFault, error)
                 {
-                    ObjectReports = objectReports.Snapshot
+                    ObjectReports = objectReports.Snapshot,
+                    TicketFresh = FreshTicket()
                 };
             }
         }
@@ -571,7 +575,14 @@ public sealed class VehicleClient(IByteTransport transport, OpaqueId128 expected
     /// <summary>
     /// Validates local eligibility and sends one explicit arm, disarm, failsafe-clear or emergency-stop request.
     /// </summary>
-    public async Task RequestAsync(MessageType type, CancellationToken cancellationToken = default)
+    public Task RequestAsync(MessageType type, CancellationToken cancellationToken = default) =>
+        RequestAsync(type, false, cancellationToken);
+
+    /// <summary>Requests a persistent emergency latch clear from the connected vehicle.</summary>
+    public Task ClearEmergencyLatchAsync(CancellationToken cancellationToken = default) =>
+        RequestAsync(MessageType.ClearFailsafe, true, cancellationToken);
+
+    private async Task RequestAsync(MessageType type, bool clearEmergencyLatch, CancellationToken cancellationToken)
     {
         BcpMessage command;
         lock (sync)
@@ -595,7 +606,7 @@ public sealed class VehicleClient(IByteTransport transport, OpaqueId128 expected
                     throw new InvalidOperationException("Fresh authorized status and ticket required.");
                 }
 
-                if (sampleInput() is null)
+                if (!clearEmergencyLatch && sampleInput() is null)
                 {
                     throw new InvalidOperationException("Hold the input-enable control before arming or clearing failsafe.");
                 }
@@ -605,7 +616,14 @@ public sealed class VehicleClient(IByteTransport transport, OpaqueId128 expected
                     throw new InvalidOperationException("Onboard arming qualification is incomplete.");
                 }
 
-                if (type == MessageType.ClearFailsafe && status.SafetyState is not (SafetyState.CommandLossFailsafe or SafetyState.FaultFailsafe))
+                if (clearEmergencyLatch && (status.SafetyState != SafetyState.EmergencyStopLatched ||
+                    status.BuoyancyAction != BuoyancyAction.EmergencyEvacuation ||
+                    status.BuoyancyActionStatus is not (ActionStatus.Completed or ActionStatus.Failed or ActionStatus.Unavailable)))
+                {
+                    throw new InvalidOperationException("Wait for the emergency evacuation procedure to end.");
+                }
+
+                if (type == MessageType.ClearFailsafe && !clearEmergencyLatch && status.SafetyState is not (SafetyState.CommandLossFailsafe or SafetyState.FaultFailsafe))
                 {
                     throw new InvalidOperationException("No clearable failsafe.");
                 }

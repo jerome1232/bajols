@@ -252,7 +252,7 @@ public sealed class VehicleScenarioTests
     /// Verifies emergency is latched across reboot and only locally reset.
     /// </summary>
     [Fact]
-    public void Emergency_is_latched_across_reboot_and_only_locally_reset()
+    public void Emergency_persists_on_reboot_and_can_be_cleared_by_authorized_ground_control()
     {
         var p = new Peer();
         p.Arm();
@@ -263,7 +263,12 @@ public sealed class VehicleScenarioTests
         p.Action(MessageType.EmergencyStop);
         p.Action(MessageType.Disarm);
         Assert.Equal(generation, p.Vehicle.Generation);
-        Assert.Equal(CommandResultCode.LocalResetRequired, p.Action(MessageType.ClearFailsafe).Result);
+        Assert.Equal(CommandResultCode.WrongControlGeneration, p.Action(MessageType.ClearFailsafe).Result);
+        p.At(p.Now + 50);
+        Assert.Equal(CommandResultCode.Accepted, p.Action(MessageType.ClearFailsafe).Result);
+        Assert.Equal(SafetyState.Disarmed, p.Vehicle.State);
+        Assert.Equal(SafetyCause.RemoteEmergencyStopReset, p.Vehicle.Cause);
+        p.Action(MessageType.EmergencyStop);
         p.Vehicle.Reboot(p.Now);
         Assert.Equal(SafetyState.EmergencyStopLatched, p.Vehicle.State);
         Assert.True(p.Vehicle.LocalEmergencyReset(p.Now));

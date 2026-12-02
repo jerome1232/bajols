@@ -38,6 +38,9 @@ direction on a dry bench with the propeller removed.
 
 ### INA219 battery monitor
 
+For voltage and accumulated mAh on the 3,000 mAh pack, see the
+[INA228 battery monitor wiring](BATTERY_MONITOR.md).
+
 Set the INA219 to I²C address `0x41` (A0 high, A1 low) so it can share
 SDA (D20) and SCL (D21) with the PWM shield at `0x40`. Connect module VCC
 to the Mega's 5 V logic supply and GND to common ground. Connect battery
@@ -61,13 +64,11 @@ read LOW and open contacts read HIGH.
 | --- | --- | --- | --- |
 | D28 | Maintained PC ownership selector | Select ground-station control | No movement owner |
 | D29 | Normally closed emergency-stop loop | Stop loop healthy | Assert emergency stop, including on a broken or disconnected wire |
-| D30 | Normally open momentary reset button | A fresh press requests local latch reset | Released |
 
-Restore the D29 loop before pressing D30. Restoring the loop alone leaves the
-stop latched. A D30 press requests a verified persistent clear and returns the
-controller to disarmed after it succeeds. A reset button held at startup or
-while the stop loop is open must be released and pressed again. The D29 input
-reports the stop to the firmware. An independent hardware cutoff is required
+Restore the D29 loop before selecting **Clear emergency latch** in the ground
+station. D28 must select PC ownership. The vehicle stays latched until the
+ground-station request is accepted and the persistent clear is verified. D30
+is unused in this bench profile. An independent hardware cutoff is required
 to interrupt motor power when the controller cannot respond.
 
 ### Output limits and arming
@@ -77,7 +78,7 @@ to interrupt motor power when the controller cannot respond.
   and **1,372–1,627 µs** endpoints for both. On the bench, verify that positive
   yaw turns starboard and positive dive requests nose down.
 - Channel 2 drives L298N `ENA`, with direction on D22/D23 as shown above.
-  Cap motor PWM duty at **20%** in either direction.
+  Allow up to **100%** motor PWM duty in either direction.
 - Advertise forward, yaw and dive control with no ballast capability. Leave
   the pump outside bench control. The bench build holds channel 3
   off and drives D24/D25 low. Simulated depth is optional
@@ -100,6 +101,5 @@ station connects to the Mega’s USB port at 115200 baud.
 
 If the PCA9685 fails to initialize, loses its configuration, or rejects an
 output write, the Mega sets both L298N direction inputs low and asserts the
-stop latch. After fixing the shield fault, restart and use D30 to clear the
-latch. Motor power cutoff and servo position during a shield fault depend on
+stop latch. After fixing the shield fault, restart and clear the latch from the ground station. Motor power cutoff and servo position during a shield fault depend on
 the hardware.

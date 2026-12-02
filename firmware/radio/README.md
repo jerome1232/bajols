@@ -1,23 +1,26 @@
 # ESP32 BCP radio bridge
 
-Build this sketch for two classic ESP32 Dev Modules with SparkFun 915 MHz
-RFM69HCW breakouts. The default build is the USB shore adapter. The buoy build
-forwards to a 3.3 V UART connected to the full-duplex tether transceiver.
+Build this sketch for two classic ESP32 Dev Modules with Adafruit RFM69HCW
+900 MHz breakouts configured for 915 MHz (product 3070). The default build is
+the USB shore adapter. The buoy build forwards to a 3.3 V UART connected to the
+full-duplex tether transceiver.
 For direct actuator checks, start with the
 [Mega USB serial bench build](../BUILD_AND_PROVISION.md#mega-compile-and-upload-with-actuator-writes).
 
-| Radio signal | ESP32 GPIO |
+| Adafruit breakout pin | ESP32 connection |
 |---|---|
 | SCK | 18 |
 | MISO | 19 |
 | MOSI | 23 |
-| NSS | 27 |
-| DIO0 | 26 |
-| RESET | 25 |
-| VCC, GND | Regulated 3.3 V, common ground |
+| CS | 27 |
+| G0 (IRQ) | 26 |
+| RST | 25 |
+| VIN | Regulated 3.3 V with at least 150 mA available for the breakout |
+| GND | Common ground |
 
-Fit a matched 915 MHz antenna at each breakout. The buoy uses GPIO17 (TX) to
-the line-driver input and GPIO16 (RX) from the line-receiver output. These pins
+Leave EN unconnected for normal operation. Fit a matched 915 MHz antenna at each
+breakout. The buoy uses GPIO17 (TX) to the line-driver input and GPIO16 (RX) from
+the line-receiver output. These pins
 assume a classic ESP32-WROOM board. On the shore adapter use the DevKit's USB
 data port. Both serial links use 115200 baud, 8N1, without flow control.
 

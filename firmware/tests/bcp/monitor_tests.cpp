@@ -204,6 +204,70 @@ void TestMonitoring() {
         "composed reboot never reuses boot identity");
 }
 
+void TestBenchRemoteLatchClear() {
+  Memory memory;
+  bcp::IdentityJournal journal(memory, 0, 10);
+  bcp::MonitoringRuntime runtime(journal, 0, true);
+  Port port;
+  Clock clock;
+  Start(runtime, memory, port, clock);
+  Check(runtime.SetBenchInputs(true, true, clock.now), "bench inputs ready");
+
+  bcp::Packet hello = {};
+  hello.header.type = bcp::MessageType::kHello;
+  hello.message.hello.requested_version = 1;
+  hello.message.hello.nonce.bytes[0] = 44;
+  Send(runtime, port, clock, hello);
+  const auto session = Last(port, bcp::MessageType::kHelloReply).header.session;
+  bcp::Packet confirm = {};
+  confirm.header = {bcp::MessageType::kSessionConfirm, session, 1};
+  confirm.message.session_confirm.nonce = hello.message.hello.nonce;
+  Send(runtime, port, clock, confirm);
+
+  const auto ticket =
+      Last(port, bcp::MessageType::kControlTicket).message.control_ticket;
+  bcp::Packet clear = {};
+  clear.header = {bcp::MessageType::kClearFailsafe, session, 2};
+  clear.message.clear_failsafe = {1, ticket.ticket_id, ticket.control_generation};
+  Send(runtime, port, clock, clear);
+  Check(Last(port, bcp::MessageType::kCommandResult)
+                .message.command_result.result ==
+            bcp::CommandResultCode::kLocalResetRequired,
+        "remote clear cannot override the physical stop");
+
+  runtime.SetBenchInputs(true, false, clock.now);
+  bcp::VehicleStatus status = {};
+  Check(runtime.GetStatus(clock.now, status) &&
+            status.safety_state == bcp::SafetyState::kEmergencyStopLatched,
+        "releasing the stop alone never clears the latch");
+  ++clear.header.sequence;
+  ++clear.message.clear_failsafe.request_id;
+  Send(runtime, port, clock, clear);
+  Check(Last(port, bcp::MessageType::kCommandResult)
+                .message.command_result.result ==
+            bcp::CommandResultCode::kAccepted,
+        "ground station can request clear with the stop released");
+  for (uint16_t i = 0; i < 250; ++i) {
+    ++clock.now;
+    runtime.Step(port, clock);
+  }
+  Check(runtime.GetStatus(clock.now, status) &&
+            status.safety_state == bcp::SafetyState::kDisarmed &&
+            status.safety_cause == bcp::SafetyCause::kRemoteEmergencyStopReset &&
+            journal.BootState().emergency == bcp::StoredEmergency::kCleared &&
+            runtime.BenchOutputs(clock.now).forward == 0,
+        "verified ground-station clear persists and leaves thrust off");
+  const auto reported =
+      Last(port, bcp::MessageType::kVehicleStatus).message.status;
+  const auto current_ticket =
+      Last(port, bcp::MessageType::kControlTicket).message.control_ticket;
+  Check(reported.safety_state == bcp::SafetyState::kDisarmed &&
+            reported.safety_cause ==
+                bcp::SafetyCause::kRemoteEmergencyStopReset &&
+            reported.control_generation == current_ticket.control_generation,
+        "ground station receives disarmed status for the new control ticket");
+}
+
 // Real composed session with trusted telemetry: age survives publication and
 // reconnect, malformed/unsupported records cannot replace the latest snapshot.
 void TestTelemetryIntegration() {
@@ -353,6 +417,7 @@ void TestStartupFailures() {
 // failures.
 int main() {
   TestMonitoring();
+  TestBenchRemoteLatchClear();
   TestStartupFailures();
   TestTelemetryIntegration();
   printf(

@@ -8,17 +8,13 @@ namespace {
 
 constexpr uint8_t kOwnerPin = 28;
 constexpr uint8_t kStopPin = 29;
-constexpr uint8_t kResetPin = 30;
 
 constexpr uint32_t kFullDutyTicks = 4096;
-constexpr uint16_t kMaxMotorTicks =
-    819;  // At most 20% of the 4096-count period.
 #ifndef BAJOLS_FULL_DUTY_RPM
 #define BAJOLS_FULL_DUTY_RPM 3000
 #endif
 static_assert(BAJOLS_FULL_DUTY_RPM > 0 && BAJOLS_FULL_DUTY_RPM <= 1000000,
               "Set a positive full-duty RPM estimate.");
-constexpr uint32_t kResetDebounceMs = 25;
 constexpr uint32_t kShieldCheckIntervalMs = 50;
 
 uint16_t ServoPulse(int16_t effort, uint16_t minimum_us,
@@ -36,34 +32,10 @@ void BenchHardware::Begin() {
   // Open contacts read high. An open or broken stop loop asserts stop.
   pinMode(kOwnerPin, INPUT_PULLUP);
   pinMode(kStopPin, INPUT_PULLUP);
-  pinMode(kResetPin, INPUT_PULLUP);
   stop_during_boot_ = digitalRead(kStopPin) == HIGH;
 
   actuators_.Begin();
   next_shield_check_at_ = millis();
-}
-
-bool BenchHardware::ReadReset(bool permitted, uint32_t now) {
-  const bool released = digitalRead(kResetPin) == HIGH;
-  if (!permitted || released != reset_level_) {
-    reset_changed_at_ = now;
-    reset_level_ = released;
-  }
-  if (!permitted) {
-    reset_ready_ = false;
-    return false;
-  }
-  if (now - reset_changed_at_ < kResetDebounceMs) {
-    return false;
-  }
-  if (released) {
-    // A stable release is required before a press can request a reset.
-    reset_ready_ = true;
-    return false;
-  }
-  const bool pressed = reset_ready_;
-  reset_ready_ = false;
-  return pressed;
 }
 
 void BenchHardware::ReadInputs(bcp::MonitoringRuntime& runtime, uint32_t now) {
@@ -74,14 +46,11 @@ void BenchHardware::ReadInputs(bcp::MonitoringRuntime& runtime, uint32_t now) {
   }
 
   const bool stop_asserted = stop_open || stop_during_boot_ || actuators_.Failed();
-  const bool reset = ReadReset(!stop_asserted, now);
-  if (runtime.SetBenchInputs(pc_selected, stop_asserted, reset, now)) {
+  if (runtime.SetBenchInputs(pc_selected, stop_asserted, now)) {
     stop_during_boot_ = false;
   } else {
     // Until the runtime is ready, retain any stop seen during startup.
     stop_during_boot_ |= stop_open;
-    reset_ready_ = false;
-    reset_changed_at_ = now;
   }
 }
 
@@ -102,7 +71,7 @@ void BenchHardware::Apply(const bcp::ControlOutputs& outputs) {
   const uint16_t magnitude =
       outputs.forward < 0 ? -outputs.forward : outputs.forward;
   const uint16_t ticks =
-      static_cast<uint32_t>(magnitude) * kMaxMotorTicks / bcp::kFullEffort;
+      static_cast<uint32_t>(magnitude) * kFullDutyTicks / bcp::kFullEffort;
   if (ticks == 0) {
     actuators_.DisableMotor();
   } else {

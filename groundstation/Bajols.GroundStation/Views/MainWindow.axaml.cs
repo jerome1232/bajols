@@ -230,6 +230,10 @@ public partial class MainWindow : Window
                 model.DisarmCommand.Execute(null);
             }
         }
+        else if ((pressed & GamepadButtons.ClearEmergencyLatch) != 0)
+        {
+            model.ClearEmergencyLatchCommand.Execute(null);
+        }
         else if ((pressed & GamepadButtons.ClearFailsafe) != 0)
         {
             model.ClearFailsafeCommand.Execute(null);
