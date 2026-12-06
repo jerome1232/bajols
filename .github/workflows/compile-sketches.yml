@@ -4,10 +4,12 @@ name: Compile Sketches
 on:
   push:
     paths:
-      - "src/**"
+      - "firmware/**"
+      - ".github/workflows/compile-sketches.yml"
   pull_request:
     paths:
-      - "src/**"
+      - "firmware/**"
+      - ".github/workflows/compile-sketches.yml"
   schedule:
     # Run every Tuesday at 8 AM UTC to catch breakage caused by changes to external resources (libraries, platforms).
     - cron: "0 8 * * TUE"
@@ -43,19 +45,16 @@ jobs:
           fqbn: ${{ matrix.board.fqbn }}
           platforms: ${{ matrix.board.platforms }}
           libraries: |
-            - source-url: https://github.com/bmellink/IBusBM.git
-              version: v1.1.4
-            - name: Servo
-              version: 1.3.0
-            - name: Encoder
-              version: 1.4.4
-            - name: Adafruit BusIO
-              version: 1.17.4
-            - name: Adafruit PWM Servo Driver Library
-              version: 3.0.2
+            - source-path: firmware/Libraries/BajolsProtocol
 
           sketch-paths: |
-            - src
+            - firmware/vehicle
+            - firmware/tests/sketches/BcpCodecCheck
+            - firmware/tests/sketches/BcpSessionCheck
+            - firmware/tests/sketches/BcpSerialCheck
+            - firmware/tests/sketches/BcpStorageCheck
+            - firmware/tests/sketches/BcpEepromCheck
+            - firmware/monitor
           enable-deltas-report: true
           sketches-report-path: ${{ env.SKETCHES_REPORTS_PATH }}
 

@@ -1,0 +1,216 @@
+#include "bcpVehicle.h"
+
+#include <BajolsArduinoSerial.h>
+#include <BajolsBoardStorage.h>
+#include <BajolsMonitor.h>
+
+#include "telemetry/telemetrySensors.h"
+
+#if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
+#if !defined(__AVR_ATmega2560__) || !defined(BAJOLS_BCP_ENABLE_EEPROM_WRITES)
+#error "BCP bench control requires the Mega 2560 and writable identity storage."
+#endif
+#include "actuators/benchVehicle.h"
+#include "telemetry/frontSonar.h"
+#endif
+
+#if defined(BAJOLS_BCP_DEMO_TELEMETRY)
+#ifndef BAJOLS_BCP_DEMO_DEPTH_MM
+#define BAJOLS_BCP_DEMO_DEPTH_MM 2000
+#endif
+static_assert(BAJOLS_BCP_DEMO_DEPTH_MM >= 0 &&
+                  BAJOLS_BCP_DEMO_DEPTH_MM <= INT32_MAX,
+              "Simulated depth must fit a nonnegative BCP millimetre value.");
+#elif defined(BAJOLS_BCP_DEMO_DEPTH_MM)
+#error "BAJOLS_BCP_DEMO_DEPTH_MM requires BAJOLS_BCP_DEMO_TELEMETRY."
+#endif
+
+#if defined(BAJOLS_BCP_ENABLE_EEPROM_WRITES)
+#if !defined(BAJOLS_BCP_EEPROM_BASE) || !defined(BAJOLS_BCP_WRITE_TIMEOUT_MS)
+#error "Writable BCP builds require an explicit EEPROM base and byte timeout."
+#endif
+#else
+#ifndef BAJOLS_BCP_EEPROM_BASE
+#define BAJOLS_BCP_EEPROM_BASE 0
+#endif
+#ifndef BAJOLS_BCP_WRITE_TIMEOUT_MS
+#define BAJOLS_BCP_WRITE_TIMEOUT_MS 10
+#endif
+#endif
+
+static_assert(
+    BAJOLS_BCP_EEPROM_BASE >= 0 &&
+        BAJOLS_BCP_EEPROM_BASE <= bajols::bcp::kBoardStorageCapacity -
+                                      bajols::bcp::IdentityJournal::kWindowSize,
+    "The journal window must fit board storage; ESP32 uses logical base zero.");
+static_assert(BAJOLS_BCP_WRITE_TIMEOUT_MS > 0 &&
+                  BAJOLS_BCP_WRITE_TIMEOUT_MS < 32768,
+              "The EEPROM byte timeout must fit wrap-safe bounds.");
+
+namespace bajols {
+namespace vehicle {
+namespace {
+namespace bcp = bajols::bcp;
+using bcp::MeasurementId;
+
+constexpr uint32_t kSampleIntervalMs = 200;
+
+#if defined(BAJOLS_BCP_ENABLE_EEPROM_WRITES)
+// Deliberate build opt-in; no automatic provisioning is performed.
+constexpr bool kWritesEnabled = true;
+#else
+// Default firmware never starts an EEPROM write, including boot-counter
+// updates.
+constexpr bool kWritesEnabled = false;
+#endif
+// The mask advertises report types. Each record carries its own sensor health.
+constexpr uint32_t kBaseTelemetryMask =
+    bcp::MeasurementBit(MeasurementId::kDepth) |
+    bcp::MeasurementBit(MeasurementId::kSupplyVoltage) |
+    bcp::MeasurementBit(MeasurementId::kHeading) |
+    bcp::MeasurementBit(MeasurementId::kPitch);
+
+#if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL) && \
+    !defined(BAJOLS_INA219_SHUNT_UOHM) && !defined(BAJOLS_INA228_SHUNT_UOHM)
+constexpr bool kSimulateBenchBattery = true;
+#else
+constexpr bool kSimulateBenchBattery = false;
+#endif
+constexpr uint32_t kFullBatteryTelemetryMask =
+    bcp::MeasurementBit(MeasurementId::kBatteryCurrent) |
+    bcp::MeasurementBit(MeasurementId::kBatteryChargeUsed) |
+    bcp::MeasurementBit(MeasurementId::kBatteryEnergyUsed);
+#if defined(BAJOLS_INA228_SHUNT_UOHM)
+constexpr uint32_t kBatteryTelemetryMask =
+    kFullBatteryTelemetryMask;
+#elif defined(BAJOLS_INA219_SHUNT_UOHM)
+constexpr uint32_t kBatteryTelemetryMask =
+    bcp::MeasurementBit(MeasurementId::kBatteryCurrent);
+#else
+constexpr uint32_t kBatteryTelemetryMask =
+    kSimulateBenchBattery ? kFullBatteryTelemetryMask : 0;
+#endif
+#if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
+constexpr uint32_t kBenchTelemetryMask =
+    bcp::MeasurementBit(MeasurementId::kPropulsionRpm);
+#else
+constexpr uint32_t kBenchTelemetryMask = 0;
+#endif
+constexpr uint32_t kTelemetryMask =
+    kBaseTelemetryMask | kBatteryTelemetryMask | kBenchTelemetryMask;
+// BCP SensorFault bit; never accompanied by Valid for unavailable instruments.
+constexpr uint8_t kUnavailableQuality = 8;
+// BCP Valid and Simulated bits.
+constexpr uint8_t kDemoQuality = 3;
+// Exclusive, explicitly bounded journal ownership.
+bcp::BoardStorage storage(BAJOLS_BCP_EEPROM_BASE,
+                          bcp::IdentityJournal::kWindowSize, kWritesEnabled);
+// Identity verification and durable boot/latch state precede session creation.
+bcp::IdentityJournal journal(storage, BAJOLS_BCP_EEPROM_BASE,
+                             BAJOLS_BCP_WRITE_TIMEOUT_MS);
+#if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
+bcp::MonitoringRuntime runtime(journal, kTelemetryMask, true, true);
+BenchHardware bench_hardware;
+FrontSonar front_sonar(Serial3);
+#else
+bcp::MonitoringRuntime runtime(journal, kTelemetryMask);
+#endif
+// The selected port is reserved for binary BCP.
+#if defined(BAJOLS_BCP_USE_SERIAL1)
+#if !defined(__AVR_ATmega2560__)
+#error "BAJOLS_BCP_USE_SERIAL1 requires the Mega 2560."
+#endif
+auto& bcp_serial = Serial1;
+#else
+auto& bcp_serial = Serial;
+#endif
+bcp::BasicArduinoSerialPort<decltype(Serial)> port(bcp_serial);
+// Wrapping monotonic onboard time.
+bcp::ArduinoMillisecondClock clock_source;
+// Last new instrument acquisition, independent of serial transmission times.
+uint32_t last_sample_at = 0;
+
+// Start each acquisition with unavailable instruments and fill in fresh readings.
+bcp::Telemetry Acquire(uint32_t now) {
+  bcp::Telemetry telemetry = {};
+  telemetry.count = 4;
+  telemetry.records[0] = {MeasurementId::kDepth, kUnavailableQuality,
+                          bcp::kUnknownAgeMs, 0};
+  telemetry.records[1] = {MeasurementId::kSupplyVoltage, kUnavailableQuality,
+                          bcp::kUnknownAgeMs, 0};
+  telemetry.records[2] = {MeasurementId::kHeading, kUnavailableQuality,
+                          bcp::kUnknownAgeMs, 0};
+  telemetry.records[3] = {MeasurementId::kPitch, kUnavailableQuality,
+                          bcp::kUnknownAgeMs, 0};
+#if defined(BAJOLS_BCP_DEMO_TELEMETRY)
+  telemetry.records[0] = {bcp::MeasurementId::kDepth, kDemoQuality, 0,
+                          BAJOLS_BCP_DEMO_DEPTH_MM};
+#if !defined(BAJOLS_INA219_SHUNT_UOHM) && !defined(BAJOLS_INA228_SHUNT_UOHM)
+  telemetry.records[1] = {bcp::MeasurementId::kSupplyVoltage, kDemoQuality, 0,
+                          12000};
+#endif
+  telemetry.records[2] = {bcp::MeasurementId::kHeading, kDemoQuality, 0,
+                          static_cast<int32_t>((now / 100) % 36000)};
+  telemetry.records[3] = {bcp::MeasurementId::kPitch, kDemoQuality, 0, 0};
+#else
+  (void)now;
+#endif
+  ReadTelemetrySensors(telemetry);
+  if (kSimulateBenchBattery) {
+    telemetry.records[1] = {MeasurementId::kSupplyVoltage, kDemoQuality, 0, 12000};
+    telemetry.records[telemetry.count++] = {
+        MeasurementId::kBatteryCurrent, kDemoQuality, 0, 1000};
+    telemetry.records[telemetry.count++] = {
+        MeasurementId::kBatteryChargeUsed, kDemoQuality, 0, 450};
+    telemetry.records[telemetry.count++] = {
+        MeasurementId::kBatteryEnergyUsed, kDemoQuality, 0, 5400};
+  }
+#if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
+  auto& rpm = telemetry.records[telemetry.count++];
+  rpm = {MeasurementId::kPropulsionRpm, kUnavailableQuality,
+         bcp::kUnknownAgeMs, 0};
+  if (bench_hardware.RpmEstimateAvailable()) {
+    constexpr uint8_t kValidEstimated = 5;
+    rpm = {rpm.measurement_id, kValidEstimated, 0,
+           bench_hardware.EstimatedRpm()};
+  }
+#endif
+  return telemetry;
+}
+}  // namespace
+
+void Begin() {
+#if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
+  bench_hardware.Begin();
+  front_sonar.Begin(clock_source.Now());
+#endif
+  BeginTelemetrySensors();
+  bcp_serial.begin(bcp::kSerialBaudRate, SERIAL_8N1);
+  if (bcp::InitializeBoardStorage(storage)) {
+    runtime.Begin();
+  }
+}
+
+void Step() {
+  const uint32_t now = clock_source.Now();
+#if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
+  // Give the physical stop and owner switches priority over serial commands.
+  bench_hardware.ReadInputs(runtime, now);
+#endif
+  if (now - last_sample_at >= kSampleIntervalMs) {
+    last_sample_at = now;
+    runtime.SetTelemetry(Acquire(now), now);
+  }
+  runtime.Step(port, clock_source);
+#if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
+  // Serial and storage service take time. Recheck authorization with a fresh clock.
+  bench_hardware.Apply(runtime.BenchOutputs(clock_source.Now()));
+  bcp::ObjectReport report;
+  const uint32_t sonar_now = clock_source.Now();
+  if (front_sonar.Step(sonar_now, report)) {
+    runtime.PublishObjects(report, sonar_now);
+  }
+#endif
+}
+}  // namespace vehicle
+}  // namespace bajols
