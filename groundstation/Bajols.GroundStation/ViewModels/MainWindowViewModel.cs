@@ -482,7 +482,15 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// <summary>
     /// Forwards an explicit operator control action to the active client session.
     /// </summary>
-    public Task Request(MessageType type) => client?.RequestAsync(type) ?? Task.FromException(new InvalidOperationException("Connect first."));
+    public Task Request(MessageType type)
+    {
+        if (IsThrottleLocked && type is MessageType.Disarm or MessageType.EmergencyStop)
+        {
+            ReleaseInput();
+        }
+
+        return client?.RequestAsync(type) ?? Task.FromException(new InvalidOperationException("Connect first."));
+    }
 
     /// <summary>
     /// Updates the operator hold-enable state and clears intent when the hold is released.
@@ -498,22 +506,71 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
 
     internal bool GamepadInputHeld { get; private set; }
 
-    // Only the gamepad poll can renew a gamepad sample.
-    internal void UpdateGamepadInput(MovementIntent effort, bool beginHold)
+    private const double ThrottleTrimStep = 0.02;
+    private double? lockedThrottle;
+
+    /// <summary>Whether gamepad throttle effort is currently locked.</summary>
+    public bool IsThrottleLocked => lockedThrottle.HasValue;
+
+    private bool CanLockThrottle => Snapshot is
     {
-        if (beginHold)
+        SessionEstablished: true,
+        StatusFresh: true,
+        TicketFresh: true,
+        CompatibleCapabilities: true,
+        Status:
+        {
+            HasUnknownControlValues: false,
+            MovementOwner: Bajols.Protocol.MovementOwner.Pc,
+            SafetyState: SafetyState.Armed
+        }
+    };
+
+    // Only the gamepad poll can renew a gamepad sample.
+    internal void UpdateGamepadInput(MovementIntent effort, GamepadButtons pressed)
+    {
+        if ((pressed & GamepadButtons.Enable) != 0)
         {
             ReleaseInput();
             GamepadInputHeld = true;
         }
 
-        if (GamepadInputHeld)
+        if (!GamepadInputHeld)
         {
-            input.Update(effort, true);
-            Forward = effort.Forward;
-            Yaw = effort.Yaw;
-            Dive = effort.Dive;
+            return;
         }
+
+        bool inputFresh = input.TrySample(out _);
+        if (IsThrottleLocked && (!CanLockThrottle || !inputFresh))
+        {
+            ReleaseInput();
+            return;
+        }
+
+        if ((pressed & GamepadButtons.ToggleThrottleLock) != 0)
+        {
+            if (IsThrottleLocked || (inputFresh && CanLockThrottle))
+            {
+                lockedThrottle = IsThrottleLocked ? null : effort.Forward;
+                Changed(nameof(IsThrottleLocked));
+            }
+        }
+        else if (lockedThrottle is double throttle)
+        {
+            const GamepadButtons trimButtons = GamepadButtons.TrimThrottleReverse | GamepadButtons.TrimThrottleAhead;
+            lockedThrottle = (pressed & trimButtons) switch
+            {
+                GamepadButtons.TrimThrottleReverse => Math.Max(-1, throttle - ThrottleTrimStep),
+                GamepadButtons.TrimThrottleAhead => Math.Min(1, throttle + ThrottleTrimStep),
+                _ => throttle
+            };
+        }
+
+        effort = effort with { Forward = lockedThrottle ?? effort.Forward };
+        input.Update(effort, true, calibrated: true);
+        Forward = effort.Forward;
+        Yaw = effort.Yaw;
+        Dive = effort.Dive;
     }
 
     /// <summary>
@@ -524,6 +581,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
         enableHeld = false;
         GamepadInputHeld = false;
         input.Release();
+        if (IsThrottleLocked)
+        {
+            lockedThrottle = null;
+            Changed(nameof(IsThrottleLocked));
+        }
         forward = yaw = dive = 0;
         buoyancy = BuoyancyTarget.Neutral;
         Changed(nameof(Forward));

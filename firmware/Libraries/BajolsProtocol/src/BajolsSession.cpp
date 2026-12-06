@@ -5,6 +5,8 @@
 namespace bajols {
 namespace bcp {
 namespace {
+constexpr uint32_t kBenchEvacuationMs = 1000;
+constexpr uint32_t kBenchCommandLossLatchMs = 30000;
 // Computes unsigned elapsed milliseconds across a single clock wrap.
 uint32_t Age(uint32_t now, uint32_t then) { return now - then; }
 // Compares session identities without comparing padding.
@@ -112,6 +114,11 @@ SessionManager::SessionManager(const ControllerProfile& profile,
   if (emergency_latched_) {
     state_ = SafetyState::kEmergencyStopLatched;
     cause_ = SafetyCause::kEmergencyStopAsserted;
+    if (profile_.bench_control) {
+      // A persisted latch must not start the pump again on reboot.
+      last_action_ = feedback_action_ = BuoyancyAction::kEmergencyEvacuation;
+      feedback_status_ = ActionStatus::kUnavailable;
+    }
   }
   RecordFault(FaultCode::kIdentityStorageFailed,
               !boot.identity_verified || boot.boot_counter == 0 ||
@@ -124,7 +131,8 @@ bool SessionManager::ValidProfile(const ControllerProfile& p) {
   const Capabilities& c = p.capabilities;
   if (p.bench_control &&
       (c.supported_modes != 1 || c.supported_axes != 7 ||
-       c.supported_systems != 0 || !p.pc_configured ||
+       (c.supported_systems & ~(kObjectReportingSystem | kBenchBallastSystems)) != 0 ||
+       !p.pc_configured ||
        p.flysky_configured || p.autonomy_configured)) {
     return false;
   }
@@ -296,6 +304,13 @@ void SessionManager::Advance(uint32_t now) {
   } else if (expired) {
     Enter(SafetyState::kCommandLossFailsafe, SafetyCause::kMovementExpired);
   }
+  // The short failsafe removes motion first. Only accepted movement commands
+  // renew this deadline, even if the operator sends them to qualify for recovery.
+  if (profile_.bench_control &&
+      state_ == SafetyState::kCommandLossFailsafe &&
+      Age(now, movement_.accepted_at) >= kBenchCommandLossLatchMs) {
+    ApplyAction(MessageType::kEmergencyStop, now, /*command_loss_timeout=*/true);
+  }
   if (!Fresh(movement_, now)) {
     movement_.active = false;
     neutral_holding_ = false;
@@ -323,9 +338,16 @@ void SessionManager::Advance(uint32_t now) {
     if (action == BuoyancyAction::kNone) {
       feedback_status_ = ActionStatus::kInactive;
     } else {
-      feedback_status_ = profile_.bench_control ? ActionStatus::kUnavailable
-                                                : ActionStatus::kRunning;
+      feedback_status_ =
+          profile_.bench_control && action == BuoyancyAction::kEmergencyEvacuation
+              ? ActionStatus::kUnavailable
+              : ActionStatus::kRunning;
     }
+  }
+  if (profile_.bench_control && action == BuoyancyAction::kEmergencyEvacuation &&
+      feedback_status_ == ActionStatus::kRunning &&
+      Age(now, bench_evacuation_started_at_) >= kBenchEvacuationMs) {
+    feedback_status_ = ActionStatus::kCompleted;
   }
 }
 
@@ -351,6 +373,10 @@ void SessionManager::SetOwner(MovementOwner owner, uint32_t now) {
     return;
   }
   owner_ = owner;
+  if (profile_.bench_control && emergency_latched_ &&
+      feedback_status_ == ActionStatus::kRunning) {
+    feedback_status_ = ActionStatus::kUnavailable;
+  }
   if (state_ == SafetyState::kArmed) {
     state_ = SafetyState::kDisarmed;
     cause_ = SafetyCause::kOwnerSelectorChanged;
@@ -394,7 +420,9 @@ BuoyancyAction SessionManager::EffectiveBuoyancy() const {
   if (emergency_latched_) {
     return BuoyancyAction::kEmergencyEvacuation;
   }
-  if (profile_.bench_control) {
+  if (profile_.bench_control &&
+      (owner_ != MovementOwner::kPc ||
+       (profile_.capabilities.supported_systems & 2U) == 0)) {
     return BuoyancyAction::kNone;
   }
   if (state_ == SafetyState::kCommandLossFailsafe ||
@@ -436,6 +464,10 @@ void SessionManager::SetEmergencyInput(bool asserted, uint32_t now) {
     reset_pending_ = false;
     Enter(SafetyState::kEmergencyStopLatched,
           SafetyCause::kEmergencyStopAsserted);
+    if (profile_.bench_control) {
+      Advance(now);
+      feedback_status_ = ActionStatus::kUnavailable;
+    }
     if (needs_write) {
       BeginEmergencyWrite(true);
     }
@@ -608,14 +640,26 @@ bool SessionManager::LocalBuoyancy(MovementOwner source, uint32_t sequence,
   return true;
 }
 
-CommandResultCode SessionManager::ApplyAction(MessageType type, uint32_t now) {
+CommandResultCode SessionManager::ApplyAction(MessageType type, uint32_t now,
+                                               bool command_loss_timeout) {
   if (type == MessageType::kEmergencyStop) {
+    const bool start_bench_evacuation =
+        profile_.bench_control &&
+        (state_ == SafetyState::kArmed ||
+         (command_loss_timeout && state_ == SafetyState::kCommandLossFailsafe)) &&
+        owner_ == MovementOwner::kPc && !emergency_input_ &&
+        (profile_.capabilities.supported_systems & 1U) != 0;
     bool needs_write = !emergency_latched_ || reset_pending_;
     reset_pending_ = false;
     Enter(SafetyState::kEmergencyStopLatched,
           SafetyCause::kEmergencyStopAsserted);
     if (needs_write) {
       BeginEmergencyWrite(true);
+    }
+    if (start_bench_evacuation) {
+      Advance(now);
+      bench_evacuation_started_at_ = now;
+      feedback_status_ = ActionStatus::kRunning;
     }
     return CommandResultCode::kAccepted;
   }
@@ -654,6 +698,7 @@ CommandResultCode SessionManager::ApplyAction(MessageType type, uint32_t now) {
     state_ = SafetyState::kArmed;
     cause_ = SafetyCause::kExplicitArm;
     armed_at_ = now;
+    movement_.accepted_at = now;
   } else {
     cause_ = state_ == SafetyState::kFaultFailsafe
                  ? SafetyCause::kFaultFailsafeCleared
@@ -972,7 +1017,8 @@ ControlOutputs SessionManager::Outputs(uint32_t now) {
   }
   bool neutral_unavailable =
       output.buoyancy == BuoyancyAction::kSeekNeutral &&
-      (!DepthHealthy(now) || faults_[1].active || faults_[2].active ||
+      ((!profile_.bench_control && !DepthHealthy(now)) ||
+       faults_[1].active || faults_[2].active ||
        faults_[5].active ||
        (profile_.capabilities.supported_systems & 2U) == 0);
   if (output.buoyancy == BuoyancyAction::kEmergencyEvacuation &&
@@ -1078,7 +1124,7 @@ bool SessionManager::PublishObjects(const ObjectReport& report, uint32_t now,
                                     PacketSink& sink) {
   Advance(now);
   if (!current_.active ||
-      (profile_.capabilities.supported_systems & 16U) == 0) {
+      (profile_.capabilities.supported_systems & kObjectReportingSystem) == 0) {
     return false;
   }
   Packet packet = {};

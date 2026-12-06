@@ -1,7 +1,7 @@
 # Mega 2560 actuator wiring
 
 The Mega BCP bench build uses the PCA9685 shield for the rudder, dive planes,
-and the propulsion H-bridge's PWM input.
+and the propulsion and ballast H-bridge enable inputs.
 
 ## Output assignments
 
@@ -12,8 +12,8 @@ and the propulsion H-bridge's PWM input.
 | PCA9685 channel 2 | Main motor L298N `ENA` | Active-high duty cycle |
 | Mega D22, D23 | Main motor L298N `IN1`, `IN2` | D22 high for forward, D23 high for reverse |
 | L298N `OUT1`, `OUT2` | Main motor leads | Bridge A motor output |
-| PCA9685 channel 3 | Ballast pump L298N `ENB` | Held low during bench operation |
-| Mega D24, D25 | Ballast pump L298N `IN3`, `IN4` | Both held low during bench operation |
+| PCA9685 channel 3 | Ballast pump L298N `ENB` | Active-high bridge enable |
+| Mega D24, D25 | Ballast pump L298N `IN3`, `IN4` | D24 high for pump-out, D25 high for pump-in, both high for brake |
 | L298N `OUT3`, `OUT4` | Ballast pump leads | Bridge B motor output |
 
 Remove the module's
@@ -35,6 +35,24 @@ drivers. [PCA9685 datasheet](https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf)
 
 This opt-in build uses BCP to check control-surface movement and motor
 direction on a dry bench with the propeller removed.
+
+### SEN0599 front sonar
+
+The Mega bench firmware polls the DFRobot SEN0599 on Serial3 at 115200 8N1.
+
+| SEN0599 wire | Mega connection |
+| --- | --- |
+| Red (VCC) | 5 V |
+| Black (GND) | Common GND |
+| Yellow (sensor RX) | D14 (TX3) |
+| White (sensor TX) | D15 (RX3) |
+
+To verify the reading, submerge the sensor and place a flat target square to
+its face at a measured distance between 50 mm and 6000 mm. Connect the ground
+station and check for a forward object at that range. The sensor can return
+zero in air. Zero and out-of-range replies produce an unavailable report.
+Missing or corrupt replies produce a fault report. Both clear the displayed
+observation. [DFRobot SEN0599 documentation](https://wiki.dfrobot.com/sen0599/)
 
 ### INA219 battery monitor
 
@@ -74,19 +92,28 @@ to interrupt motor power when the controller cannot respond.
 ### Output limits and arming
 
 - PCA9685 channel 0 drives yaw through the rudder and channel 1 drives pitch
-  through the dive plane. Use **1,500 µs center**
-  and **1,372–1,627 µs** endpoints for both. On the bench, verify that positive
-  yaw turns starboard and positive dive requests nose down.
+  through the dive plane. Both center at **1,500 µs**. The rudder targets
+  **35° each way** with **1,111–1,889 µs** endpoints. The dive plane uses
+  **1,372–1,627 µs**. Measure the throw at the installed rudder and check
+  for binding at both ends. Verify that positive yaw turns starboard and
+  positive dive requests nose down.
 - Channel 2 drives L298N `ENA`, with direction on D22/D23 as shown above.
   Allow up to **100%** motor PWM duty in either direction.
-- Advertise forward, yaw and dive control with no ballast capability. Leave
-  the pump outside bench control. The bench build holds channel 3
-  off and drives D24/D25 low. Simulated depth is optional
-  telemetry marked **SIM**. Bench arming does not depend on depth or ballast
-  feedback.
+- While armed, **Neutral** applies electrical braking, **Positive** runs the
+  ballast pump forward (out), and **Negative** runs it in reverse (in). Verify
+  that D24 high pumps out with the actual motor wiring. Loss of fresh control
+  input brakes the pump. Disarm and loss of ownership disable the bridge.
+- After arming, 30 seconds without an accepted movement command escalates
+  command-loss failsafe to a stored emergency latch.
+- The 30-second command-loss latch and a ground-station **Emergency stop**
+  while armed both run pump-out for up to one second with the stop loop closed
+  and PC ownership selected, then disable the pump bridge. Opening D29 or deselecting PC
+  ownership cuts pump drive immediately, including during the pulse. A stored
+  latch leaves the pump bridge disabled at boot. Bench arming requires neither
+  depth nor ballast feedback.
 - Require D28 PC ownership, a verified BCP session, one continuous second of
   fresh neutral input, and an explicit Arm command. Disarm, loss of ownership,
-  command timeout, or emergency stop sets motor PWM to zero and centers both
+  command timeout, or emergency stop sets propulsion PWM to zero and centers both
   servos. Reset and reconnect each require a new explicit Arm command before
   motion resumes.
 

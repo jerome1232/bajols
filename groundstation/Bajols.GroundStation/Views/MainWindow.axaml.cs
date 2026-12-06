@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -24,7 +25,9 @@ public partial class MainWindow : Window
     ];
 
     private readonly string? themePreferenceFile;
-    private readonly Gamepad gamepad = new();
+    private readonly string? gamepadPreferenceFile = StationPreferences.GetFilePath("gamepad-calibration-v2.json");
+    private readonly Dictionary<string, GamepadCalibration> gamepadProfiles;
+    private readonly Gamepad gamepad;
     private readonly DispatcherTimer gamepadTimer;
     private GamepadButtons? previousGamepadButtons;
 
@@ -43,6 +46,8 @@ public partial class MainWindow : Window
     internal MainWindow(string? themePreferenceFile)
     {
         this.themePreferenceFile = themePreferenceFile;
+        gamepadProfiles = LoadGamepadProfiles();
+        gamepad = new(gamepadProfiles);
         InitializeComponent();
         var themeIndex = LoadThemeIndex();
         ThemePicker.SelectedIndex = themeIndex;
@@ -79,6 +84,46 @@ public partial class MainWindow : Window
     {
         Model?.ReleaseInput();
         await new ControlsDialog().ShowDialog(this);
+    }
+
+    private async void CalibrateGamepad(object? sender, RoutedEventArgs e)
+    {
+        if (Model is not { CanLoadConfiguration: true } model)
+        {
+            return;
+        }
+
+        model.ReleaseInput();
+        previousGamepadButtons = null;
+        await new GamepadCalibrationDialog(gamepad, SaveGamepadProfile).ShowDialog(this);
+    }
+
+    private Dictionary<string, GamepadCalibration> LoadGamepadProfiles()
+    {
+        if (gamepadPreferenceFile is not null && File.Exists(gamepadPreferenceFile))
+        {
+            try
+            {
+                return JsonSerializer.Deserialize<Dictionary<string, GamepadCalibration>>(
+                    File.ReadAllText(gamepadPreferenceFile)) ?? new();
+            }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Trace.TraceWarning("Could not load gamepad calibration. {0}", failure.Message);
+            }
+        }
+        return new();
+    }
+
+    private void SaveGamepadProfile(string controllerId, GamepadCalibration profile)
+    {
+        if (gamepadPreferenceFile is not null)
+        {
+            var updated = new Dictionary<string, GamepadCalibration>(gamepadProfiles) { [controllerId] = profile };
+            StationPreferences.Write(gamepadPreferenceFile, JsonSerializer.Serialize(updated));
+        }
+
+        gamepadProfiles[controllerId] = profile;
     }
 
     private async void ChooseConfiguration(object? sender, RoutedEventArgs e)
@@ -192,9 +237,10 @@ public partial class MainWindow : Window
         // cannot start a hold or issue commands without a fresh press.
         GamepadButtons pressed = buttons & ~(previousGamepadButtons ?? buttons);
         previousGamepadButtons = buttons;
-        if ((buttons & GamepadButtons.Enable) != 0)
+        const GamepadButtons stopButtons = GamepadButtons.Disarm | GamepadButtons.EmergencyStop;
+        if ((buttons & GamepadButtons.Enable) != 0 && (buttons & stopButtons) == 0)
         {
-            model.UpdateGamepadInput(sample.Movement, (pressed & GamepadButtons.Enable) != 0);
+            model.UpdateGamepadInput(sample.Movement, pressed);
             if (model.GamepadInputHeld)
             {
                 const GamepadButtons buoyancyButtons = GamepadButtons.PositiveBuoyancy |

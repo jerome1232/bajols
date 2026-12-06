@@ -30,13 +30,11 @@ constexpr uint32_t kServoMaxUs = 2200;
 constexpr uint32_t kServoMinUs = 800;
 constexpr uint32_t kServoCenterUs = (kServoMinUs + kServoMaxUs) / 2;
 constexpr uint32_t kDegreesOfTravel = 165;
-constexpr uint32_t kRudderMinUs =
-    (-15 / static_cast<double>(kDegreesOfTravel)) *
-        (kServoMaxUs - kServoMinUs) +
-    kServoCenterUs;
-constexpr uint32_t kRudderMaxUs =
-    (15 / static_cast<double>(kDegreesOfTravel)) * (kServoMaxUs - kServoMinUs) +
-    kServoCenterUs;
+// The rudder endpoints are within the rated 90 degrees over 1000–2000 us.
+constexpr uint32_t kRudderThrowDegrees = 35;
+constexpr uint32_t kRudderOffsetUs = (kRudderThrowDegrees * 1000 + 45) / 90;
+constexpr uint32_t kRudderMinUs = kServoCenterUs - kRudderOffsetUs;
+constexpr uint32_t kRudderMaxUs = kServoCenterUs + kRudderOffsetUs;
 constexpr uint32_t kDivePlaneMinUs =
     (-15 / static_cast<double>(kDegreesOfTravel)) *
         (kServoMaxUs - kServoMinUs) +

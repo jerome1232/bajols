@@ -15,19 +15,23 @@ mega_origin = [12,8.33];
 // Eagle board coordinates, USB and barrel jack at the x=0 end.
 mega_holes = [[13.97,2.54], [15.24,50.8], [66.04,7.62],
               [66.04,35.56], [90.17,50.8], [96.52,2.54]];
-pcb_lift = 5;
-pcb_boss_d = 6.5;
-pcb_screw_d = 3.3;
+pcb_lift = 5; // Separate standoff height for assembly preview
+pcb_screw_d = 3.3; // M3 clearance through the base
 
 driver_center = [35,35];
 driver_pitch = [37,37];
 driver_slot_travel = 5;
 
-buck_centers = [[91,20], [91,50]];
-buck_size = [46,22];
-buck_pitch = [32,16]; // Estimated from the diagonal holes in the installed boards
-buck_screw_d = 3.4; // M3 brass standoff clearance
-buck_slot_travel = 8;
+// D-1458 distribution board, with its long side along the deck width.
+distribution_center = [95,35];
+distribution_size = [38,57];
+distribution_pitch = [32,51];
+distribution_screw_d = 3.4;
+distribution_spacer_height = 4;
+distribution_holes = [
+    for (sx = [-1,1], sy = [-1,1])
+        distribution_center + [sx*distribution_pitch.x/2, sy*distribution_pitch.y/2]
+];
 
 $fn = 48;
 
@@ -83,12 +87,6 @@ module base_profile() {
 
 module base() {
     linear_extrude(plate) base_profile();
-    translate([0,0,plate])
-        linear_extrude(pcb_lift)
-            difference() {
-                mega_pattern(pcb_boss_d);
-                mega_pattern(pcb_screw_d);
-            }
 }
 
 module power_profile() {
@@ -108,17 +106,8 @@ module power_profile() {
         for (y = [26,44])
             slot([18,y], [52,y], 10);
 
-        for (center = buck_centers) {
-            // Use the two slots that match the board's diagonal pattern.
-            for (sx = [-1,1], sy = [-1,1]) {
-                point = center + [sx*buck_pitch.x/2, sy*buck_pitch.y/2];
-                slot(point - [buck_slot_travel/2,0],
-                     point + [buck_slot_travel/2,0], buck_screw_d);
-            }
-            for (side = [-1,1])
-                slot(center + [-7,side*12.5], center + [7,side*12.5], 3.4);
-            slot(center - [19,0], center + [19,0], 5);
-        }
+        for (point = distribution_holes)
+            hole(point, distribution_screw_d);
 
         // Independent cable lashing points between the module zones.
         for (y = [18,35,52])
@@ -164,15 +153,21 @@ module assembly() {
     }
     color("SlateGray") translate([0,0,power_z]) power();
 
-    // PCB envelopes for layout preview only. Connectors and wiring vary.
+    // Separate PCB standoffs and board envelopes for layout preview only.
+    %translate([0,0,plate])
+        linear_extrude(pcb_lift) mega_pattern(6);
     %translate([mega_origin.x,mega_origin.y,plate + pcb_lift])
         cube([101.6,53.34,1.6]);
     %translate([mega_origin.x,mega_origin.y,plate + pcb_lift + 13])
         cube([68.58,53.34,1.6]);
     %translate([13.5,13.5,power_z + plate + 5]) cube([43,43,1.6]);
-    for (center = buck_centers)
-        %translate([center.x - buck_size.x/2,center.y - buck_size.y/2,
-                    power_z + plate + 3]) cube([buck_size.x,buck_size.y,1.6]);
+    for (point = distribution_holes)
+        %translate([point.x,point.y,power_z + plate])
+            cylinder(h = distribution_spacer_height, d = 7);
+    %translate([distribution_center.x - distribution_size.x/2,
+                distribution_center.y - distribution_size.y/2,
+                power_z + plate + distribution_spacer_height])
+        cube([distribution_size.x,distribution_size.y,1.6]);
 }
 
 if (part == "base") base();

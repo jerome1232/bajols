@@ -63,11 +63,11 @@ hardware drivers.
   address `0x41` and publishes signed battery current in mA and load-side
   voltage in mV. A missing sensor or saturated shunt reports unavailable
   current. [INA219 bench wiring](../../Documentation/Wiring/MEGA_ACTUATORS.md#ina219-battery-monitor)
-- **INA228 alternative.** Set `BAJOLS_INA228_SHUNT_UOHM` to the actual high-side shunt
-  resistance in microohms (1–2499). Use the board's default I²C pins and set
-  `BAJOLS_INA228_ADDRESS` if the strapped address differs from `0x40`. Connect
-  IN+ on the pack side and IN− on the load side. Connect VBUS to the pack
-  voltage being reported. Select a shunt that fits the INA228's ±163.84 mV range
+- **INA228 alternative.** Set `BAJOLS_INA228_SHUNT_UOHM` to the module’s onboard
+  shunt resistance in microohms (1–2499). Use the board's default I²C pins and set
+  `BAJOLS_INA228_ADDRESS` if the strapped address differs from `0x40`. Wire
+  the module’s IN+ terminal to the switched pack side and IN− to the load
+  side. Check that the onboard shunt fits the INA228’s ±163.84 mV range
   at expected peak current and is rated for the resulting dissipation. The
   3S pack is 11.1 V nominal, 12.6 V at full charge, 3,000 mAh and 33.3 Wh.
   The ground station shows V, A, mAh used and Wh used. Totals start when
@@ -88,10 +88,11 @@ hardware drivers.
 - **RPM.** The bench build estimates RPM from applied PWM duty in either
   direction and marks it `Estimated`. `BAJOLS_FULL_DUTY_RPM` defaults to
   3000, the estimated RPM at full bench throttle.
-- **Forward distance.** The assumed sensor is front-facing sonar calibrated
-  for water. The specific hardware interface is open. A future driver can
-  publish measured range in millimetres at 0° bearing through the BCP object
-  report path.
+- **Forward distance.** The Mega bench build polls the DFRobot SEN0599
+  on Serial3 every 200 ms and publishes BCP object reports. The bench uses
+  the sensor face as the range datum and estimates bearing at 0° along the
+  forward beam. Dry or out-of-range readings show as unavailable. See the
+  [wiring and submerged test](../../Documentation/Wiring/MEGA_ACTUATORS.md#sen0599-front-sonar).
 
 For a demo at 4.5 m, add `-DBAJOLS_BCP_DEMO_TELEMETRY
 -DBAJOLS_BCP_DEMO_DEPTH_MM=4500` to the compile flags. The depth safety

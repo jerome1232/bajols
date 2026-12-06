@@ -43,6 +43,7 @@ void BenchHardware::ReadInputs(bcp::MonitoringRuntime& runtime, uint32_t now) {
   const bool pc_selected = digitalRead(kOwnerPin) == LOW;
   if (stop_open || !pc_selected || actuators_.Failed()) {
     actuators_.DisableMotor();
+    actuators_.SetPump(legacy::Direction::kCoast);
   }
 
   const bool stop_asserted = stop_open || stop_during_boot_ || actuators_.Failed();
@@ -82,6 +83,26 @@ void BenchHardware::Apply(const bcp::ControlOutputs& outputs) {
   actuators_.SetSurfaces(
       ServoPulse(outputs.yaw, legacy::kRudderMinUs, legacy::kRudderMaxUs),
       ServoPulse(outputs.dive, legacy::kDivePlaneMinUs, legacy::kDivePlaneMaxUs));
+
+  auto pump_direction = legacy::Direction::kStop;
+  if (outputs.buoyancy == bcp::BuoyancyAction::kNone ||
+      (outputs.buoyancy == bcp::BuoyancyAction::kEmergencyEvacuation &&
+       outputs.action_status != bcp::ActionStatus::kRunning)) {
+    pump_direction = legacy::Direction::kCoast;
+  } else if (outputs.action_status == bcp::ActionStatus::kRunning) {
+    switch (outputs.buoyancy) {
+      case bcp::BuoyancyAction::kSeekPositive:
+      case bcp::BuoyancyAction::kEmergencyEvacuation:
+        pump_direction = legacy::Direction::kForward;
+        break;
+      case bcp::BuoyancyAction::kSeekNegative:
+        pump_direction = legacy::Direction::kBackward;
+        break;
+      default:
+        break;
+    }
+  }
+  actuators_.SetPump(pump_direction);
 }
 
 }  // namespace vehicle

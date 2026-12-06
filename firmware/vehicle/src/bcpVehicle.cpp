@@ -11,6 +11,7 @@
 #error "BCP bench control requires the Mega 2560 and writable identity storage."
 #endif
 #include "actuators/benchVehicle.h"
+#include "telemetry/frontSonar.h"
 #endif
 
 #if defined(BAJOLS_BCP_DEMO_TELEMETRY)
@@ -108,8 +109,9 @@ bcp::BoardStorage storage(BAJOLS_BCP_EEPROM_BASE,
 bcp::IdentityJournal journal(storage, BAJOLS_BCP_EEPROM_BASE,
                              BAJOLS_BCP_WRITE_TIMEOUT_MS);
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
-bcp::MonitoringRuntime runtime(journal, kTelemetryMask, true);
+bcp::MonitoringRuntime runtime(journal, kTelemetryMask, true, true);
 BenchHardware bench_hardware;
+FrontSonar front_sonar(Serial3);
 #else
 bcp::MonitoringRuntime runtime(journal, kTelemetryMask);
 #endif
@@ -180,6 +182,7 @@ bcp::Telemetry Acquire(uint32_t now) {
 void Begin() {
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   bench_hardware.Begin();
+  front_sonar.Begin(clock_source.Now());
 #endif
   BeginTelemetrySensors();
   bcp_serial.begin(bcp::kSerialBaudRate, SERIAL_8N1);
@@ -202,6 +205,11 @@ void Step() {
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   // Serial and storage service take time. Recheck authorization with a fresh clock.
   bench_hardware.Apply(runtime.BenchOutputs(clock_source.Now()));
+  bcp::ObjectReport report;
+  const uint32_t sonar_now = clock_source.Now();
+  if (front_sonar.Step(sonar_now, report)) {
+    runtime.PublishObjects(report, sonar_now);
+  }
 #endif
 }
 }  // namespace vehicle

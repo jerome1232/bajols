@@ -16,13 +16,13 @@
         <TextBlock Grid.Row="1" Grid.Column="2" Text="Left shoulder" />
         <TextBlock Grid.Row="2" Text="Pitch · nose up / down" />
         <TextBlock Grid.Row="2" Grid.Column="1" Text="F / R" />
-        <TextBlock Grid.Row="2" Grid.Column="2" Text="Left stick up / down" />
+        <TextBlock Grid.Row="2" Grid.Column="2" Text="Right stick up / down" />
         <TextBlock Grid.Row="3" Text="Yaw · port / starboard" />
         <TextBlock Grid.Row="3" Grid.Column="1" Text="A / D" />
-        <TextBlock Grid.Row="3" Grid.Column="2" Text="Left stick left / right" />
+        <TextBlock Grid.Row="3" Grid.Column="2" Text="Right stick left / right" />
         <TextBlock Grid.Row="4" Text="Throttle · ahead / reverse" />
         <TextBlock Grid.Row="4" Grid.Column="1" Text="W / S" />
-        <TextBlock Grid.Row="4" Grid.Column="2" Text="Right stick up / down" />
+        <TextBlock Grid.Row="4" Grid.Column="2" Text="Left stick up / down" />
         <TextBlock Grid.Row="5" Text="Arm" />
         <TextBlock Grid.Row="5" Grid.Column="1" Text="Arm button" />
         <TextBlock Grid.Row="5" Grid.Column="2" Text="Right trigger" />
@@ -47,6 +47,8 @@
       </Grid>
       <TextBlock Foreground="{DynamicResource StationMuted}" TextWrapping="Wrap"
                  Text="Center the movement controls while holding input enable to qualify as neutral. Hold left shoulder to select buoyancy with the D-pad." />
+      <TextBlock Foreground="{DynamicResource StationMuted}" TextWrapping="Wrap"
+                 Text="While armed, hold left shoulder and click the left stick to lock or unlock throttle. While locked, tap X to trim toward reverse or B to trim toward ahead by two percentage points. Release left shoulder to cancel." />
       <TextBlock Foreground="{DynamicResource StationMuted}" TextWrapping="Wrap"
                  Text="Opening this dialog releases held input. After closing it, press Space or left shoulder again to resume input." />
       <Button x:Name="CloseControlsButton" Content="Close" IsCancel="True"

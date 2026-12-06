@@ -524,6 +524,9 @@ struct BuoyancyCommand {
 
 /// Host representation of Capabilities; explicit serializers define its wire
 /// layout.
+constexpr uint16_t kBenchBallastSystems = 0x0F;  // Emergency and three normal targets.
+constexpr uint16_t kObjectReportingSystem = 1U << 4;
+
 struct Capabilities {
   /// Capability revision.
   uint16_t capability_revision;

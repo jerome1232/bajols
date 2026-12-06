@@ -27,11 +27,20 @@ public enum GamepadButtons
     /// <summary>D-pad left or right.</summary>
     NeutralBuoyancy = 128,
     /// <summary>Y (north face button).</summary>
-    ClearEmergencyLatch = 256
+    ClearEmergencyLatch = 256,
+    /// <summary>Left stick click.</summary>
+    ToggleThrottleLock = 512,
+    /// <summary>X (west face button).</summary>
+    TrimThrottleReverse = 1024,
+    /// <summary>B (east face button).</summary>
+    TrimThrottleAhead = 2048
 }
 
 /// <summary>A fresh snapshot from an SDL-mapped gamepad.</summary>
 public readonly record struct GamepadSample(MovementIntent Movement, GamepadButtons Buttons);
+
+/// <summary>Raw movement axes from one attachment of an SDL controller model.</summary>
+public readonly record struct GamepadAxes(string ControllerId, int Attachment, short Yaw, short Pitch, short Throttle);
 
 /// <summary>Reads the first available SDL2 game controller on the UI thread.</summary>
 public sealed class Gamepad : IDisposable
@@ -39,13 +48,55 @@ public sealed class Gamepad : IDisposable
     private const uint GameControllerSubsystem = 0x2000;
     private const short TriggerPressThreshold = 19660;
     private const short TriggerReleaseThreshold = 13107;
+    private readonly IReadOnlyDictionary<string, GamepadCalibration> calibrations;
+    private string controllerId = "";
+    private int attachment;
     private bool? initialized;
     private nint controller;
     private bool armHeld;
     private bool disarmHeld;
 
+    /// <summary>Creates a reader using the supplied controller calibration profiles.</summary>
+    public Gamepad(IReadOnlyDictionary<string, GamepadCalibration>? calibrations = null) =>
+        this.calibrations = calibrations ?? new Dictionary<string, GamepadCalibration>();
+
     /// <summary>Returns a fresh sample or null when the controller is unavailable.</summary>
     public GamepadSample? Poll()
+    {
+        if (PollAxes() is not { } axes)
+        {
+            return null;
+        }
+
+        var calibration = calibrations.TryGetValue(axes.ControllerId, out var profile) && profile.IsValid
+            ? profile : GamepadCalibration.Default;
+        double yaw = calibration.Yaw.Normalize(axes.Yaw);
+        double pitch = calibration.Pitch.Normalize(axes.Pitch);
+        double magnitude = Math.Max(1, Math.Sqrt(yaw * yaw + pitch * pitch));
+        double throttle = -calibration.Throttle.Normalize(axes.Throttle);
+        armHeld = TriggerHeld(ControllerAxis.RightTrigger, armHeld);
+        disarmHeld = TriggerHeld(ControllerAxis.LeftTrigger, disarmHeld);
+        GamepadButtons buttons =
+            Button(ControllerButton.LeftShoulder, GamepadButtons.Enable) |
+            Button(ControllerButton.RightShoulder, GamepadButtons.ClearFailsafe) |
+            Button(ControllerButton.A, GamepadButtons.EmergencyStop) |
+            Button(ControllerButton.Y, GamepadButtons.ClearEmergencyLatch) |
+            Button(ControllerButton.LeftStick, GamepadButtons.ToggleThrottleLock) |
+            Button(ControllerButton.X, GamepadButtons.TrimThrottleReverse) |
+            Button(ControllerButton.B, GamepadButtons.TrimThrottleAhead) |
+            Button(ControllerButton.DpadUp, GamepadButtons.PositiveBuoyancy) |
+            Button(ControllerButton.DpadDown, GamepadButtons.NegativeBuoyancy) |
+            Button(ControllerButton.DpadLeft, GamepadButtons.NeutralBuoyancy) |
+            Button(ControllerButton.DpadRight, GamepadButtons.NeutralBuoyancy) |
+            (armHeld ? GamepadButtons.Arm : GamepadButtons.None) |
+            (disarmHeld ? GamepadButtons.Disarm : GamepadButtons.None);
+        return Native.SDL_GameControllerGetAttached(controller) != 0
+            ? new(new(throttle, yaw / magnitude, pitch / magnitude), buttons)
+            : null;
+    }
+
+    /// <summary>Reads raw movement axes for calibration without interpreting buttons.</summary>
+    public GamepadAxes? PollAxes()
     {
         initialized ??= TryInitialize();
         if (initialized != true)
@@ -76,29 +127,16 @@ public sealed class Gamepad : IDisposable
                 return null;
             }
 
+            attachment++;
+            var joystick = Native.SDL_GameControllerGetJoystick(controller);
+            var guid = Native.SDL_JoystickGetGUID(joystick);
+            controllerId = $"{guid.First:x16}{guid.Second:x16}";
             Native.SDL_GameControllerUpdate();
         }
 
-        double yaw = Normalize(Axis(ControllerAxis.LeftX));
-        double pitch = Normalize(Axis(ControllerAxis.LeftY));
-        double magnitude = Math.Max(1, Math.Sqrt(yaw * yaw + pitch * pitch));
-        double throttle = -Normalize(Axis(ControllerAxis.RightY));
-        armHeld = TriggerHeld(ControllerAxis.RightTrigger, armHeld);
-        disarmHeld = TriggerHeld(ControllerAxis.LeftTrigger, disarmHeld);
-        GamepadButtons buttons =
-            Button(ControllerButton.LeftShoulder, GamepadButtons.Enable) |
-            Button(ControllerButton.RightShoulder, GamepadButtons.ClearFailsafe) |
-            Button(ControllerButton.A, GamepadButtons.EmergencyStop) |
-            Button(ControllerButton.Y, GamepadButtons.ClearEmergencyLatch) |
-            Button(ControllerButton.DpadUp, GamepadButtons.PositiveBuoyancy) |
-            Button(ControllerButton.DpadDown, GamepadButtons.NegativeBuoyancy) |
-            Button(ControllerButton.DpadLeft, GamepadButtons.NeutralBuoyancy) |
-            Button(ControllerButton.DpadRight, GamepadButtons.NeutralBuoyancy) |
-            (armHeld ? GamepadButtons.Arm : GamepadButtons.None) |
-            (disarmHeld ? GamepadButtons.Disarm : GamepadButtons.None);
-        return Native.SDL_GameControllerGetAttached(controller) != 0
-            ? new(new(throttle, yaw / magnitude, pitch / magnitude), buttons)
-            : null;
+        var axes = new GamepadAxes(controllerId, attachment,
+            Axis(ControllerAxis.RightX), Axis(ControllerAxis.RightY), Axis(ControllerAxis.LeftY));
+        return Native.SDL_GameControllerGetAttached(controller) != 0 ? axes : null;
     }
 
     private static bool TryInitialize()
@@ -123,8 +161,6 @@ public sealed class Gamepad : IDisposable
             return false;
         }
     }
-
-    private static double Normalize(short value) => value < 0 ? value / 32768d : value / 32767d;
 
     private short Axis(ControllerAxis axis) => Native.SDL_GameControllerGetAxis(controller, axis);
 
@@ -157,9 +193,12 @@ public sealed class Gamepad : IDisposable
         initialized = false;
     }
 
-    private enum ControllerAxis { LeftX, LeftY, RightY = 3, LeftTrigger, RightTrigger }
+    private enum ControllerAxis { LeftY = 1, RightX, RightY, LeftTrigger, RightTrigger }
 
-    private enum ControllerButton { A, Y = 3, LeftShoulder = 9, RightShoulder, DpadUp, DpadDown, DpadLeft, DpadRight }
+    private enum ControllerButton { A, B, X, Y, LeftStick = 7, LeftShoulder = 9, RightShoulder, DpadUp, DpadDown, DpadLeft, DpadRight }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly record struct JoystickGuid(ulong First, ulong Second);
 
     private static class Native
     {
@@ -197,6 +236,10 @@ public sealed class Gamepad : IDisposable
         internal static extern nint SDL_GameControllerOpen(int index);
         [DllImport(Sdl, CallingConvention = CallingConvention.Cdecl)]
         internal static extern void SDL_GameControllerClose(nint gamepad);
+        [DllImport(Sdl, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern nint SDL_GameControllerGetJoystick(nint gamepad);
+        [DllImport(Sdl, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern JoystickGuid SDL_JoystickGetGUID(nint joystick);
         [DllImport(Sdl, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int SDL_GameControllerGetAttached(nint gamepad);
         [DllImport(Sdl, CallingConvention = CallingConvention.Cdecl)]

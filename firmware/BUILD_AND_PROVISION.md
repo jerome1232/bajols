@@ -240,8 +240,8 @@ arduino-cli upload --fqbn arduino:avr:mega --port "$MEGA_PORT" \
 ```
 
 Replace the example EEPROM base of `0` if the manifest records a different base.
-The INA228 example assumes a 1 mΩ shunt and a monitor strapped to `0x41`.
-Set `BAJOLS_INA228_SHUNT_UOHM` to the actual shunt resistance in microohms.
+The INA228 example assumes a 1 mΩ onboard shunt and a monitor strapped to `0x41`.
+Set `BAJOLS_INA228_SHUNT_UOHM` to the module’s actual onboard shunt resistance in microohms.
 Omit both INA228 flags to use simulated battery telemetry on the bench. See the
 [INA228 wiring guide](../Documentation/Wiring/BATTERY_MONITOR.md).
 `BAJOLS_BCP_ENABLE_BENCH_CONTROL` enables actuator output.
@@ -252,8 +252,8 @@ library and the repository's `BajolsProtocol` library. Add
 monitor still supplies live battery telemetry.
 
 Follow the [Mega bench wiring and switch pinout](../Documentation/Wiring/MEGA_ACTUATORS.md#mega-bcp-bench-control-profile).
-The profile drives yaw and pitch, allows up to 100% propulsion PWM, and holds the
-ballast outputs off.
+The profile drives yaw and pitch, allows up to 100% propulsion PWM, and
+exercises the ballast pump from the ground-station controls.
 
 1. Connect the ground station at 115200 baud using the provisioned vehicle ID.
 2. Close D28 to select PC ownership and verify that the normally closed D29
@@ -263,7 +263,11 @@ ballast outputs off.
    continuous second of fresh neutral input, then select **Arm**.
 4. Verify control-surface direction and unloaded motor direction. Check that
    Disarm, loss of PC ownership, command timeout and an opened D29 loop each
-   stop motor output and center the servos.
+   stop propulsion and center the servos.
+5. Verify Neutral brakes the ballast motor, Positive runs pump-out, and
+   Negative runs pump-in. While armed, verify the ground-station Emergency
+   stop runs pump-out for one second before disabling the pump bridge. Verify
+   that opening D29 stops the pump immediately.
 
 ### Mega: use the RF buoy and RS-422 tether
 

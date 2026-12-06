@@ -18,13 +18,15 @@ MonitoringRuntime::ContextStorage::~ContextStorage() {}
 
 MonitoringRuntime::Context::Context(IdentityJournal& journal,
                                     const VerifiedBootState& boot,
-                                    uint32_t telemetry_mask, bool bench_control)
-    : manager(Profile(telemetry_mask, bench_control), boot),
+                                    uint32_t telemetry_mask, bool bench_control,
+                                    bool object_reporting)
+    : manager(Profile(telemetry_mask, bench_control, object_reporting), boot),
       endpoint(manager),
       persistence(journal, manager) {}
 
 MonitoringRuntime::MonitoringRuntime(IdentityJournal& journal,
-                                     uint32_t telemetry_mask, bool bench_control)
+                                     uint32_t telemetry_mask, bool bench_control,
+                                     bool object_reporting)
     : journal_(journal),
       storage_(),
       begun_(false),
@@ -32,6 +34,7 @@ MonitoringRuntime::MonitoringRuntime(IdentityJournal& journal,
       failed_(false),
       telemetry_mask_(telemetry_mask),
       bench_control_(bench_control),
+      object_reporting_(object_reporting),
       telemetry_(),
       has_telemetry_(false),
       telemetry_at_(0),
@@ -44,11 +47,15 @@ MonitoringRuntime::~MonitoringRuntime() {
 }
 
 ControllerProfile MonitoringRuntime::Profile(uint32_t telemetry_mask,
-                                             bool bench_control) {
+                                             bool bench_control,
+                                             bool object_reporting) {
   ControllerProfile profile = {};
   profile.capabilities = {1, 0, 0, 0, telemetry_mask, kMovementIntervalMs,
                           kCommandTimeoutMs, kTicketIntervalMs, kTicketLifetimeMs,
                           kNeutralHoldMs, kNeutralTolerance};
+  if (object_reporting) {
+    profile.capabilities.supported_systems |= kObjectReportingSystem;
+  }
   // Required structural fields, never used as real sensor calibration here.
   profile.intervention_depth_mm = 5000;
   profile.release_depth_mm = 0;
@@ -58,6 +65,7 @@ ControllerProfile MonitoringRuntime::Profile(uint32_t telemetry_mask,
     profile.bench_control = true;
     profile.capabilities.supported_modes = 1;
     profile.capabilities.supported_axes = 7;
+    profile.capabilities.supported_systems |= kBenchBallastSystems;
   }
   for (uint8_t i = 0; i < 7; ++i) {
     profile.fault_severity[i] = FaultSeverity::kBlocking;
@@ -95,7 +103,7 @@ void MonitoringRuntime::Step(BytePort& port, MillisecondClock& clock) {
       return;
     }
     new (static_cast<void*>(&storage_.active))
-        Context(journal_, boot, telemetry_mask_, bench_control_);
+        Context(journal_, boot, telemetry_mask_, bench_control_, object_reporting_);
     ready_ = true;
     return;  // Keep the final startup read separate from runtime storage work.
   }
@@ -126,6 +134,10 @@ void MonitoringRuntime::Step(BytePort& port, MillisecondClock& clock) {
       }
     }
   }
+}
+
+bool MonitoringRuntime::PublishObjects(const ObjectReport& report, uint32_t now) {
+  return ready_ && storage_.active.endpoint.PublishObjects(report, now);
 }
 
 bool MonitoringRuntime::SetTelemetry(const Telemetry& telemetry, uint32_t now) {

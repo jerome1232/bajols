@@ -54,7 +54,7 @@ struct ControllerProfile {
   bool flysky_configured;
   // Whether the future local autonomy adapter is provisioned.
   bool autonomy_configured;
-  // Dry bench only: PC movement with no depth or ballast authority.
+  // Dry bench only: PC movement and direct ballast control without depth feedback.
   bool bench_control;
 };
 
@@ -276,7 +276,8 @@ class SessionManager {
   bool AcceptBuoyancy(uint32_t sequence, uint32_t issued_at,
                       BuoyancyTarget target, uint32_t now);
   // Applies a new arm/clear/disarm/stop action after identity checks.
-  CommandResultCode ApplyAction(MessageType type, uint32_t now);
+  CommandResultCode ApplyAction(MessageType type, uint32_t now,
+                                bool command_loss_timeout = false);
   // Handles fixed-cache request identity and exactly-once action application.
   void Discrete(const Packet& packet, uint32_t now, PacketSink& sink);
   // Processes a syntax-checked PC packet after safety deadlines run.
@@ -373,6 +374,7 @@ class SessionManager {
   // Last effective action; a changed action invalidates old completion
   // feedback.
   BuoyancyAction last_action_;
+  uint32_t bench_evacuation_started_at_ = 0;
   // Explicit controller procedure feedback; no implied completion.
   ActionStatus feedback_status_;
   // Explicit controller estimate, initially unknown.

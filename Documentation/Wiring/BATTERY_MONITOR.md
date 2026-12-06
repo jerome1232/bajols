@@ -6,21 +6,21 @@ firmware's INA219 option reports voltage and current only. For the planned
 
 ## High-side wiring
 
-```text
-Pack + ── main fuse ── switch ──┬── shunt ──┬── positive load distribution
-                                │           │
-                          IN+ and VBUS     IN−
+Use the battery-monitor module's onboard shunt. The INA228 IC measures the
+voltage drop across this board-mounted resistor through its sense inputs.
+Use the module's rated current terminals for the series connection.
+[TI INA228 datasheet, section 7.3.1](https://www.ti.com/lit/ds/symlink/ina228.pdf#page=12)
 
-Pack − ────────────────────────── common ground and load returns
+```text
+Pack + ── main fuse ── switch ── IN+ [onboard shunt] IN− ── positive load distribution
+
+Pack − ───────────────────────── common ground and load returns
 ```
 
-Put the shunt upstream of the loads you want counted, including the controller's
-power converter if it runs from this pack. Connect the INA228 sense wires
-directly to the two shunt terminals, using Kelvin sense points where available.
-Connect `VBUS` to the pack side of the shunt as shown to measure the switched
-pack bus before the shunt drop. On a breakout with a built-in shunt, use its
-rated current terminals for the series path and check where `VBUS` is routed
-on its schematic. [TI INA228 datasheet](https://www.ti.com/lit/ds/symlink/ina228.pdf)
+Route all loads you want counted through the module, including the
+controller's power converter if it runs from this pack. Check the module
+schematic for where `VBUS` is connected. A pack-side connection measures
+the switched pack voltage before the shunt drop.
 
 | INA228 breakout pin | Connection |
 |---|---|
@@ -33,16 +33,16 @@ The INA228 firmware defaults to I²C address `0x40`. On a Mega with the PCA9685
 shield at `0x40`, strap the INA228 to a free address such as `0x41` using the
 breakout's address instructions and build with `-DBAJOLS_INA228_ADDRESS=0x41`.
 
-## Shunt sizing and firmware
+## Onboard shunt rating and firmware
 
-Choose the shunt and current path for the combined load current, including
-motor startup peaks. The 3,000 mAh rating specifies capacity. Use the expected
+Check the module's onboard shunt and current-path ratings against the
+combined load current, including motor startup peaks. The 3,000 mAh rating specifies capacity. Use the expected
 peak current to check that `I × R` stays below the firmware's 163.84 mV shunt
 range. Check continuous `I² × R` heating and the shunt's pulse rating, and
 verify the ratings of the terminals, wiring, and breakout traces.
 
 Build the vehicle sketch with `-DBAJOLS_INA228_SHUNT_UOHM=<resistance>` using
-the actual shunt resistance in microohms. The firmware accepts 1–2499 µΩ.
+the module's actual onboard shunt resistance in microohms. The firmware accepts 1–2499 µΩ.
 For example, a 1 mΩ shunt uses `-DBAJOLS_INA228_SHUNT_UOHM=1000`. Enable one
 battery monitor per build.
 

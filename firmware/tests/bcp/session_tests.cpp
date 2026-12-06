@@ -938,15 +938,19 @@ void TestBenchControl() {
         "ordinary control still requires ballast capabilities");
 
   profile.bench_control = true;
+  profile.capabilities.supported_systems = bcp::kBenchBallastSystems;
   bcp::VerifiedBootState boot = Boot();
   boot.emergency = bcp::StoredEmergency::kLatched;
   Peer bench(0, profile, boot);
+  Check(bench.manager.Outputs(bench.now).action_status ==
+            bcp::ActionStatus::kUnavailable,
+        "persisted bench latch does not restart the pump");
   bench.manager.SetEmergencyInput(true, bench.now);
   Check(!bench.manager.RequestLocalReset(bench.now),
         "open bench stop loop prevents reset");
   bench.manager.SetEmergencyInput(false, bench.now);
   Check(bench.manager.RequestLocalReset(bench.now),
-        "bench reset can proceed without evacuation hardware");
+        "bench reset can proceed after reboot without resuming evacuation");
   const bcp::EmergencyWrite clear = bench.manager.PendingEmergencyWrite();
   Check(clear.pending && !clear.latched, "bench reset requires durable clear");
   Check(bench.manager.Status(bench.now).safety_state ==
@@ -964,18 +968,84 @@ void TestBenchControl() {
   bench.Buoyancy(bcp::BuoyancyTarget::kNegative);
   const bcp::ControlOutputs armed = bench.manager.Outputs(bench.now);
   Check(armed.forward == 800 && armed.yaw == -250 && armed.dive == 300 &&
-            armed.buoyancy == bcp::BuoyancyAction::kNone,
-        "bench grants three movement axes and no ballast authority");
+            armed.buoyancy == bcp::BuoyancyAction::kSeekNegative,
+        "bench grants three movement axes and negative ballast");
+  bench.Buoyancy(bcp::BuoyancyTarget::kPositive);
+  Check(bench.manager.Outputs(bench.now).buoyancy ==
+            bcp::BuoyancyAction::kSeekPositive,
+        "bench accepts positive ballast without depth feedback");
+  bench.Buoyancy(bcp::BuoyancyTarget::kNeutral);
+  const auto neutral = bench.manager.Outputs(bench.now);
+  Check(neutral.buoyancy == bcp::BuoyancyAction::kSeekNeutral &&
+            neutral.action_status == bcp::ActionStatus::kRunning,
+        "bench can brake the pump without depth feedback");
   bench.At(bench.now + 500);
   const bcp::ControlOutputs expired = bench.manager.Outputs(bench.now);
   Check(expired.forward == 0 && expired.yaw == 0 && expired.dive == 0 &&
-            expired.buoyancy == bcp::BuoyancyAction::kNone,
+            expired.buoyancy == bcp::BuoyancyAction::kSeekNeutral,
         "expired bench input returns all outputs to neutral");
-  bench.manager.SetEmergencyInput(true, bench.now);
+  bench.At(bench.now + 29499);
+  Check(bench.manager.Status(bench.now).safety_state ==
+            bcp::SafetyState::kCommandLossFailsafe,
+        "bench command loss remains recoverable before 30 seconds");
+  bench.At(bench.now + 1);
+  const auto timeout_write = bench.manager.PendingEmergencyWrite();
   Check(bench.manager.Status(bench.now).safety_state ==
             bcp::SafetyState::kEmergencyStopLatched &&
-            bench.manager.PendingEmergencyWrite().latched,
-        "bench physical stop is latched and persisted");
+            timeout_write.pending && timeout_write.latched &&
+            bench.manager.Outputs(bench.now).action_status ==
+                bcp::ActionStatus::kRunning,
+        "30 seconds without accepted movement requests a persistent latch and pump-out");
+  bench.At(bench.now + 999);
+  Check(bench.manager.Outputs(bench.now).action_status == bcp::ActionStatus::kRunning,
+        "command-loss pump-out runs for the full pulse");
+  bench.At(bench.now + 1);
+  Check(bench.manager.Outputs(bench.now).action_status == bcp::ActionStatus::kCompleted,
+        "command-loss pump-out ends after one second");
+
+  Peer owner_lost(0, profile);
+  owner_lost.Arm();
+  owner_lost.At(owner_lost.now + 500);
+  owner_lost.manager.SetOwner(bcp::MovementOwner::kNone, owner_lost.now);
+  owner_lost.At(owner_lost.now + 29500);
+  Check(owner_lost.manager.Status(owner_lost.now).safety_state ==
+            bcp::SafetyState::kEmergencyStopLatched &&
+            owner_lost.manager.Outputs(owner_lost.now).action_status ==
+                bcp::ActionStatus::kUnavailable,
+        "command-loss latch inhibits pump-out when PC ownership is removed");
+  Peer physical_stop(0, profile);
+  physical_stop.Arm();
+  physical_stop.manager.SetEmergencyInput(true, physical_stop.now);
+  const auto stopped = physical_stop.manager.Outputs(physical_stop.now);
+  Check(stopped.buoyancy == bcp::BuoyancyAction::kEmergencyEvacuation &&
+            stopped.action_status == bcp::ActionStatus::kUnavailable &&
+            physical_stop.manager.PendingEmergencyWrite().latched,
+        "physical stop latches and inhibits bench pump-out");
+
+  Peer remote_stop(0, profile);
+  remote_stop.Arm();
+  remote_stop.Action(bcp::MessageType::kEmergencyStop);
+  const auto evacuation = remote_stop.manager.Outputs(remote_stop.now);
+  Check(evacuation.buoyancy == bcp::BuoyancyAction::kEmergencyEvacuation &&
+            evacuation.action_status == bcp::ActionStatus::kRunning,
+        "ground-station emergency while armed starts a pump-out pulse");
+  remote_stop.At(remote_stop.now + 1000);
+  Check(remote_stop.manager.Outputs(remote_stop.now).action_status ==
+            bcp::ActionStatus::kCompleted,
+        "bench pump-out ends after one second");
+  remote_stop.Action(bcp::MessageType::kEmergencyStop);
+  Check(remote_stop.manager.Outputs(remote_stop.now).action_status ==
+            bcp::ActionStatus::kCompleted,
+        "a latched emergency cannot restart the pump");
+
+  Peer interrupted(0, profile);
+  interrupted.Arm();
+  interrupted.Action(bcp::MessageType::kEmergencyStop);
+  interrupted.manager.SetEmergencyInput(true, interrupted.now);
+  interrupted.manager.SetEmergencyInput(false, interrupted.now);
+  Check(interrupted.manager.Outputs(interrupted.now).action_status ==
+            bcp::ActionStatus::kUnavailable,
+        "physical stop cancels a remote pump-out without restarting on release");
 }
 
 }  // namespace

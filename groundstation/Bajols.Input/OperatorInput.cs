@@ -54,11 +54,12 @@ public sealed class OperatorInput : IMovementInput
     /// Whether the current snapshot was supplied with input enable held.
     /// </summary>
     private bool held;
+    private bool calibrated;
 
     /// <summary>
     /// Stores finite normalized operator effort and its fresh hold-enable state.
     /// </summary>
-    public void Update(MovementIntent value, bool enableHeld)
+    public void Update(MovementIntent value, bool enableHeld, bool calibrated = false)
     {
         if (!double.IsFinite(value.Forward) || !double.IsFinite(value.Yaw) || !double.IsFinite(value.Dive) || Math.Abs(value.Forward) > 1 || Math.Abs(value.Yaw) > 1 || Math.Abs(value.Dive) > 1)
         {
@@ -68,6 +69,7 @@ public sealed class OperatorInput : IMovementInput
         lock (sync)
         {
             intent = value;
+            this.calibrated = calibrated;
             held = enableHeld;
             sampled = time.GetTimestamp();
         }
@@ -100,7 +102,7 @@ public sealed class OperatorInput : IMovementInput
 
             // Applies the input dead zone while retaining the full normalized effort range.
             static double Normalize(double axis, double zone) => Math.Abs(axis) <= zone ? 0 : Math.CopySign((Math.Abs(axis) - zone) / (1 - zone), axis);
-            value = new(Normalize(intent.Forward, deadZone), Normalize(intent.Yaw, deadZone), Normalize(intent.Dive, deadZone));
+            value = calibrated ? intent : new(Normalize(intent.Forward, deadZone), Normalize(intent.Yaw, deadZone), Normalize(intent.Dive, deadZone));
             return true;
         }
     }

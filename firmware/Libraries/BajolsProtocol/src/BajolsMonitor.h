@@ -16,7 +16,8 @@ class MonitoringRuntime {
   // boot.
   explicit MonitoringRuntime(IdentityJournal& journal,
                              uint32_t telemetry_mask = 0,
-                             bool bench_control = false);
+                             bool bench_control = false,
+                             bool object_reporting = false);
   // Destroys the explicitly constructed fixed-storage context if startup
   // finished.
   ~MonitoringRuntime();
@@ -38,6 +39,7 @@ class MonitoringRuntime {
   // now, not the next transmission. Invalid records never replace retained
   // data.
   bool SetTelemetry(const Telemetry& telemetry, uint32_t now);
+  bool PublishObjects(const ObjectReport& report, uint32_t now);
   // Cancels a known PC transport connection without clearing any safety latch.
   void Disconnect(uint32_t now);
   // Returns authoritative status only after a verified boot constructed the
@@ -47,7 +49,8 @@ class MonitoringRuntime {
   bool Failed() const;
 
  private:
-  static ControllerProfile Profile(uint32_t telemetry_mask, bool bench_control);
+  static ControllerProfile Profile(uint32_t telemetry_mask, bool bench_control,
+                                   bool object_reporting);
   // Stable references are initialized together only after journal verification.
   struct Context {
     // Independent authoritative safety/session state using the verified boot.
@@ -58,7 +61,7 @@ class MonitoringRuntime {
     PersistenceCoordinator persistence;
     // Constructs all runtime references after successful boot evidence exists.
     Context(IdentityJournal& journal, const VerifiedBootState& boot,
-            uint32_t telemetry_mask, bool bench_control);
+            uint32_t telemetry_mask, bool bench_control, bool object_reporting);
   };
   // Union alignment is determined by Context; placement construction uses no
   // heap.
@@ -86,6 +89,7 @@ class MonitoringRuntime {
   // Immutable implemented instrument-reporting mask; unknown bits fail startup.
   uint32_t telemetry_mask_;
   const bool bench_control_;
+  const bool object_reporting_;
   // Latest instrument snapshot, never refreshed merely by a transmission.
   Telemetry telemetry_;
   // Whether a validated snapshot has been submitted by the instrument adapter.

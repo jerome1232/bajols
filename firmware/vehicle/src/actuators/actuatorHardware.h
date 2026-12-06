@@ -18,6 +18,7 @@ class ActuatorHardware {
   void DisableMotor();
   // Shield levels are 0–4096, with 4096 selecting full on.
   void SetMotor(legacy::Direction direction, uint16_t level);
+  void SetPump(legacy::Direction direction);
   void SetSurfaces(uint16_t rudder_us, uint16_t dive_plane_us);
 
   uint16_t MotorLevel() const { return engine_.GetSpeed(); }
@@ -26,7 +27,7 @@ class ActuatorHardware {
   void Fail();
 
   legacy::HBridgePwm engine_;
-  legacy::HBridge pump_;
+  legacy::HBridgePwm pump_;
   bool failed_ = false;
   uint16_t rudder_us_ = legacy::kServoCenterUs;
   uint16_t dive_plane_us_ = legacy::kServoCenterUs;

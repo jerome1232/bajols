@@ -256,10 +256,20 @@ Ubuntu, install `libsdl2-2.0-0` if needed. On Windows, put the SDL2 runtime's
 `SDL2.dll` beside the executable and match its architecture. Connect the
 controller by USB or Bluetooth and keep the ground-station window focused.
 
+While disconnected from the vehicle, select **Calibrate gamepad…**. Release both
+sticks and select **Measure center**. Then move the right stick fully in each
+cardinal direction and the left stick fully up and down. Select
+**Save calibration**. The station remembers the profile for the SDL controller
+model. Measured stick endpoints map to full input, and the measured resting
+range plus a drift margin maps to zero. Repeat calibration if you saved a
+profile with the previous stick assignments.
+
 | Control | Action |
 | --- | --- |
-| Left stick | Trackpad pitch and yaw. Up requests nose up, and left/right turn port/starboard. |
-| Right stick up/down | Ahead/reverse throttle. |
+| Left stick up/down | Ahead/reverse throttle. |
+| Left stick click | Lock the current throttle effort while armed and holding left shoulder. Click again to return throttle to the stick. |
+| X / B (west / east face buttons) | Trim locked throttle toward reverse / ahead by two percentage points per press. |
+| Right stick | Trackpad pitch and yaw. Up requests nose up, and left/right turn port/starboard. |
 | Left shoulder | Hold to enable input. Center both sticks for neutral qualification. |
 | Right trigger | Arm once the normal arming checks pass. |
 | Right shoulder | Clear failsafe when the normal checks allow it. |
@@ -271,7 +281,10 @@ controller by USB or Bluetooth and keep the ground-station window focused.
 
 Releasing left shoulder, unplugging the controller, or losing window focus
 clears gamepad movement and buoyancy. Press left shoulder again to resume
-sampling. Disarm, emergency stop, and emergency latch clear are available with
+sampling. Throttle lock holds commanded effort and leaves pitch and yaw under
+stick control. The throttle display shows **LOCKED** while active. Releasing left
+shoulder, disconnecting, losing focus, disarming, or entering failsafe cancels
+the lock. Disarm, emergency stop, and emergency latch clear are available with
 left shoulder released. The vehicle still determines which actions are available.
 
 ## Simulator limitations and next hardware work

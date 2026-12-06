@@ -204,10 +204,10 @@ void TestMonitoring() {
         "composed reboot never reuses boot identity");
 }
 
-void TestBenchRemoteLatchClear() {
+void TestBenchRemoteLatchClear(bool object_reporting) {
   Memory memory;
   bcp::IdentityJournal journal(memory, 0, 10);
-  bcp::MonitoringRuntime runtime(journal, 0, true);
+  bcp::MonitoringRuntime runtime(journal, 0, true, object_reporting);
   Port port;
   Clock clock;
   Start(runtime, memory, port, clock);
@@ -223,6 +223,13 @@ void TestBenchRemoteLatchClear() {
   confirm.header = {bcp::MessageType::kSessionConfirm, session, 1};
   confirm.message.session_confirm.nonce = hello.message.hello.nonce;
   Send(runtime, port, clock, confirm);
+  Check(Last(port, bcp::MessageType::kSessionReady).header.session.session_counter ==
+            session.session_counter,
+        "bench handshake completes");
+  Check(Last(port, bcp::MessageType::kCapabilities)
+                .message.capabilities.supported_systems ==
+            (bcp::kBenchBallastSystems | (object_reporting ? 16U : 0U)),
+        "bench advertises ballast and optional object reporting");
 
   const auto ticket =
       Last(port, bcp::MessageType::kControlTicket).message.control_ticket;
@@ -417,7 +424,8 @@ void TestStartupFailures() {
 // failures.
 int main() {
   TestMonitoring();
-  TestBenchRemoteLatchClear();
+  TestBenchRemoteLatchClear(false);
+  TestBenchRemoteLatchClear(true);
   TestStartupFailures();
   TestTelemetryIntegration();
   printf(

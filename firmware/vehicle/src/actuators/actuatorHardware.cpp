@@ -75,11 +75,17 @@ bool WriteEnginePwm(uint16_t level) {
 }
 constexpr legacy::HBridgePwm::PwmBackend kEnginePwm{WriteEnginePwm, kPwmFull};
 
+bool WritePumpEnable(uint16_t level) {
+  return level == 0 ? WritePwm(kPumpEnableChannel, 0, kPwmFull)
+                    : WritePwm(kPumpEnableChannel, kPwmFull, 0);
+}
+constexpr legacy::HBridgePwm::PwmBackend kPumpPwm{WritePumpEnable, kPwmFull};
+
 }  // namespace
 
 ActuatorHardware::ActuatorHardware()
     : engine_(kEngineIn1, kEngineIn2, kEnginePwm),
-      pump_(kPumpIn3, kPumpIn4) {}
+      pump_(kPumpIn3, kPumpIn4, kPumpPwm) {}
 
 void ActuatorHardware::Begin() {
   engine_.Begin();
@@ -135,6 +141,16 @@ void ActuatorHardware::SetMotor(legacy::Direction direction, uint16_t level) {
   }
 }
 
+void ActuatorHardware::SetPump(legacy::Direction direction) {
+  if (failed_ || pump_.GetState() == direction) {
+    return;
+  }
+  pump_.Set(direction, kPwmFull);
+  if (pump_.Failed()) {
+    Fail();
+  }
+}
+
 void ActuatorHardware::SetSurfaces(uint16_t rudder_us, uint16_t dive_plane_us) {
   if (failed_) {
     return;
@@ -152,7 +168,7 @@ void ActuatorHardware::SetSurfaces(uint16_t rudder_us, uint16_t dive_plane_us) {
 void ActuatorHardware::Fail() {
   // Remove drive at the GPIOs even when the shield cannot be reached.
   engine_.HBridge::Off();
-  pump_.Off();
+  pump_.HBridge::Off();
   failed_ = true;
 }
 

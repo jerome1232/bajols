@@ -6,8 +6,8 @@ Experimental firmware and a desktop ground station for a remotely controlled sub
 
 Start with a **Mega 2560** connected directly to the ground station by USB. Use a dry
 bench with the propeller removed. The opt-in vehicle bench build drives
-the rudder, dive plane and unloaded motor. It allows up to 100% motor PWM and holds
-the ballast outputs off.
+the rudder, dive plane, unloaded propulsion motor and ballast pump. It allows
+up to 100% propulsion PWM and supports ballast braking, pump-out and pump-in.
 
 1. Install the Arduino AVR toolchain. For a new board, provision its BCP identity
    and verify the EEPROM readback. For an existing board, reuse its provisioned ID
