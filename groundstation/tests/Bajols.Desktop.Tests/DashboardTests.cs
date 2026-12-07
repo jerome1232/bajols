@@ -51,7 +51,7 @@ public sealed class DashboardTests
             AssertAttitudeProjection(window);
             vm.HoldInput(true);
             vm.Forward = 0.5;
-            window.FindControl<Button>("ControlsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.FindControl<MenuItem>("ControlsItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             var controls = Assert.Single(window.OwnedWindows.OfType<ControlsDialog>());
             Assert.Equal(0, vm.Forward);
             var controlLabels = controls.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text);
@@ -93,7 +93,7 @@ public sealed class DashboardTests
             window.Height = defaultHeight;
             Wait(vm.ConnectAsync(), vm);
             Until(() => vm.LinkFreshness == "CONFIRMED", vm);
-            Assert.False(window.FindControl<Button>("LoadConfigButton")!.IsEnabled);
+            Assert.False(window.FindControl<MenuItem>("LoadConfigItem")!.IsEnabled);
             Assert.Equal("Disarmed", vm.VehicleState);
             AssertDashboardFits(window);
             var attitudeScene = window.GetVisualDescendants().OfType<SubmarineScene>().Single();
@@ -198,7 +198,7 @@ public sealed class DashboardTests
             vm.RestoreDepthCommand.Execute(null);
             Until(() => vm.HasDepth, vm);
             Wait(vm.DisconnectAsync(), vm);
-            Assert.True(window.FindControl<Button>("LoadConfigButton")!.IsEnabled);
+            Assert.True(window.FindControl<MenuItem>("LoadConfigItem")!.IsEnabled);
             Assert.Equal("UNKNOWN", vm.VehicleState);
             Wait(vm.ConnectAsync(), vm);
             Until(() => vm.LinkFreshness == "CONFIRMED", vm);
@@ -385,7 +385,7 @@ public sealed class DashboardTests
 
     private static void AssertConfigurationLoading(MainWindow window, MainWindowViewModel vm)
     {
-        Assert.True(window.FindControl<Button>("LoadConfigButton")!.IsEnabled);
+        Assert.True(window.FindControl<MenuItem>("LoadConfigItem")!.IsEnabled);
         Assert.False(vm.ConnectCommand.CanExecute(null));
         Assert.Contains("Load a YAML configuration", vm.StatusMessage);
 
@@ -510,6 +510,7 @@ public sealed class DashboardTests
             Assert.Equal(index == 0 ? "Dark" : index == 1 ? "Green CRT" : "Amber CRT", window.ActualThemeVariant.Key.ToString());
             Assert.Equal(Color.Parse(background), Assert.IsAssignableFrom<ISolidColorBrush>(window.Background).Color);
             Assert.Equal(Color.Parse(phosphor), scene.Phosphor!.Color);
+            AssertDialogThemes(window, Color.Parse(background), title.FontFamily);
             if (index == 0)
             {
                 Assert.Equal(originalFont, title.FontFamily);
@@ -520,6 +521,29 @@ public sealed class DashboardTests
             }
 
             AssertDashboardFits(window);
+        }
+    }
+
+    /// <summary>Verifies that both setup dialogs resolve the selected station palette and font.</summary>
+    private static void AssertDialogThemes(MainWindow owner, Color background, FontFamily font)
+    {
+        using var gamepad = new Gamepad();
+        foreach (Window dialog in new Window[] { new GamepadCalibrationDialog(gamepad, (_, _) => { }), new MegaProvisioningDialog() })
+        {
+            var completed = dialog.ShowDialog(owner);
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(owner.ActualThemeVariant, dialog.ActualThemeVariant);
+                Assert.Equal(background, Assert.IsAssignableFrom<ISolidColorBrush>(dialog.Background).Color);
+                Assert.Equal(font, dialog.FontFamily);
+            }
+            finally
+            {
+                dialog.Close();
+            }
+
+            Assert.True(completed.IsCompletedSuccessfully);
         }
     }
 

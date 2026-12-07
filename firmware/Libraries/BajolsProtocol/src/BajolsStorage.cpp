@@ -120,12 +120,24 @@ void IdentityJournal::FinishScan() {
   }
   const uint8_t* identity = image_;
   const uint8_t* counter = image_ + kBootOffset;
+  const uint8_t* second = counter + kRecordSize;
   if (!ValidRecord(identity, 1) || !ValidRecord(identity + kRecordSize, 1) ||
       memcmp(identity, identity + kRecordSize, kRecordSize) != 0 ||
-      !ValidRecord(counter, 2) || !ValidRecord(counter + kRecordSize, 2) ||
-      memcmp(counter, counter + kRecordSize, kRecordSize) != 0 ||
-      Counter(counter) >= 0xFFFFFFFEUL) {
+      Counter(counter) >= 0xFFFFFFFEUL ||
+      memcmp(counter + 1, second + 1, kRecordSize - 1) != 0) {
     Fail();
+    return;
+  }
+  if (!ValidRecord(counter, 2) || !ValidRecord(second, 2)) {
+    if (counter[0] == 0 && ValidRecord(second, 2)) {
+      write_address_ = kBootOffset;
+    } else if (second[0] == 0 && ValidRecord(counter, 2)) {
+      write_address_ = kBootOffset + kRecordSize;
+    } else {
+      Fail();
+      return;
+    }
+    phase_ = Phase::kRepairBootMarker;
     return;
   }
   memcpy(boot_.vehicle_id.bytes, identity + 8, sizeof(boot_.vehicle_id.bytes));
@@ -248,6 +260,26 @@ void IdentityJournal::Step(uint32_t now) {
         FinishScan();
       }
       break;
+    case Phase::kRepairBootMarker:
+      if (!storage_.StartWrite(base_ + write_address_, kCommitted)) {
+        Fail();
+        return;
+      }
+      write_pending_ = true;
+      write_started_ = now;
+      phase_ = Phase::kVerifyBootMarker;
+      break;
+    case Phase::kVerifyBootMarker: {
+      uint8_t value;
+      if (!storage_.Read(base_ + write_address_, value) || value != kCommitted) {
+        Fail();
+        return;
+      }
+      write_pending_ = false;
+      cursor_ = 0;
+      phase_ = Phase::kScan;
+      break;
+    }
     case Phase::kWrite: {
       uint8_t index = WriteIndex();
       write_address_ = pair_offset_ + copy_ * kRecordSize + index;

@@ -7,7 +7,12 @@ It requires provisioned writable EEPROM and physical ownership, stop and reset
 switches. BCP runs on the Mega’s USB serial port at 115200 baud, 8N1.
 [Compile, upload and test](../BUILD_AND_PROVISION.md#mega-compile-and-upload-with-actuator-writes) · [Actuator and switch wiring](../../Documentation/Wiring/MEGA_ACTUATORS.md#mega-bcp-bench-control-profile)
 
-## 2. RF bench build
+## 2. Two-Mega random dive bench
+
+A second Mega can exercise propulsion, yaw and dive effort over Serial1.
+See the [controller sketch and wiring](../tests/sketches/BcpRandomDive/README.md).
+
+## 3. RF bench build
 
 Build the two ESP32 radio bridges and check the RF transport with an actuator-disabled
 peer. For a tethered Mega, add `BAJOLS_BCP_USE_SERIAL1` to the writable vehicle build

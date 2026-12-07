@@ -52,6 +52,8 @@ A live BCP session needs provisioned identity **and** a writable build, because
 verified startup durably advances the boot counter. Default read-only firmware
 cannot complete the handshake. Blank/corrupt/missing records fail closed; there is
 no automatic initial identity creation, erase, format-on-error or reset-to-zero.
+A write-enabled build can restore a missing boot-counter commit marker when
+both payloads match a valid committed record, then advance the counter normally.
 
 Initial provisioning is only for a **new, never-used identity**. Both tools refuse
 an occupied target and existing output directory. Never erase/reprovision a used

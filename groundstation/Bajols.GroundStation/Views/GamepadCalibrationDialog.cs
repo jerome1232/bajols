@@ -25,6 +25,7 @@ internal sealed class GamepadCalibrationDialog : Window
     {
         this.gamepad = gamepad;
         this.saveProfile = saveProfile;
+        Classes.Add("station-dialog");
         Title = "Gamepad calibration";
         Width = 460;
         SizeToContent = SizeToContent.Height;

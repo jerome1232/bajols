@@ -125,6 +125,13 @@ auto& bcp_serial = Serial1;
 auto& bcp_serial = Serial;
 #endif
 bcp::BasicArduinoSerialPort<decltype(Serial)> port(bcp_serial);
+#if defined(BAJOLS_BCP_SERIAL1_DIAGNOSTICS)
+#if !defined(BAJOLS_BCP_USE_SERIAL1)
+#error "BAJOLS_BCP_SERIAL1_DIAGNOSTICS requires BAJOLS_BCP_USE_SERIAL1."
+#endif
+bool reported_serial1_rx = false;
+bool reported_startup = false;
+#endif
 // Wrapping monotonic onboard time.
 bcp::ArduinoMillisecondClock clock_source;
 // Last new instrument acquisition, independent of serial transmission times.
@@ -180,6 +187,10 @@ bcp::Telemetry Acquire(uint32_t now) {
 }  // namespace
 
 void Begin() {
+#if defined(BAJOLS_BCP_SERIAL1_DIAGNOSTICS)
+  Serial.begin(bcp::kSerialBaudRate);
+  Serial.println(F("Sub Mega: BCP on Serial1, D18 TX / D19 RX."));
+#endif
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   bench_hardware.Begin();
   front_sonar.Begin(clock_source.Now());
@@ -188,11 +199,32 @@ void Begin() {
   bcp_serial.begin(bcp::kSerialBaudRate, SERIAL_8N1);
   if (bcp::InitializeBoardStorage(storage)) {
     runtime.Begin();
+#if defined(BAJOLS_BCP_SERIAL1_DIAGNOSTICS)
+  } else {
+    Serial.println(F("Sub Mega: board storage initialization failed."));
+    reported_startup = true;
+#endif
   }
 }
 
 void Step() {
   const uint32_t now = clock_source.Now();
+#if defined(BAJOLS_BCP_SERIAL1_DIAGNOSTICS)
+  if (!reported_serial1_rx && bcp_serial.available() > 0) {
+    Serial.println(F("Sub Mega: received bytes on Serial1."));
+    reported_serial1_rx = true;
+  }
+  if (!reported_startup) {
+    bcp::VehicleStatus status;
+    if (runtime.GetStatus(now, status)) {
+      Serial.println(F("Sub Mega: EEPROM boot verified, BCP ready."));
+      reported_startup = true;
+    } else if (runtime.Failed()) {
+      Serial.println(F("Sub Mega: EEPROM boot verification failed."));
+      reported_startup = true;
+    }
+  }
+#endif
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   // Give the physical stop and owner switches priority over serial commands.
   bench_hardware.ReadInputs(runtime, now);

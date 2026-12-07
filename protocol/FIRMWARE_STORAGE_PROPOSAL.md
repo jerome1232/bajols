@@ -12,10 +12,12 @@ runtime builds advance the boot journal and may persist emergency state.
 
 Use a caller-supplied exclusive 192-byte storage window with six 32-byte records:
 two provisioned identity copies, two boot-counter copies, two emergency copies.
-Both copies of a kind must be valid and identical. Do not select an older valid
-boot record when the other is corrupt or newer: that can reuse an identity already
-issued by a preceding boot. Torn/conflicting boot records require service rather
-than automatic fallback. This favors identity separation over availability.
+Both copies of a kind must be valid and identical before startup accepts the
+pair. For boot-counter records only, startup may restore an invalidation marker
+of `0x00` when the other copy is valid and committed and all 31 remaining
+bytes match. It reads back the repaired byte and rescans the journal before
+advancing the counter. Conflicting boot counters and other invalid boot
+records require service.
 
 Runtime never initializes erased storage or provisions an identity. An external,
 reviewed service procedure must establish the same stable, nonzero/non-erased

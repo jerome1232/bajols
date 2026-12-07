@@ -20,6 +20,23 @@ For the RFM69HCW bridge, set the serial YAML’s `port` to the shore ESP32’s U
 serial port and keep `expected_vehicle_id` set to the provisioned BCP peer’s ID.
 Load the YAML before connecting. [Radio bridge builds and bench setup](../firmware/radio/README.md#build) · [RF and tether wiring](../Documentation/Wiring/RF_BUOY_TETHER.md)
 
+## Provision a Mega 2560
+
+While disconnected, select **Provision Mega…**. Use a classic Uno running
+ArduinoISP and follow the [ISP wiring instructions](../firmware/BUILD_AND_PROVISION.md#dump-the-mega-eeprom-using-an-uno-as-isp).
+Enter the **Uno’s** USB serial port and choose **Read EEPROM**. The app checks
+the Mega’s chip signature and confirms EEPROM bytes 0–191 are erased.
+
+Review the proposed vehicle ID, then choose **Provision Mega…** in the dialog
+and select a local folder. The app saves a full EEPROM backup, sparse provisioning
+image, and manifest. It rereads the target before programming and verifies all
+4,096 bytes after writing the journal. The new identity starts with the emergency
+latch set. To create a ground-station configuration, enter the serial port the
+ground station will use to connect to the vehicle and select **Generate YAML**.
+The app saves `vehicle.yaml` alongside the EEPROM backup with the verified
+vehicle ID. Open it with **Load YAML…**. Load the writable vehicle firmware for
+EEPROM base 0.
+
 ## Build, test and run
 
 Install a .NET 10 SDK. From this directory:

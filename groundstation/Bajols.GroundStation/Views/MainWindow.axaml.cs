@@ -126,6 +126,18 @@ public partial class MainWindow : Window
         gamepadProfiles[controllerId] = profile;
     }
 
+    /// <summary>Opens initial EEPROM provisioning while the station is disconnected.</summary>
+    private async void ProvisionMega(object? sender, RoutedEventArgs e)
+    {
+        if (Model is not { CanLoadConfiguration: true } model)
+        {
+            return;
+        }
+
+        model.ReleaseInput();
+        await new MegaProvisioningDialog().ShowDialog(this);
+    }
+
     private async void ChooseConfiguration(object? sender, RoutedEventArgs e)
     {
         if (Model is not { CanLoadConfiguration: true } model)

@@ -403,6 +403,7 @@ void TestStartupFailures() {
     }
     if (failure == 1) {
       memory.bytes[64] = 0;
+      memory.bytes[68] ^= 1;
     }
     if (failure == 2) {
       memory.writable = false;
