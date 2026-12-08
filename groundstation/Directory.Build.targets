@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != '' Or '$(RuntimeIdentifiers)' != ''">
+    <!-- Runtime-specific publishes must not rewrite the portable CI lockfile. -->
+    <NuGetLockFilePath>$(BaseIntermediateOutputPath)packages.runtime.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+</Project>
