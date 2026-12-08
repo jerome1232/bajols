@@ -108,15 +108,26 @@ jobs:
             core: arduino:avr@1.8.8
             fqbn: arduino:avr:mega
             sketch: firmware/radio
+          - profile: mega-buoy-radio
+            core: arduino:avr@1.8.8
+            fqbn: arduino:avr:mega
+            sketch: firmware/radio
+            build_flags: -DBAJOLS_RF_BUOY=1
           - profile: esp32-shore-radio
             core: esp32:esp32@3.3.9
             fqbn: esp32:esp32:esp32
             sketch: firmware/radio
+          - profile: esp32-buoy-radio
+            core: esp32:esp32@3.3.9
+            fqbn: esp32:esp32:esp32
+            sketch: firmware/radio
+            build_flags: -DBAJOLS_RF_BUOY=1
     env:
       CORE: ${{ matrix.core }}
       FQBN: ${{ matrix.fqbn }}
       SKETCH: ${{ matrix.sketch }}
       CPP_FLAGS: ${{ matrix.flags }}
+      BUILD_FLAGS: ${{ matrix.build_flags }}
     steps:
       - uses: actions/checkout@v4
       - uses: arduino/setup-arduino-cli@v2
@@ -140,6 +151,9 @@ jobs:
           build_flags=()
           if [[ -n "$CPP_FLAGS" ]]; then
             build_flags=(--build-property "compiler.cpp.extra_flags=$CPP_FLAGS")
+          fi
+          if [[ -n "$BUILD_FLAGS" ]]; then
+            build_flags+=(--build-property "build.extra_flags=$BUILD_FLAGS")
           fi
           arduino-cli compile --fqbn "$FQBN" --libraries firmware/Libraries \
             "${build_flags[@]}" --output-dir firmware-export "$SKETCH"

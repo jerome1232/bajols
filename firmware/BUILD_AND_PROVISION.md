@@ -17,7 +17,7 @@ provision, erase a board or change ground-station configuration.
 | --- | --- |
 | [`firmware/vehicle`](vehicle/README.md) | Vehicle sketch and board profiles. `src/actuators` contains bench control, PWM and motor hardware. `src/telemetry` contains vehicle sensor drivers. |
 | [`firmware/monitor`](monitor/monitor.ino) | Standalone BCP monitor for identity provisioning and actuator-free checks. |
-| [`firmware/radio`](radio/README.md) | Mega and ESP32 BCP shore radio bridges and the ESP32 buoy build. |
+| [`firmware/radio`](radio/README.md) | Mega and ESP32 BCP shore and buoy radio bridges. |
 | [`firmware/Libraries/BajolsProtocol`](Libraries/BajolsProtocol/README.md) | Shared BCP codecs, runtime, transport interfaces and storage adapters. |
 | [`firmware/tests/sketches`](tests/sketches) and [`firmware/tests/bcp`](tests/bcp) | Arduino check sketches and host-side protocol tests. |
 | [`firmware/tools`](tools/README.md) | Host-side identity and storage provisioning tools. |
@@ -39,13 +39,15 @@ artifacts are also available from the tagged **Actions → Publish BAJOLS** run.
 | `firmware-mega-bench` | `arduino:avr:mega` | `firmware/vehicle` |
 | `firmware-mega-sub-tether-monitor` | `arduino:avr:mega` | `firmware/vehicle` |
 | `firmware-mega-shore-radio` | `arduino:avr:mega` | `firmware/radio` |
+| `firmware-mega-buoy-radio` | `arduino:avr:mega` | `firmware/radio` |
 | `firmware-esp32-shore-radio` | `esp32:esp32:esp32` | `firmware/radio` |
+| `firmware-esp32-buoy-radio` | `esp32:esp32:esp32` | `firmware/radio` |
 
 The Mega bench image uses the [USB actuator bench profile](#mega-compile-and-upload-with-actuator-writes).
 The sub image uses the [writable Serial1 tether monitoring profile](#mega-use-the-rf-buoy-and-rs-422-tether)
 and requires a provisioned identity. In-water actuator control still requires
 calibrated depth and ballast feedback.
-See the [radio bridge wiring](radio/README.md) for both shore boards.
+See the [radio bridge wiring](radio/README.md) for the shore and buoy boards.
 
 Check out the matching tag, install Arduino AVR Boards 1.8.8 or Arduino-ESP32
 3.3.9 for your board, and extract the download into its own directory. From
