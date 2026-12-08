@@ -170,8 +170,8 @@ jobs:
           path: firmware-upload/
           if-no-files-found: error
 
-  release-firmware:
-    needs: [version, firmware]
+  release:
+    needs: [version, package, firmware]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -180,6 +180,11 @@ jobs:
         with:
           pattern: firmware-*-${{ needs.version.outputs.display }}
           path: firmware-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: groundstation-*-${{ needs.version.outputs.display }}
+          path: groundstation-packages
+          merge-multiple: true
       - name: Create firmware ZIP
         shell: bash
         env:
@@ -198,22 +203,41 @@ jobs:
             mv "$artifact" "firmware/$profile"
           done
           zip -r "bajols-firmware-$GITHUB_REF_NAME.zip" firmware
-      - name: Attach firmware ZIP to GitHub Release
+      - name: Attach packages and firmware ZIP to GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          asset="bajols-firmware-$GITHUB_REF_NAME.zip"
-          if existing_asset=$(gh release view "$GITHUB_REF_NAME" --json assets \
-            --jq ".assets[] | select(.name == \"$asset\") | .name"); then
-            if [[ -z "$existing_asset" ]]; then
-              gh release upload "$GITHUB_REF_NAME" "$asset"
+          shopt -s nullglob
+          packages=(groundstation-packages/*.{deb,rpm,exe})
+          if (( ${#packages[@]} == 0 )); then
+            echo "No ground station packages were downloaded." >&2
+            exit 1
+          fi
+          assets=("bajols-firmware-$GITHUB_REF_NAME.zip")
+          for package in "${packages[@]}"; do
+            # GitHub replaces tildes in asset filenames with dots.
+            asset=${package//\~/.}
+            if [[ "$asset" != "$package" ]]; then
+              mv "$package" "$asset"
+            fi
+            assets+=("$asset")
+          done
+          if existing_assets=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name'); then
+            missing_assets=()
+            for asset in "${assets[@]}"; do
+              if [[ $'\n'$existing_assets$'\n' != *$'\n'"${asset##*/}"$'\n'* ]]; then
+                missing_assets+=("$asset")
+              fi
+            done
+            if (( ${#missing_assets[@]} > 0 )); then
+              gh release upload "$GITHUB_REF_NAME" "${missing_assets[@]}"
             fi
           else
             release_flags=()
             if [[ "$GITHUB_REF_NAME" == *-* ]]; then
               release_flags+=(--prerelease)
             fi
-            gh release create "$GITHUB_REF_NAME" "$asset" --verify-tag --generate-notes "${release_flags[@]}"
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" --verify-tag --generate-notes "${release_flags[@]}"
           fi

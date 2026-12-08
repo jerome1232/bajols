@@ -71,7 +71,9 @@ For a Git Flow release, merge the release branch into `main` and back into
 `develop`. Tag the release commit on `main` and push the tag, for example
 `git tag -a v1.2.3 -m "Release v1.2.3"` followed by `git push origin v1.2.3`.
 Tags such as `v1.2.3` and `v1.2.3-rc.1` trigger **Publish BAJOLS** in
-GitHub Actions. Download the artifact for your platform from that run.
+GitHub Actions. Download the installer for your platform from **Assets** on
+the GitHub release for that tag. The workflow run also retains the packages
+as Actions artifacts.
 [Workflow source](../.github/workflows/publish-groundstation.yml)
 
 Run the Windows installer, or install the downloaded Linux package with
