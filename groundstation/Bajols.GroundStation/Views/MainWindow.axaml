@@ -37,11 +37,21 @@
             <ComboBoxItem Content="Amber CRT" />
           </ComboBox>
           <TextBlock Text="{Binding Connection}" Foreground="{DynamicResource StationNotice}" VerticalAlignment="Center" />
-          <Button x:Name="LoadConfigButton" Content="Load YAML…" IsEnabled="{Binding CanLoadConfiguration}" Click="ChooseConfiguration" />
-          <Button Content="Connect" Command="{Binding ConnectCommand}" />
-          <Button Content="Disconnect" Command="{Binding DisconnectCommand}" />
-          <Button Content="Calibrate gamepad…" IsEnabled="{Binding CanLoadConfiguration}" Click="CalibrateGamepad" />
-          <Button x:Name="ControlsButton" Content="Controls" Click="ShowControls" />
+          <Menu VerticalAlignment="Center">
+            <MenuItem x:Name="StationMenu" AutomationProperties.Name="Station menu" ToolTip.Tip="Station menu">
+              <MenuItem.Header>
+                <Path Width="18" Height="14" Stretch="Uniform"
+                      Data="M0,1 L18,1 M0,7 L18,7 M0,13 L18,13"
+                      Stroke="{DynamicResource StationHighlight}" StrokeThickness="2" />
+              </MenuItem.Header>
+              <MenuItem x:Name="LoadConfigItem" Header="Load YAML…" IsEnabled="{Binding CanLoadConfiguration}" Click="ChooseConfiguration" />
+              <MenuItem Header="Provision Mega…" IsEnabled="{Binding CanLoadConfiguration}" Click="ProvisionMega" />
+              <MenuItem Header="Connect" Command="{Binding ConnectCommand}" />
+              <MenuItem Header="Disconnect" Command="{Binding DisconnectCommand}" />
+              <MenuItem Header="Calibrate gamepad…" IsEnabled="{Binding CanLoadConfiguration}" Click="CalibrateGamepad" />
+              <MenuItem x:Name="ControlsItem" Header="Controls" Click="ShowControls" />
+            </MenuItem>
+          </Menu>
         </StackPanel>
       </Border>
     </Grid>

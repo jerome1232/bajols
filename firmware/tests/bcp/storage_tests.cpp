@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <initializer_list>
 
 #include "BajolsPersistence.h"
 #include "BajolsStorage.h"
@@ -208,15 +209,46 @@ void TestBootPowerCuts() {
     // Only durable bytes survive. Runtime journal state is discarded on reboot.
     bcp::IdentityJournal reboot(memory, 0, 10);
     Boot(reboot, memory, now);
-    if (cut == 0 || cut == 66) {
+    // The two fixture counters differ in the first counter byte and CRC.
+    if (cut <= 4 || cut >= 65) {
       Check(reboot.State() == bcp::JournalState::kReady &&
-                reboot.BootState().boot_counter == (cut == 0 ? 42U : 43U),
-            "consume complete counters and allow gaps");
+                reboot.BootState().boot_counter == (cut <= 4 ? 42U : 43U),
+            "recover only when the boot payloads already match");
     } else {
       Check(reboot.State() == bcp::JournalState::kFailed &&
                 !reboot.BootState().identity_verified,
             "torn boot never falls back to older identity");
     }
+  }
+}
+
+// A reset before or after the marker repair must still require a boot advance.
+void TestBootMarkerRepairPowerCuts() {
+  for (bool marker_completed : {false, true}) {
+    Memory memory;
+    Provision(memory, true, 94);
+    memory.bytes[64] = 0;
+    memory.asynchronous = true;
+    uint32_t now = 0;
+    bcp::IdentityJournal interrupted(memory, 0, 10);
+    Check(interrupted.BeginBoot(), "marker repair starts");
+    while (memory.writes == 0) {
+      Step(interrupted, memory, now);
+      Check(now < 300, "reach marker repair write");
+    }
+    Check(memory.pending && memory.address == 64 && memory.value == 0xA5 &&
+              !interrupted.BootState().identity_verified,
+          "repair only writes the missing marker and cannot authorize a session");
+    if (marker_completed) {
+      memory.Complete();
+    } else {
+      memory.pending = false;
+    }
+    bcp::IdentityJournal reboot(memory, 0, 10);
+    Boot(reboot, memory, now);
+    Check(reboot.BootState().identity_verified && reboot.BootState().boot_counter == 95 &&
+              reboot.BootState().emergency == bcp::StoredEmergency::kLatched,
+          "boot after interrupted repair advances counter and preserves latch");
   }
 }
 
@@ -638,6 +670,7 @@ void TestCoordinator() {
 int main() {
   TestBootIdentity();
   TestBootPowerCuts();
+  TestBootMarkerRepairPowerCuts();
   TestCorruption();
   TestEmergencyPowerCuts();
   TestSupersededClear();

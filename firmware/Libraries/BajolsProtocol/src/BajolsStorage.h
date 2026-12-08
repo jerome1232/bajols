@@ -98,6 +98,10 @@ class IdentityJournal {
   enum class Phase : uint8_t {
     // Startup scans all six records one byte at a time.
     kScan,
+    // Restores a missing commit marker on an otherwise identical boot copy.
+    kRepairBootMarker,
+    // Reads back the recovered marker before rescanning the journal.
+    kVerifyBootMarker,
     // Starts one invalidation/payload/commit write.
     kWrite,
     // Reads back the most recently completed byte before proceeding.

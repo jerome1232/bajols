@@ -4,5 +4,10 @@
              RequestedThemeVariant="Dark">
   <Application.Styles>
     <FluentTheme />
+    <Style Selector="Window.station-dialog">
+      <Setter Property="Background" Value="{DynamicResource StationBackground}" />
+      <Setter Property="Foreground" Value="{DynamicResource StationHighlight}" />
+      <Setter Property="FontFamily" Value="{DynamicResource StationFont}" />
+    </Style>
   </Application.Styles>
 </Application>
