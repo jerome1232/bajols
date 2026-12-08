@@ -17,7 +17,7 @@ provision, erase a board or change ground-station configuration.
 | --- | --- |
 | [`firmware/vehicle`](vehicle/README.md) | Vehicle sketch and board profiles. `src/actuators` contains bench control, PWM and motor hardware. `src/telemetry` contains vehicle sensor drivers. |
 | [`firmware/monitor`](monitor/monitor.ino) | Standalone BCP monitor for identity provisioning and actuator-free checks. |
-| [`firmware/radio`](radio/README.md) | ESP32 BCP radio bridge, with shore and buoy builds from one sketch. |
+| [`firmware/radio`](radio/README.md) | Mega and ESP32 BCP shore radio bridges and the ESP32 buoy build. |
 | [`firmware/Libraries/BajolsProtocol`](Libraries/BajolsProtocol/README.md) | Shared BCP codecs, runtime, transport interfaces and storage adapters. |
 | [`firmware/tests/sketches`](tests/sketches) and [`firmware/tests/bcp`](tests/bcp) | Arduino check sketches and host-side protocol tests. |
 | [`firmware/tools`](tools/README.md) | Host-side identity and storage provisioning tools. |
@@ -26,6 +26,38 @@ Keep each Arduino sketch's main `.ino` and any board-specific `partitions.csv`
 in its sketch directory. Keep drivers used by one sketch under its `src/`
 directory. Put code shared across sketches in `firmware/Libraries`.
 Wiring diagrams live in [Documentation/Wiring](../Documentation/Wiring).
+
+## Upload firmware from a tagged build
+
+After a version tag is pushed, open the corresponding GitHub release and
+download `bajols-firmware-<tag>.zip` from **Assets**. The ZIP contains a
+separate directory for each profile under `firmware/`. Individual firmware
+artifacts are also available from the tagged **Actions → Publish BAJOLS** run.
+
+| Artifact prefix | FQBN | Sketch to pass to Arduino CLI |
+| --- | --- | --- |
+| `firmware-mega-bench` | `arduino:avr:mega` | `firmware/vehicle` |
+| `firmware-mega-sub-tether-monitor` | `arduino:avr:mega` | `firmware/vehicle` |
+| `firmware-mega-shore-radio` | `arduino:avr:mega` | `firmware/radio` |
+| `firmware-esp32-shore-radio` | `esp32:esp32:esp32` | `firmware/radio` |
+
+The Mega bench image uses the [USB actuator bench profile](#mega-compile-and-upload-with-actuator-writes).
+The sub image uses the [writable Serial1 tether monitoring profile](#mega-use-the-rf-buoy-and-rs-422-tether)
+and requires a provisioned identity. In-water actuator control still requires
+calibrated depth and ballast feedback.
+See the [radio bridge wiring](radio/README.md) for both shore boards.
+
+Check out the matching tag, install Arduino AVR Boards 1.8.8 or Arduino-ESP32
+3.3.9 for your board, and extract the download into its own directory. From
+the repository root, set `FQBN` and `SKETCH` using the table, `PORT` to the
+board's USB serial port, and `UPLOAD_DIR` to the directory containing your
+profile's upload files. In the release ZIP, the profile directory names omit
+the `firmware-` artifact prefix. Upload
+the precompiled files with Arduino CLI:
+
+```sh
+arduino-cli upload --fqbn "$FQBN" --port "$PORT" --input-dir "$UPLOAD_DIR" "$SKETCH"
+```
 
 ## Bench build paths
 
@@ -55,11 +87,11 @@ no automatic initial identity creation, erase, format-on-error or reset-to-zero.
 A write-enabled build can restore a missing boot-counter commit marker when
 both payloads match a valid committed record, then advance the counter normally.
 
-Initial provisioning is only for a **new, never-used identity**. Both tools refuse
-an occupied target and existing output directory. Never erase/reprovision a used
-journal to recover a connection: that can reuse session identities. Preserve the
-bundle and unique ID in your vehicle records. Recovery of used media is a separate
-service procedure, not a flag in these tools.
+Initial provisioning is only for a **new, never-used identity**. Both offline
+tools refuse an occupied target and existing output directory. The ground station
+offers [fresh Mega reprovisioning](../groundstation/README.md#provision-a-mega-2560)
+when deliberately retiring an old identity. Preserve the bundle and unique ID in
+your vehicle records. Use the existing identity when recovering a connection.
 
 Initial emergency records are **latched**, so a newly provisioned board can
 report an emergency stop on first connection. The standard runtime on both

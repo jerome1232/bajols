@@ -17,11 +17,14 @@ namespace Bajols.GroundStation.Views;
 /// </summary>
 public partial class MainWindow : Window
 {
-    private static readonly (string Key, ThemeVariant Variant)[] ThemeOptions =
+    private static readonly (string Key, string Label, ThemeVariant Variant)[] ThemeOptions =
     [
-        ("modern", ThemeVariant.Dark),
-        ("green-crt", StationThemes.Green),
-        ("amber-crt", StationThemes.Amber)
+        ("modern", "Modern", ThemeVariant.Dark),
+        ("green-crt", "Green CRT", StationThemes.Green),
+        ("amber-crt", "Amber CRT", StationThemes.Amber),
+        ("blue-crt", "Blue CRT", StationThemes.Blue),
+        ("deep-sea", "Deep Sea", StationThemes.DeepSea),
+        ("dusk", "Dusk", StationThemes.Dusk)
     ];
 
     private readonly string? themePreferenceFile;
@@ -49,6 +52,7 @@ public partial class MainWindow : Window
         gamepadProfiles = LoadGamepadProfiles();
         gamepad = new(gamepadProfiles);
         InitializeComponent();
+        ThemePicker.ItemsSource = ThemeOptions.Select(option => option.Label).ToArray();
         var themeIndex = LoadThemeIndex();
         ThemePicker.SelectedIndex = themeIndex;
         if (Application.Current is { } app)

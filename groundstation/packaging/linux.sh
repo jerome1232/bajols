@@ -5,6 +5,14 @@ publish=$(realpath "$1")
 mkdir -p "$2"
 output=$(realpath "$2")
 version=$3
+case "${4:-linux-x64}" in
+    linux-x64) deb_arch=amd64 ;;
+    linux-arm64) deb_arch=arm64 ;;
+    *)
+        printf 'Unsupported Linux runtime: %s\n' "$4" >&2
+        exit 1
+        ;;
+esac
 packaging=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -22,7 +30,7 @@ mkdir "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: $package
 Version: $version-1
-Architecture: amd64
+Architecture: $deb_arch
 Maintainer: BAJOLS contributors <jerome1232@users.noreply.github.com>
 Section: utils
 Priority: optional
@@ -32,13 +40,17 @@ Recommends: libsdl2-2.0-0 | libsdl2-compat
 Description: BAJOLS vehicle ground station
  Desktop application for vehicle telemetry, control and simulation.
 CONTROL
-dpkg-deb --root-owner-group --build "$root" "$output/${package}_${version}-1_amd64.deb"
+dpkg-deb --root-owner-group --build "$root" "$output/${package}_${version}-1_${deb_arch}.deb"
+
+if [[ "$deb_arch" == arm64 ]]; then
+    exit 0
+fi
 
 rpmbuild -bb "$packaging/$package.spec" \
     --target x86_64 \
     --define "_topdir $work/rpm" \
     --define "_tmppath $work" \
     --define "_rpmdir $work/rpm/RPMS" \
-    --define "package_version $version" \
+    --define "package_version ${version//-/+}" \
     --define "package_root $root"
 cp "$work/rpm/RPMS/x86_64/"*.rpm "$output/"

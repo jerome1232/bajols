@@ -6,6 +6,7 @@ using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Bajols.Configuration;
@@ -498,20 +499,24 @@ public sealed class DashboardTests
         var title = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "BAJOLS");
         var originalFont = title.FontFamily;
 
-        foreach (var (index, background, phosphor) in new[]
+        foreach (var (index, variant, label, background, phosphor) in new[]
         {
-            (1, "#09130E", "#83F49C"),
-            (2, "#171006", "#FFC36A"),
-            (0, "#101820", "Transparent")
+            (1, StationThemes.Green, "Green CRT", "#09130E", "#83F49C"),
+            (2, StationThemes.Amber, "Amber CRT", "#171006", "#FFC36A"),
+            (3, StationThemes.Blue, "Blue CRT", "#070E1D", "#7CC6FF"),
+            (4, StationThemes.DeepSea, "Deep Sea", "#082026", "Transparent"),
+            (5, StationThemes.Dusk, "Dusk", "#191521", "Transparent"),
+            (0, ThemeVariant.Dark, "Modern", "#101820", "Transparent")
         })
         {
             picker.SelectedIndex = index;
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(index == 0 ? "Dark" : index == 1 ? "Green CRT" : "Amber CRT", window.ActualThemeVariant.Key.ToString());
+            Assert.Equal(label, picker.SelectedItem);
+            Assert.Equal(variant, window.ActualThemeVariant);
             Assert.Equal(Color.Parse(background), Assert.IsAssignableFrom<ISolidColorBrush>(window.Background).Color);
             Assert.Equal(Color.Parse(phosphor), scene.Phosphor!.Color);
             AssertDialogThemes(window, Color.Parse(background), title.FontFamily);
-            if (index == 0)
+            if (phosphor == "Transparent")
             {
                 Assert.Equal(originalFont, title.FontFamily);
             }

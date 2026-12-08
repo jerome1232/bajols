@@ -25,7 +25,7 @@ Load the YAML before connecting. [Radio bridge builds and bench setup](../firmwa
 While disconnected, select **Provision Mega…**. Use a classic Uno running
 ArduinoISP and follow the [ISP wiring instructions](../firmware/BUILD_AND_PROVISION.md#dump-the-mega-eeprom-using-an-uno-as-isp).
 Enter the **Uno’s** USB serial port and choose **Read EEPROM**. The app checks
-the Mega’s chip signature and confirms EEPROM bytes 0–191 are erased.
+the Mega’s chip signature and reports whether EEPROM bytes 0–191 are erased.
 
 Review the proposed vehicle ID, then choose **Provision Mega…** in the dialog
 and select a local folder. The app saves a full EEPROM backup, sparse provisioning
@@ -36,6 +36,12 @@ ground station will use to connect to the vehicle and select **Generate YAML**.
 The app saves `vehicle.yaml` alongside the EEPROM backup with the verified
 vehicle ID. Open it with **Load YAML…**. Load the writable vehicle firmware for
 EEPROM base 0.
+
+To deliberately replace an occupied journal at EEPROM base 0, check **Start
+fresh and replace the existing identity and journal**, then choose **Reprovision
+Mega…**. The app backs up the original EEPROM, writes a new vehicle ID and
+journal in bytes 0–191, and verifies the remaining bytes against the backup.
+Load the generated YAML or update the ground station’s expected vehicle ID.
 
 ## Build, test and run
 
@@ -59,10 +65,14 @@ intentionally when changing dependencies.
 
 ## Install packaged builds
 
-The packaging workflow builds an x64 Windows installer (`.exe`), Debian package
-(`.deb`), and Fedora-compatible RPM (`.rpm`). On pushes to `main`, open
-the **Publish Ground Station** run in GitHub Actions and download the Windows
-and Linux artifacts. [Workflow source](../.github/workflows/publish-groundstation.yml)
+The packaging workflow builds an x64 Windows installer (`.exe`), x64 (`amd64`)
+and ARM64 Debian packages (`.deb`), and an x64 Fedora-compatible RPM (`.rpm`).
+For a Git Flow release, merge the release branch into `main` and back into
+`develop`. Tag the release commit on `main` and push the tag, for example
+`git tag -a v1.2.3 -m "Release v1.2.3"` followed by `git push origin v1.2.3`.
+Tags such as `v1.2.3` and `v1.2.3-rc.1` trigger **Publish BAJOLS** in
+GitHub Actions. Download the artifact for your platform from that run.
+[Workflow source](../.github/workflows/publish-groundstation.yml)
 
 Run the Windows installer, or install the downloaded Linux package with
 `sudo apt install ./<package>.deb` or `sudo dnf install ./<package>.rpm`.
@@ -122,10 +132,11 @@ session. It has no durable emergency-latch storage across application restarts.
 ## Dashboard layout and depth indicator
 
 Use the **Theme** picker beside the connection controls to switch between
-**Modern**, **Green CRT**, and **Amber CRT**. The app restores your selected
-theme on startup. The CRT themes use system
-monospace text, square panels, and a pixelated attitude display with scanlines.
-The app starts in **Modern** each time.
+**Modern**, **Green CRT**, **Amber CRT**, **Blue CRT**, **Deep Sea**, and
+**Dusk**. Deep Sea uses teal accents and Dusk uses lavender accents. The CRT
+themes use system monospace text, square panels, and a pixelated attitude
+display with scanlines. The app restores your selected theme on startup and
+defaults to **Modern**.
 
 Telemetry and vehicle status overlay the 3D scene; there is no separate top row
 of sensor cards or standalone status panel. Supply voltage and propulsion RPM are

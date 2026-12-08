@@ -31,11 +31,7 @@
       <Border Grid.Column="1" Classes="panel" VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="12">
           <TextBlock Text="Theme" VerticalAlignment="Center" />
-          <ComboBox x:Name="ThemePicker" MinWidth="164" AutomationProperties.Name="Theme">
-            <ComboBoxItem Content="Modern" />
-            <ComboBoxItem Content="Green CRT" />
-            <ComboBoxItem Content="Amber CRT" />
-          </ComboBox>
+          <ComboBox x:Name="ThemePicker" MinWidth="164" AutomationProperties.Name="Theme" />
           <TextBlock Text="{Binding Connection}" Foreground="{DynamicResource StationNotice}" VerticalAlignment="Center" />
           <Menu VerticalAlignment="Center">
             <MenuItem x:Name="StationMenu" AutomationProperties.Name="Station menu" ToolTip.Tip="Station menu">
