@@ -2,5 +2,6 @@
 Type=Application
 Name=BAJOLS Ground Station
 Exec=bajols-groundstation
+Icon=bajols-groundstation
 Terminal=false
 Categories=Utility;

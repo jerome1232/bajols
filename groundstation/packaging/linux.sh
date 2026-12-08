@@ -24,6 +24,8 @@ mkdir -p "$root/usr/lib/$package" "$root/usr/bin"
 cp -a "$publish/." "$root/usr/lib/$package/"
 ln -s "../lib/$package/Bajols.GroundStation" "$root/usr/bin/$package"
 install -Dm644 "$packaging/$package.desktop" "$root/usr/share/applications/$package.desktop"
+install -Dm644 "$packaging/../Bajols.GroundStation/Assets/$package.png" \
+    "$root/usr/share/icons/hicolor/256x256/apps/$package.png"
 install -Dm644 "$packaging/../../LICENSE" "$root/usr/share/doc/$package/copyright"
 
 mkdir "$root/DEBIAN"

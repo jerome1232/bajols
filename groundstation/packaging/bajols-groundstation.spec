@@ -24,3 +24,4 @@ cp -a "%{package_root}/usr/." "%{buildroot}/usr/"
 /usr/bin/%{name}
 /usr/lib/%{name}
 /usr/share/applications/%{name}.desktop
+/usr/share/icons/hicolor/256x256/apps/%{name}.png

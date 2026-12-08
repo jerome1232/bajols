@@ -12,6 +12,7 @@ OutputDir=..\packages
 OutputBaseFilename=bajols-groundstation-{#AppVersion}-win-x64-setup
 Compression=lzma2
 SolidCompression=yes
+SetupIconFile=..\Bajols.GroundStation\Assets\bajols-groundstation.ico
 UninstallDisplayIcon={app}\Bajols.GroundStation.exe
 
 [Files]
