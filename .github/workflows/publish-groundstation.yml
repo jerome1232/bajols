@@ -1,8 +1,8 @@
-name: Publish Ground Station
+name: Publish BAJOLS
 
 on:
   push:
-    branches: [main]
+    tags: ["v[0-9]*"]
 
 permissions:
   contents: read
@@ -17,10 +17,16 @@ jobs:
       - id: version
         shell: bash
         run: |
-          suffix="dev.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          number='(0|[1-9][0-9]*)'
+          prerelease='[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*'
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v$number\.$number\.$number(-$prerelease)?$ ]]; then
+            printf 'Expected a release tag such as v1.2.3 or v1.2.3-rc.1. Got %s\n' "$GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          version=${GITHUB_REF_NAME#v}
           {
-            echo "display=0.0.0-$suffix"
-            echo "linux=0.0.0~$suffix"
+            echo "display=$version"
+            echo "linux=${version/-/\~}"
           } >> "$GITHUB_OUTPUT"
 
   package:
@@ -33,6 +39,8 @@ jobs:
             rid: win-x64
           - os: ubuntu-24.04
             rid: linux-x64
+          - os: ubuntu-24.04
+            rid: linux-arm64
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -51,6 +59,7 @@ jobs:
         run: >-
           dotnet publish Bajols.GroundStation --configuration Release
           --runtime ${{ matrix.rid }} --self-contained true
+          -p:Version=${{ needs.version.outputs.display }}
           --output package-publish
       - name: Build Windows installer
         if: runner.os == 'Windows'
@@ -64,11 +73,11 @@ jobs:
           & $compiler "/DAppVersion=$env:DISPLAY_VERSION" packaging/windows.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Install RPM build tools
-        if: runner.os == 'Linux'
+        if: matrix.rid == 'linux-x64'
         run: sudo apt-get update && sudo apt-get install -y rpm
-      - name: Build Debian and RPM packages
+      - name: Build Linux packages
         if: runner.os == 'Linux'
-        run: bash packaging/linux.sh package-publish packages "$LINUX_VERSION"
+        run: bash packaging/linux.sh package-publish packages "$LINUX_VERSION" ${{ matrix.rid }}
       - uses: actions/upload-artifact@v4
         with:
           name: groundstation-${{ matrix.rid }}-${{ env.DISPLAY_VERSION }}
@@ -77,3 +86,120 @@ jobs:
             groundstation/packages/*.deb
             groundstation/packages/*.rpm
           if-no-files-found: error
+
+  firmware:
+    needs: version
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: mega-bench
+            core: arduino:avr@1.8.8
+            fqbn: arduino:avr:mega
+            sketch: firmware/vehicle
+            flags: -DBAJOLS_BCP_ENABLE_BENCH_CONTROL -DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=10 -DBAJOLS_INA228_SHUNT_UOHM=1000 -DBAJOLS_INA228_ADDRESS=0x41
+          - profile: mega-sub-tether-monitor
+            core: arduino:avr@1.8.8
+            fqbn: arduino:avr:mega
+            sketch: firmware/vehicle
+            flags: -DBAJOLS_BCP_USE_SERIAL1 -DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=10
+          - profile: mega-shore-radio
+            core: arduino:avr@1.8.8
+            fqbn: arduino:avr:mega
+            sketch: firmware/radio
+          - profile: esp32-shore-radio
+            core: esp32:esp32@3.3.9
+            fqbn: esp32:esp32:esp32
+            sketch: firmware/radio
+    env:
+      CORE: ${{ matrix.core }}
+      FQBN: ${{ matrix.fqbn }}
+      SKETCH: ${{ matrix.sketch }}
+      CPP_FLAGS: ${{ matrix.flags }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: 1.6.0
+      - name: Install board core and libraries
+        shell: bash
+        run: |
+          index_args=()
+          if [[ "$FQBN" == esp32:* ]]; then
+            index_args=(--additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json)
+          fi
+          arduino-cli core update-index "${index_args[@]}"
+          arduino-cli core install "$CORE" "${index_args[@]}"
+          if [[ "$SKETCH" == firmware/radio ]]; then
+            arduino-cli lib install RFM69_LowPowerLab@1.6.0
+          fi
+      - name: Export upload files
+        shell: bash
+        run: |
+          build_flags=()
+          if [[ -n "$CPP_FLAGS" ]]; then
+            build_flags=(--build-property "compiler.cpp.extra_flags=$CPP_FLAGS")
+          fi
+          arduino-cli compile --fqbn "$FQBN" --libraries firmware/Libraries \
+            "${build_flags[@]}" --output-dir firmware-export "$SKETCH"
+          mkdir firmware-upload
+          sketch_name=${SKETCH##*/}
+          if [[ "$FQBN" == esp32:* ]]; then
+            cp "firmware-export/$sketch_name.ino"{,.bootloader,.partitions}.bin firmware-upload/
+          else
+            cp "firmware-export/$sketch_name.ino.hex" firmware-upload/
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.profile }}-${{ needs.version.outputs.display }}
+          path: firmware-upload/
+          if-no-files-found: error
+
+  release-firmware:
+    needs: [version, firmware]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*-${{ needs.version.outputs.display }}
+          path: firmware-artifacts
+      - name: Create firmware ZIP
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.display }}
+        run: |
+          shopt -s nullglob
+          artifacts=(firmware-artifacts/firmware-*-"$VERSION")
+          if (( ${#artifacts[@]} == 0 )); then
+            echo "No firmware artifacts were downloaded." >&2
+            exit 1
+          fi
+          mkdir firmware
+          for artifact in "${artifacts[@]}"; do
+            profile=${artifact##*/firmware-}
+            profile=${profile%"-$VERSION"}
+            mv "$artifact" "firmware/$profile"
+          done
+          zip -r "bajols-firmware-$GITHUB_REF_NAME.zip" firmware
+      - name: Attach firmware ZIP to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          asset="bajols-firmware-$GITHUB_REF_NAME.zip"
+          if existing_asset=$(gh release view "$GITHUB_REF_NAME" --json assets \
+            --jq ".assets[] | select(.name == \"$asset\") | .name"); then
+            if [[ -z "$existing_asset" ]]; then
+              gh release upload "$GITHUB_REF_NAME" "$asset"
+            fi
+          else
+            release_flags=()
+            if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+              release_flags+=(--prerelease)
+            fi
+            gh release create "$GITHUB_REF_NAME" "$asset" --verify-tag --generate-notes "${release_flags[@]}"
+          fi

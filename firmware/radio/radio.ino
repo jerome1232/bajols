@@ -3,14 +3,22 @@
 #include <RFM69.h>
 #include <RFM69registers.h>
 #include <SPI.h>
-#include <esp_system.h>
 #include <string.h>
+
+#if defined(ARDUINO_ARCH_ESP32)
+#include <esp_system.h>
+#elif !defined(ARDUINO_AVR_MEGA2560)
+#error "The radio bridge supports classic ESP32 and Arduino Mega 2560."
+#endif
 
 #ifndef BAJOLS_RF_BUOY
 #define BAJOLS_RF_BUOY 0
 #endif
 #if BAJOLS_RF_BUOY != 0 && BAJOLS_RF_BUOY != 1
 #error "BAJOLS_RF_BUOY must be 0 (shore) or 1 (buoy)"
+#endif
+#if BAJOLS_RF_BUOY && !defined(ARDUINO_ARCH_ESP32)
+#error "The buoy profile requires an ESP32."
 #endif
 
 namespace {
@@ -19,15 +27,21 @@ constexpr bool kBuoy = BAJOLS_RF_BUOY == 1;
 constexpr uint8_t kLocalNode = kBuoy ? 2 : 1;
 constexpr uint8_t kPeerNode = kBuoy ? 1 : 2;
 constexpr uint8_t kNetwork = 73;
-// Adafruit 900 MHz RFM69HCW breakout on a classic ESP32 Dev Module.
+// Adafruit 900 MHz RFM69HCW breakout.
 constexpr uint8_t kRadioBand = RF69_915MHZ;
 constexpr bool kRadioHighPower = true;  // RFM69HCW PA configuration.
+#if defined(ARDUINO_ARCH_ESP32)
 constexpr uint8_t kRadioSck = 18;
 constexpr uint8_t kRadioMiso = 19;
 constexpr uint8_t kRadioMosi = 23;
 constexpr uint8_t kRadioCs = 27;
 constexpr uint8_t kRadioG0 = 26;
 constexpr uint8_t kRadioRst = 25;
+#else
+constexpr uint8_t kRadioCs = 53;
+constexpr uint8_t kRadioG0 = 2;
+constexpr uint8_t kRadioRst = 9;
+#endif
 constexpr uint32_t kFrameLifetimeMs = 50;
 constexpr uint32_t kReplyWindowMs = 10;
 constexpr uint32_t kReplyGuardMs = 2;
@@ -163,7 +177,11 @@ class Radio : public RFM69 {
     delay(1);
     digitalWrite(kRadioRst, LOW);
     delay(10);
+#if defined(ARDUINO_ARCH_ESP32)
     SPI.begin(kRadioSck, kRadioMiso, kRadioMosi, kRadioCs);
+#else
+    SPI.begin();
+#endif
     if (!initialize(kRadioBand, kLocalNode, kNetwork)) return false;
 
     setPowerDBm(0);
@@ -212,6 +230,7 @@ class Radio : public RFM69 {
 class Bridge {
  public:
   bool begin() {
+#if defined(ARDUINO_ARCH_ESP32)
     serial_link.setRxBufferSize(512);
     if (kBuoy) {
       serial_link.begin(bcp::kSerialBaudRate, SERIAL_8N1, 16, 17);
@@ -219,6 +238,10 @@ class Bridge {
       serial_link.begin(bcp::kSerialBaudRate, SERIAL_8N1);
     }
     slot_ = esp_random();
+#else
+    serial_link.begin(bcp::kSerialBaudRate, SERIAL_8N1);
+    slot_ = micros();
+#endif
     return radio_.begin();
   }
 
@@ -226,12 +249,7 @@ class Bridge {
     receiveRadio();
     uint32_t now = millis();
     serial_input_.read(to_radio_, now);
-    to_serial_.expire(now);
-    const WireFrame* output = to_serial_.front();
-    if (output && serial_link.availableForWrite() >= static_cast<int>(output->size)) {
-      serial_link.write(output->bytes, output->size);
-      to_serial_.pop();
-    }
+    writeSerial(now);
 
     // The shore opens every slot with a poll. The buoy may only respond in
     // that slot's reply window, even if it has queued data.
@@ -259,6 +277,31 @@ class Bridge {
   }
 
  private:
+  void writeSerial(uint32_t now) {
+    const size_t space = serial_link.availableForWrite();
+    if (!space) {
+      return;
+    }
+    to_serial_.expire(now);
+    if (!serial_offset_) {
+      const WireFrame* frame = to_serial_.front();
+      if (!frame) {
+        return;
+      }
+      serial_output_ = *frame;
+      to_serial_.pop();
+    }
+
+    // A BCP frame can exceed the Mega's TX buffer. Finish a started frame
+    // across service calls without blocking the radio or interleaving frames.
+    const size_t remaining = serial_output_.size - serial_offset_;
+    const size_t count = space < remaining ? space : remaining;
+    serial_offset_ += serial_link.write(serial_output_.bytes + serial_offset_, count);
+    if (serial_offset_ == serial_output_.size) {
+      serial_offset_ = 0;
+    }
+  }
+
   void transmit(uint32_t now) {
     // Every packet starts with flags and a little-endian slot counter.
     // A header with no fragment still serves as a poll or reply.
@@ -365,9 +408,11 @@ class Bridge {
   SerialFramer serial_input_;
   FrameQueue to_radio_;
   FrameQueue to_serial_;
+  WireFrame serial_output_{};
   WireFrame outgoing_{};
   WireFrame incoming_{};
   size_t send_offset_ = 0;
+  size_t serial_offset_ = 0;
   uint32_t slot_ = 0;
   uint32_t slot_started_at_ = 0;
   uint32_t last_sent_fragment_slot_ = 0;
@@ -389,5 +434,7 @@ void loop() {
   if (radio_ready) {
     bridge.service();
   }
+#if defined(ARDUINO_ARCH_ESP32)
   delay(1);
+#endif
 }

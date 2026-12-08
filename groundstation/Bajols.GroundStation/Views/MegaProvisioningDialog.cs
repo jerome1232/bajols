@@ -7,7 +7,7 @@ using Bajols.Configuration;
 
 namespace Bajols.GroundStation.Views;
 
-/// <summary>Reviews an erased Mega EEPROM before authorizing initial provisioning.</summary>
+/// <summary>Reviews Mega EEPROM before authorizing provisioning.</summary>
 internal sealed class MegaProvisioningDialog : Window
 {
     /// <summary>The USB serial port of the Uno running ArduinoISP.</summary>
@@ -18,6 +18,16 @@ internal sealed class MegaProvisioningDialog : Window
 
     /// <summary>Commits the reviewed identity after selecting a backup folder.</summary>
     private readonly Button program = new() { Content = "Provision Mega…", IsEnabled = false };
+
+    private readonly CheckBox startFresh = new()
+    {
+        Content = new TextBlock
+        {
+            Text = "Start fresh and replace the existing identity and journal",
+            TextWrapping = TextWrapping.Wrap
+        },
+        IsVisible = false
+    };
 
     /// <summary>Reports the checked identity and transaction status.</summary>
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
@@ -78,6 +88,7 @@ internal sealed class MegaProvisioningDialog : Window
                 },
                 new TextBlock { Text = "Uno programmer USB port" },
                 programmerPort,
+                startFresh,
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
@@ -91,10 +102,12 @@ internal sealed class MegaProvisioningDialog : Window
         review.Click += async (_, _) => await ReviewAsync();
         program.Click += async (_, _) => await ProgramAsync();
         saveYaml.Click += (_, _) => SaveYaml();
+        startFresh.IsCheckedChanged += (_, _) => SetBusy(busy);
         programmerPort.TextChanged += (_, _) =>
         {
             preparation = null;
-            program.IsEnabled = false;
+            startFresh.IsChecked = false;
+            SetBusy(busy);
             status.Text = "";
         };
         Closing += (_, args) => args.Cancel = busy;
@@ -111,6 +124,7 @@ internal sealed class MegaProvisioningDialog : Window
 
         string port = programmerPort.Text.Trim();
         preparation = null;
+        startFresh.IsChecked = false;
         provisioned = null;
         yamlOptions.IsVisible = false;
         vehiclePort.Text = "";
@@ -121,7 +135,10 @@ internal sealed class MegaProvisioningDialog : Window
         {
             var result = await Task.Run(() => MegaProvisioning.Prepare(port));
             preparation = result;
-            status.Text = $"EEPROM bytes 0–191 are erased.\nVehicle ID: {Convert.ToHexString(result.VehicleId)}\nSelect Provision Mega to save a backup and write the initial journal.";
+            string windowStatus = result.HasOccupiedWindow
+                ? "EEPROM bytes 0–191 contain data. Starting fresh saves a full backup, replaces the journal, and assigns a new vehicle ID. Update the ground station to use the new ID."
+                : "EEPROM bytes 0–191 are erased. Select Provision Mega to save a backup and write the initial journal.";
+            status.Text = $"{windowStatus}\nNew vehicle ID: {Convert.ToHexString(result.VehicleId)}";
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or TimeoutException)
         {
@@ -136,7 +153,8 @@ internal sealed class MegaProvisioningDialog : Window
     /// <summary>Selects a service-record destination and programs the reviewed image.</summary>
     private async Task ProgramAsync()
     {
-        if (preparation is not { } reviewed)
+        bool replaceExistingJournal = startFresh.IsChecked == true;
+        if (preparation is not { } reviewed || (reviewed.HasOccupiedWindow && !replaceExistingJournal))
         {
             return;
         }
@@ -162,10 +180,11 @@ internal sealed class MegaProvisioningDialog : Window
             }
 
             preparation = null;
+            startFresh.IsChecked = false;
             string id = Convert.ToHexString(reviewed.VehicleId);
             backupPath = Path.Combine(parent, $"mega-{id}");
             status.Text = "Programming and verifying EEPROM…";
-            string output = await Task.Run(() => MegaProvisioning.Program(reviewed, parent));
+            string output = await Task.Run(() => MegaProvisioning.Program(reviewed, parent, replaceExistingJournal));
             provisioned = (output, id);
             yamlOptions.IsVisible = true;
             status.Text = $"Provisioned and verified. Emergency latch is set.\nVehicle ID: {id}\nBackup and manifest: {output}";
@@ -209,7 +228,11 @@ internal sealed class MegaProvisioningDialog : Window
         busy = operating;
         programmerPort.IsEnabled = !operating;
         review.IsEnabled = !operating;
-        program.IsEnabled = !operating && preparation is not null;
+        startFresh.IsVisible = preparation?.HasOccupiedWindow == true;
+        startFresh.IsEnabled = !operating;
+        program.Content = startFresh.IsVisible ? "Reprovision Mega…" : "Provision Mega…";
+        program.IsEnabled = !operating && preparation is not null &&
+            (!startFresh.IsVisible || startFresh.IsChecked == true);
         if (message is not null)
         {
             status.Text = message;

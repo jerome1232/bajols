@@ -8,6 +8,19 @@ namespace Bajols.Desktop.Tests;
 /// <summary>Checks compatibility between desktop provisioning and the offline firmware tool.</summary>
 public sealed class MegaProvisioningTests
 {
+    /// <summary>Verifies that an occupied window requires consent before any programming work.</summary>
+    [Fact]
+    public void Occupied_journal_requires_explicit_replacement_before_programming()
+    {
+        var original = new byte[4096];
+        Array.Fill(original, (byte)0xFF);
+        original[191] = 0;
+        var preparation = new MegaProvisioning.Preparation("unused", original, new byte[16]);
+
+        var failure = Assert.Throws<InvalidOperationException>(() => MegaProvisioning.Program(preparation, ""));
+        Assert.Contains("Confirm replacement", failure.Message);
+    }
+
     /// <summary>Checks YAML loader compatibility and protects an existing configuration from overwrite.</summary>
     [Fact]
     public void Generated_yaml_loads_with_verified_identity_and_runtime_port()

@@ -35,7 +35,10 @@ internal static class MegaProvisioning
     /// <param name="Port">USB serial port of the Uno programmer.</param>
     /// <param name="Original">Full EEPROM snapshot taken during review.</param>
     /// <param name="VehicleId">New vehicle identity in wire-byte order.</param>
-    internal sealed record Preparation(string Port, byte[] Original, byte[] VehicleId);
+    internal sealed record Preparation(string Port, byte[] Original, byte[] VehicleId)
+    {
+        public bool HasOccupiedWindow => Original.AsSpan(0, WindowSize).ContainsAnyExcept((byte)0xFF);
+    }
 
     /// <summary>Saves a loadable station configuration for the verified vehicle.</summary>
     public static string SaveStationYaml(string output, string vehicleId, string vehiclePort)
@@ -56,21 +59,22 @@ internal static class MegaProvisioning
         return path;
     }
 
-    /// <summary>Reads the target and proposes a random vehicle identity for an erased journal.</summary>
+    /// <summary>Reads the target and proposes a new identity.</summary>
     public static Preparation Prepare(string portName)
     {
         var original = WithProgrammer(portName, ReadEeprom);
-        if (original.AsSpan(0, WindowSize).ContainsAnyExcept((byte)0xFF))
-        {
-            throw new InvalidOperationException("EEPROM bytes 0–191 are occupied. Initial provisioning cannot replace an existing journal.");
-        }
-
         return new Preparation(portName, original, Guid.NewGuid().ToByteArray(bigEndian: true));
     }
 
     /// <summary>Saves a backup, writes the reviewed journal, and verifies all EEPROM bytes.</summary>
-    public static string Program(Preparation preparation, string outputParent)
+    public static string Program(Preparation preparation, string outputParent, bool replaceExistingJournal = false)
     {
+        bool occupied = preparation.HasOccupiedWindow;
+        if (occupied && !replaceExistingJournal)
+        {
+            throw new InvalidOperationException("Confirm replacement of the existing EEPROM journal first.");
+        }
+
         var id = Convert.ToHexString(preparation.VehicleId);
         var output = Path.Combine(outputParent, $"mega-{id}");
         Directory.CreateDirectory(output);
@@ -80,7 +84,7 @@ internal static class MegaProvisioning
         SaveNew(Path.Combine(output, "identity.eep.hex"), image);
         var manifest = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            purpose = "initial provisioning only; not repair, reset or hardware authorization",
+            purpose = occupied ? "fresh reprovisioning with a new vehicle identity" : "initial provisioning only; not repair, reset or hardware authorization",
             storage_format = 1,
             vehicle_id_wire_hex = id,
             device_bytes = EepromSize,
@@ -100,6 +104,15 @@ internal static class MegaProvisioning
             if (!ReadEeprom(port).AsSpan().SequenceEqual(preparation.Original))
             {
                 throw new InvalidOperationException("EEPROM changed since review. No programming was attempted.");
+            }
+
+            if (occupied)
+            {
+                // Invalidate the old records before writing any records for the new identity.
+                for (int offset = 0; offset < window.Length; offset += RecordSize)
+                {
+                    WriteByte(port, offset, 0);
+                }
             }
 
             for (int offset = 0; offset < window.Length; offset += RecordSize)
