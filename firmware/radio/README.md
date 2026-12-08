@@ -1,8 +1,8 @@
 # BCP radio bridge
 
-The default build is a USB shore adapter for either an Arduino Mega 2560 or
-a classic ESP32 Dev Module. The ESP32 buoy build forwards to a 3.3 V UART
-connected to the full-duplex tether transceiver. Both ends use Adafruit
+Both the Arduino Mega 2560 and classic ESP32 Dev Module support the USB shore
+and UART buoy profiles. The buoy UART connects to the full-duplex tether
+transceiver. Both ends use Adafruit
 RFM69HCW 900 MHz breakouts configured for 915 MHz (product 3070).
 For direct actuator checks, start with the
 [Mega USB serial bench build](../BUILD_AND_PROVISION.md#mega-compile-and-upload-with-actuator-writes).
@@ -22,10 +22,17 @@ The Adafruit breakout has onboard regulation and level shifting for 5 V
 operation with the Mega. [Adafruit breakout pinouts](https://learn.adafruit.com/adafruit-rfm69hcw-and-rfm96-rfm95-rfm98-lora-packet-padio-breakouts/pinouts)
 
 Leave EN unconnected for normal operation. Fit a matched 915 MHz antenna at each
-breakout. The buoy uses GPIO17 (TX) to the line-driver input and GPIO16 (RX) from
-the line-receiver output. These pins
-assume a classic ESP32-WROOM board. On either shore adapter use the board's USB
-data port. Both serial links use 115200 baud, 8N1, without flow control.
+breakout. Connect buoy TX to the line-driver input and buoy RX to the
+line-receiver output. Use a transceiver with logic levels compatible with the
+buoy board.
+
+| Buoy board | TX | RX | UART logic |
+|---|---|---|---|
+| Classic ESP32-WROOM Dev Module | GPIO17 | GPIO16 | 3.3 V |
+| Arduino Mega 2560 (Serial1) | D18 | D19 | 5 V |
+
+On either shore adapter use the board's USB data port. Both serial links use
+115200 baud, 8N1, without flow control.
 
 ## Build
 
@@ -39,6 +46,10 @@ arduino-cli lib install RFM69_LowPowerLab@1.6.0
 arduino-cli compile -b arduino:avr:mega --libraries firmware/Libraries \
   --output-dir /tmp/bajols-rf-mega-shore firmware/radio
 
+arduino-cli compile -b arduino:avr:mega --libraries firmware/Libraries \
+  --build-property 'build.extra_flags=-DBAJOLS_RF_BUOY=1' \
+  --output-dir /tmp/bajols-rf-mega-buoy firmware/radio
+
 arduino-cli compile -b esp32:esp32:esp32 --libraries firmware/Libraries \
   --output-dir /tmp/bajols-rf-shore firmware/radio
 
@@ -50,8 +61,8 @@ arduino-cli compile -b esp32:esp32:esp32 --libraries firmware/Libraries \
 Flash the corresponding build to each board. In the serial YAML, set `port` to
 the shore adapter's serial port and `expected_vehicle_id` to the ID of the actual
 BCP vehicle or test peer. Select the file with **Load YAML…** before connecting.
-For a USB-to-USB transport check with actuators disabled, wire the buoy's UART to a 3.3 V USB-UART
-adapter with TX/RX crossed and common ground, then attach a BCP test peer to
+For a USB-to-USB transport check with actuators disabled, wire the buoy's UART to a USB-UART
+adapter with matching logic levels, TX/RX crossed and common ground, then attach a BCP test peer to
 that port. For a tethered Mega, build its vehicle firmware with
 [`BAJOLS_BCP_USE_SERIAL1`](../BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether)
 and connect Serial1 to the vehicle-side line transceiver.

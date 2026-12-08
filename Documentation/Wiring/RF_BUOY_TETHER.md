@@ -10,10 +10,10 @@ protection and RF settings below remain recommendations, not a finalized BOM.
 
 ```mermaid
 flowchart LR
-    PC["Ground station"] <-->|"USB serial / BCP"| SHORE["Shore ESP32"]
+    PC["Ground station"] <-->|"USB serial / BCP"| SHORE["Shore ESP32 or Mega"]
     SHORE <-->|"SPI + interrupt"| SRF["915 MHz RFM69HCW"]
     SRF <-->|"Bidirectional RF; one direction at a time"| BRF["915 MHz RFM69HCW on buoy"]
-    BRF <-->|"SPI + interrupt"| BUOY["Buoy ESP32"]
+    BRF <-->|"SPI + interrupt"| BUOY["Buoy ESP32 or Mega"]
     BUOY <-->|"UART"| BLINE["Buoy differential transceiver"]
     BLINE <-->|"Two CAT6 twisted pairs; full duplex"| SLINE["Submarine differential transceiver"]
     SLINE <-->|"UART / BCP"| SUB["Submarine ESP32 or Mega"]
@@ -27,10 +27,10 @@ between line transceivers at both ends. The radio interface is **SPI**, not a UA
 
 Four-wire full-duplex RS-422/RS-485 is recommended for the tether: one pair in each
 direction, so commands and telemetry do not require cable-direction switching.
-The tether needs two 3.3 V UART to four-wire full-duplex RS-422/RS-485 modules,
-one at the buoy and one at the vehicle. Each module needs separate differential
-TX and RX terminals and must support 115200 baud. The modules listed below are
-examples that meet this interface requirement.
+The tether needs two UART-to-four-wire full-duplex RS-422/RS-485 modules, one at
+the buoy and one at the vehicle. Match each module's UART logic to its
+controller (3.3 V for ESP32, 5 V for Mega). Each module needs separate
+differential TX and RX terminals and must support 115200 baud.
 
 The RF link still needs transmit/receive scheduling; a full-duplex tether does not
 make a single RFM69HCW transmit and receive simultaneously.
@@ -85,9 +85,9 @@ is the electrical reference. A breakout does not automatically imply a 5 V-toler
 SPI interface. ESP32 logic is the preferred starting point for the two bridges;
 any 5 V MCU connection needs compatible level handling.
 
-The [ESP32 bridge sketch](../../firmware/radio/README.md)
-assigns the shore and buoy SPI, interrupt, reset and buoy UART pins for a classic
-ESP32-WROOM Dev Module.
+The [radio bridge sketch](../../firmware/radio/README.md) documents the SPI,
+interrupt, reset and buoy UART pins for the classic ESP32-WROOM Dev Module and
+Arduino Mega 2560.
 
 ### Tether endpoint wiring
 
@@ -196,7 +196,7 @@ not replace that identity or provide command authorization.
 ## Implementation status and next decisions
 
 The [bridge sketch](../../firmware/radio/README.md#build)
-provides ESP32 shore and buoy builds. The existing desktop serial transport can
+provides shore and buoy builds for ESP32 and Mega 2560. The existing desktop serial transport can
 open the shore adapter as a normal BCP port. The
 [Mega tether build](../../firmware/BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether)
 binds vehicle BCP to Serial1 (D18 TX, D19 RX). Physical tether and RF

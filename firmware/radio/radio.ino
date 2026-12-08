@@ -17,9 +17,6 @@
 #if BAJOLS_RF_BUOY != 0 && BAJOLS_RF_BUOY != 1
 #error "BAJOLS_RF_BUOY must be 0 (shore) or 1 (buoy)"
 #endif
-#if BAJOLS_RF_BUOY && !defined(ARDUINO_ARCH_ESP32)
-#error "The buoy profile requires an ESP32."
-#endif
 
 namespace {
 namespace bcp = bajols::bcp;
@@ -52,7 +49,11 @@ constexpr uint8_t kEnd = 2;
 constexpr size_t kHeaderSize = 5;
 constexpr size_t kFragmentCapacity = RF69_MAX_DATA_LEN - kHeaderSize;
 
+#if defined(ARDUINO_ARCH_ESP32)
 HardwareSerial& serial_link = kBuoy ? Serial2 : Serial;
+#else
+HardwareSerial& serial_link = kBuoy ? Serial1 : Serial;
+#endif
 
 bool IsReplaceable(bcp::MessageType type) {
   using Type = bcp::MessageType;
