@@ -487,6 +487,9 @@ estimated and sensor-fault conditions; bit positions are defined in section 12.
 | `0x09` | Battery current, positive on discharge | mA |
 | `0x0A` | Net battery charge used since onboard counter reset | mAh |
 | `0x0B` | Battery energy used since onboard counter reset (discharge-only operation) | mWh |
+| `0x0C` | Clockwise yaw from onboard IMU initialization | centidegrees |
+
+Relative yaw spans 0–35999 and may re-zero after the IMU reacquires its startup reference.
 
 Heading reference, attitude coordinate convention and physical validity ranges
 are defined in section 12. Existing simulated/uncalibrated data cannot be

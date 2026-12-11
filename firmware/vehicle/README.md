@@ -53,11 +53,39 @@ arduino-cli compile --fqbn arduino:avr:mega --libraries firmware/Libraries firmw
 arduino-cli compile --fqbn esp32:esp32:esp32 --libraries firmware/Libraries firmware/vehicle
 ```
 
+## MPU-9250 attitude
+
+Connect the GY-9250 over I²C with common ground. On the Mega 2560, SDA is D20
+and SCL is D21. Keep the bus at the breakout's supported logic voltage and use an
+I²C level shifter if the Mega bus is pulled up to 5 V. Verify the breakout's supply
+and logic requirements before connecting it. Keep its mode select in I²C mode and
+strap AD0 low for address `0x68` or high for `0x69`.
+
+Mount the module with the MPU datasheet's positive X axis toward the bow,
+positive Y toward starboard and positive Z down. Add
+`-DBAJOLS_MPU6500_ADDRESS=0x68` to the existing vehicle build's
+`compiler.cpp.extra_flags` and omit `BAJOLS_BCP_DEMO_TELEMETRY`. Use the
+updated ground station and upload the resulting build using the existing vehicle
+upload procedure. Keep the hull still for about two seconds after power-up while
+the gyro bias is measured.
+
+The 3D model pitches nose-up when the bow lifts and turns clockwise when the
+bow turns starboard. A working AK8963 supplies magnetic heading. When its
+reading is unavailable, the display uses gyro yaw relative to initialization.
+That reference can reset after an IMU interruption and drifts over time. The
+accelerometer corrects tilt. Acceleration is currently used onboard for attitude
+estimation.
+
+The compass applies the AK8963 factory sensitivity adjustment. For an installed
+hull with a measured hard-iron offset, add
+`-DBAJOLS_MPU_MAG_BIAS_UT=forward,left,up` using numeric offsets in microteslas
+in those body axes. Compare the heading with a known compass direction with the
+hull level and pitched, and check for changes when the motor and pump run.
+
 ## Telemetry and command boundary
 
 The sketch acquires a BCP telemetry snapshot every 200 ms. Missing or invalid
-readings carry `SensorFault` and unknown age. Heading and pitch still need
-hardware drivers.
+readings carry `SensorFault` and unknown age.
 
 - **Simulated bench battery.** With neither battery monitor compiled in, the
   bench profile reports a fixed 12 V, 1 A, 450 mAh used, and 5.4 Wh used,

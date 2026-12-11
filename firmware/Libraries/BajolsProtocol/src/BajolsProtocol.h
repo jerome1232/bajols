@@ -319,10 +319,11 @@ enum class MeasurementId : uint8_t {
   kBatteryCurrent = 9,
   kBatteryChargeUsed = 10,
   kBatteryEnergyUsed = 11,
+  kRelativeYaw = 12,
 };
 
 constexpr uint8_t kLastMeasurementId =
-    static_cast<uint8_t>(MeasurementId::kBatteryEnergyUsed);
+    static_cast<uint8_t>(MeasurementId::kRelativeYaw);
 constexpr uint32_t kSupportedMeasurementBits = (1UL << kLastMeasurementId) - 1;
 
 /// Bit advertised for a known measurement ID. ID 1 maps to bit 0.

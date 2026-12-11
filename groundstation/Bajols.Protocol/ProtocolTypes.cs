@@ -700,7 +700,10 @@ public enum MeasurementId : byte
     BatteryChargeUsed,
 
     /// <summary>Energy used in milliwatt-hours since the onboard counter was reset.</summary>
-    BatteryEnergyUsed
+    BatteryEnergyUsed,
+
+    /// <summary>Clockwise yaw in centidegrees from the IMU startup reference.</summary>
+    RelativeYaw
 }
 
 /// <summary>Eight wire bytes: boot counter first, then session counter. Not an authorization check.</summary>

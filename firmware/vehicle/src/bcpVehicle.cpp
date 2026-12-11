@@ -6,6 +6,13 @@
 
 #include "telemetry/telemetrySensors.h"
 
+#if defined(BAJOLS_MPU6500_ADDRESS)
+#if defined(BAJOLS_BCP_DEMO_TELEMETRY)
+#error "Select either the MPU attitude sensor or demo telemetry."
+#endif
+#include "telemetry/mpuAttitude.h"
+#endif
+
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
 #if !defined(__AVR_ATmega2560__) || !defined(BAJOLS_BCP_ENABLE_EEPROM_WRITES)
 #error "BCP bench control requires the Mega 2560 and writable identity storage."
@@ -96,8 +103,13 @@ constexpr uint32_t kBenchTelemetryMask =
 #else
 constexpr uint32_t kBenchTelemetryMask = 0;
 #endif
+#if defined(BAJOLS_MPU6500_ADDRESS)
+constexpr uint32_t kImuTelemetryMask = bcp::MeasurementBit(MeasurementId::kRelativeYaw);
+#else
+constexpr uint32_t kImuTelemetryMask = 0;
+#endif
 constexpr uint32_t kTelemetryMask =
-    kBaseTelemetryMask | kBatteryTelemetryMask | kBenchTelemetryMask;
+    kBaseTelemetryMask | kBatteryTelemetryMask | kBenchTelemetryMask | kImuTelemetryMask;
 // BCP SensorFault bit; never accompanied by Valid for unavailable instruments.
 constexpr uint8_t kUnavailableQuality = 8;
 // BCP Valid and Simulated bits.
@@ -161,6 +173,11 @@ bcp::Telemetry Acquire(uint32_t now) {
   telemetry.records[3] = {bcp::MeasurementId::kPitch, kDemoQuality, 0, 0};
 #else
   (void)now;
+#endif
+#if defined(BAJOLS_MPU6500_ADDRESS)
+  telemetry.records[telemetry.count++] = ReadRelativeYaw(now);
+  telemetry.records[2] = ReadMagneticHeading(now);
+  telemetry.records[3] = ReadImuPitch(now);
 #endif
   ReadTelemetrySensors(telemetry);
   if (kSimulateBenchBattery) {
@@ -228,6 +245,9 @@ void Step() {
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   // Give the physical stop and owner switches priority over serial commands.
   bench_hardware.ReadInputs(runtime, now);
+#endif
+#if defined(BAJOLS_MPU6500_ADDRESS)
+  StepImuAttitude(now);
 #endif
   if (now - last_sample_at >= kSampleIntervalMs) {
     last_sample_at = now;

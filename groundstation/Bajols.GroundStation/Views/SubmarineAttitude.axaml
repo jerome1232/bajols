@@ -15,10 +15,10 @@
           <views:SubmarineScene x:Name="AttitudeScene" Height="316" TopOverlayHeight="88"
                               Phosphor="{DynamicResource StationPhosphor}"
                               Heading="{Binding HeadingAngle}" Pitch="{Binding PitchAngle}"
-                              HasAttitude="{Binding HasAttitude}" HasForwardRange="{Binding HasForwardRange}"
+                              HasAttitude="{Binding HasAttitude}" UsesRelativeYaw="{Binding UsesRelativeYaw}" HasForwardRange="{Binding HasForwardRange}"
                               ForwardObstacles="{Binding ForwardObstacles}"
                               ObstaclePulse="{Binding ForwardObstaclePulse}"
-                              AutomationProperties.Name="3D vehicle attitude. North into the screen, south toward you, east right, west left." />
+                              AutomationProperties.Name="3D vehicle attitude. Zero degrees points into the screen." />
           <Grid x:Name="TelemetryOverlay" HorizontalAlignment="Center" VerticalAlignment="Top"
                 Width="480" Margin="0,94,0,0" ColumnDefinitions="*,*" IsHitTestVisible="False">
             <StackPanel Spacing="1" HorizontalAlignment="Left">

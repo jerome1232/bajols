@@ -1156,7 +1156,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
             return null;
         }
 
-        if (id == MeasurementId.Heading && sample.Record.Value is < 0 or >= 36000 || id == MeasurementId.Pitch && sample.Record.Value is < -18000 or > 18000)
+        if ((id is MeasurementId.Heading or MeasurementId.RelativeYaw) && sample.Record.Value is < 0 or >= 36000 || id == MeasurementId.Pitch && sample.Record.Value is < -18000 or > 18000)
         {
             return null;
         }
@@ -1167,7 +1167,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// <summary>
     /// Whether fresh confirmed heading and pitch are available for the 3D pose.
     /// </summary>
-    public bool HasAttitude => Angle(MeasurementId.Pitch) != null && Angle(MeasurementId.Heading) != null;
+    public bool HasAttitude => Angle(MeasurementId.Pitch) != null && DisplayYaw != null;
+
+    /// <summary>Whether the model uses startup-relative yaw from the onboard gyro.</summary>
+    public bool UsesRelativeYaw => Angle(MeasurementId.Heading) == null && Angle(MeasurementId.RelativeYaw) != null;
+
+    private double? DisplayYaw => Angle(MeasurementId.Heading) ?? Angle(MeasurementId.RelativeYaw);
 
     /// <summary>
     /// Clockwise screen rotation derived from nose-up-positive pitch telemetry.
@@ -1186,7 +1191,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     {
         get
         {
-            if (Angle(MeasurementId.Heading) is not double heading)
+            if (DisplayYaw is not double heading)
             {
                 hasHeading = false;
                 return 0;
@@ -1214,7 +1219,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// <summary>
     /// Attitude provenance or unconfirmed-state label displayed above the 3D view.
     /// </summary>
-    public string AttitudeSource => !HasAttitude ? "ATTITUDE UNAVAILABLE · STATIC MODEL" : IsSimulation ? "SIMULATED ATTITUDE · ILLUSTRATIVE MOTION" : "VEHICLE ATTITUDE";
+    public string AttitudeSource => !HasAttitude ? "ATTITUDE UNAVAILABLE · STATIC MODEL" : IsSimulation ? "SIMULATED ATTITUDE · ILLUSTRATIVE MOTION" : UsesRelativeYaw ? "RELATIVE YAW · STARTUP REFERENCE" : "VEHICLE ATTITUDE · MAGNETIC HEADING";
 
     /// <summary>
     /// Fresh depth formatted in metres with provenance, or an unavailable placeholder.
@@ -1279,12 +1284,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// <summary>Prominent nearest sixteen-point compass direction, or an unavailable placeholder.</summary>
     public string HeadingDirection => Angle(MeasurementId.Heading) is double heading
         ? CompassPoints[(int)Math.Floor((heading + 11.25) / 22.5) % 16]
-        : "—";
+        : UsesRelativeYaw ? "YAW" : "—";
 
     /// <summary>Secondary heading in degrees with provenance, or an unavailable placeholder.</summary>
     public string HeadingDegreesLabel => Angle(MeasurementId.Heading) is not null
         ? Measurement(MeasurementId.Heading, 100, "°")
-        : "— °";
+        : UsesRelativeYaw ? Measurement(MeasurementId.RelativeYaw, 100, "°") : "— °";
 
     /// <summary>
     /// Fresh supply voltage formatted in volts with provenance, or an unavailable placeholder.

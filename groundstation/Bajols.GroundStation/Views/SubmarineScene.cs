@@ -45,6 +45,17 @@ public sealed class SubmarineScene : Control
     public static readonly StyledProperty<bool> HasAttitudeProperty =
         AvaloniaProperty.Register<SubmarineScene, bool>(nameof(HasAttitude));
 
+    /// <summary>Controls whether the scene labels the axes in relative degrees.</summary>
+    public static readonly StyledProperty<bool> UsesRelativeYawProperty =
+        AvaloniaProperty.Register<SubmarineScene, bool>(nameof(UsesRelativeYaw));
+
+    /// <summary>Displays degree labels referenced to the gyro startup direction.</summary>
+    public bool UsesRelativeYaw
+    {
+        get => GetValue(UsesRelativeYawProperty);
+        set => SetValue(UsesRelativeYawProperty, value);
+    }
+
     /// <summary>
     /// Whether a fresh forward acquisition permits a schematic sensing guide.
     /// </summary>
@@ -185,7 +196,7 @@ public sealed class SubmarineScene : Control
 
     static SubmarineScene()
     {
-        AffectsRender<SubmarineScene>(HeadingProperty, PitchProperty, HasAttitudeProperty,
+        AffectsRender<SubmarineScene>(HeadingProperty, PitchProperty, HasAttitudeProperty, UsesRelativeYawProperty,
             HasForwardRangeProperty, ForwardObstaclesProperty, ObstaclePulseProperty, TopOverlayHeightProperty, PhosphorProperty);
     }
 
@@ -462,10 +473,10 @@ public sealed class SubmarineScene : Control
         Point west = Project(new Vector3(-3.2f, FloorHeight, 0));
         Point east = Project(new Vector3(3.2f, FloorHeight, 0));
         IBrush labelBrush = PhosphorColor.HasValue ? Phosphor! : LabelBrush;
-        DrawLabel(context, "N", new Point(north.X, TopInset + 10), PhosphorColor.HasValue ? labelBrush : NorthBrush);
-        DrawLabel(context, "S", new Point(south.X, Bounds.Height - 10), labelBrush);
-        DrawLabel(context, "W", new Point(west.X - 16, west.Y), labelBrush);
-        DrawLabel(context, "E", new Point(east.X + 16, east.Y), labelBrush);
+        DrawLabel(context, UsesRelativeYaw ? "0°" : "N", new Point(north.X, TopInset + 10), PhosphorColor.HasValue ? labelBrush : NorthBrush);
+        DrawLabel(context, UsesRelativeYaw ? "180°" : "S", new Point(south.X, Bounds.Height - 10), labelBrush);
+        DrawLabel(context, UsesRelativeYaw ? "270°" : "W", new Point(west.X - 16, west.Y), labelBrush);
+        DrawLabel(context, UsesRelativeYaw ? "90°" : "E", new Point(east.X + 16, east.Y), labelBrush);
     }
 
     /// <summary>

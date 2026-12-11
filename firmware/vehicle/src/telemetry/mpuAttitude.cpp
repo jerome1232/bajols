@@ -1,0 +1,290 @@
+#include "mpuAttitude.h"
+
+#if defined(BAJOLS_MPU6500_ADDRESS)
+#include <Arduino.h>
+#include <Wire.h>
+#include <math.h>
+
+namespace bajols {
+namespace vehicle {
+namespace {
+
+static_assert(BAJOLS_MPU6500_ADDRESS == 0x68 || BAJOLS_MPU6500_ADDRESS == 0x69,
+              "The MPU address must match the AD0 strap.");
+constexpr uint8_t kAddress = BAJOLS_MPU6500_ADDRESS;
+constexpr uint8_t kCompassAddress = 0x0C;
+#ifndef BAJOLS_MPU_MAG_BIAS_UT
+#define BAJOLS_MPU_MAG_BIAS_UT 0, 0, 0
+#endif
+constexpr uint32_t kSampleMs = 10;
+constexpr uint32_t kMaxGapMs = 100;
+constexpr uint16_t kBiasSamples = 200;
+constexpr float kRadiansPerGyroCount = PI / (180.0f * 131.0f);
+constexpr float kCentidegreesPerRadian = 18000.0f / PI;
+
+struct Vector {
+  float x, y, z;
+  float Length() const { return sqrtf(x * x + y * y + z * z); }
+};
+
+struct Quaternion {
+  float w, x, y, z;
+};
+
+constexpr Vector kMagBias = {BAJOLS_MPU_MAG_BIAS_UT};
+enum class CompassState { Unavailable, Probe, EnterFuseMode, ReadTrim, Start, Sampling };
+CompassState compass = CompassState::Unavailable;
+Vector mag_trim = {};
+Vector magnetic_field = {};
+uint32_t last_mag_sample = 0;
+bool mag_valid = false;
+
+Quaternion pose = {1, 0, 0, 0};
+Vector bias = {};
+uint16_t bias_count = 0;
+uint32_t last_attempt = 0;
+uint32_t last_sample = 0;
+bool configured = false;
+bool valid = false;
+
+bool Write(uint8_t reg, uint8_t value, uint8_t address = kAddress) {
+  Wire.beginTransmission(address);
+  Wire.write(reg);
+  Wire.write(value);
+  return Wire.endTransmission() == 0;
+}
+
+bool Read(uint8_t reg, uint8_t* bytes, uint8_t size, uint8_t address = kAddress) {
+  Wire.beginTransmission(address);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0 ||
+      Wire.requestFrom(address, size) != size) {
+    return false;
+  }
+  for (uint8_t i = 0; i < size; ++i) {
+    bytes[i] = static_cast<uint8_t>(Wire.read());
+  }
+  return true;
+}
+
+int16_t SignedWord(const uint8_t* bytes) {
+  return static_cast<int16_t>((static_cast<uint16_t>(bytes[0]) << 8) | bytes[1]);
+}
+
+Vector BodyVector(const uint8_t* bytes, float scale) {
+  // Mount raw X forward, raw Y starboard, raw Z down. Integrate in FLU.
+  return {SignedWord(bytes) * scale, -static_cast<float>(SignedWord(bytes + 2)) * scale,
+          -static_cast<float>(SignedWord(bytes + 4)) * scale};
+}
+
+void StepCompass(uint32_t now) {
+  uint8_t raw[8];
+  switch (compass) {
+    case CompassState::Unavailable:
+      return;
+    case CompassState::Probe:
+      if (Read(0x00, raw, 1, kCompassAddress) && raw[0] == 0x48 &&
+          Write(0x0A, 0, kCompassAddress)) {
+        compass = CompassState::EnterFuseMode;
+      }
+      return;
+    case CompassState::EnterFuseMode:
+      if (Write(0x0A, 0x0F, kCompassAddress)) {
+        compass = CompassState::ReadTrim;
+      } else {
+        compass = CompassState::Probe;
+      }
+      return;
+    case CompassState::ReadTrim:
+      if (Read(0x10, raw, 3, kCompassAddress) &&
+          Write(0x0A, 0, kCompassAddress)) {
+        mag_trim = {0.15f * (1 + (raw[0] - 128) / 256.0f),
+                    0.15f * (1 + (raw[1] - 128) / 256.0f),
+                    0.15f * (1 + (raw[2] - 128) / 256.0f)};
+        compass = CompassState::Start;
+      } else {
+        compass = CompassState::Probe;
+      }
+      return;
+    case CompassState::Start:
+      if (Write(0x0A, 0x16, kCompassAddress)) {
+        compass = CompassState::Sampling;
+      } else {
+        compass = CompassState::Probe;
+      }
+      return;
+    case CompassState::Sampling:
+      if (!Read(0x02, raw, sizeof(raw), kCompassAddress)) {
+        mag_valid = false;
+        compass = CompassState::Probe;
+        return;
+      }
+      if (!(raw[0] & 1)) {
+        return;
+      }
+      if (raw[7] & 8) {
+        mag_valid = false;
+        return;
+      }
+      // The AK8963 is mounted with X/Y swapped and Z reversed relative
+      // to the motion die. Transform its axes to forward, left, up.
+      const auto word = [&](uint8_t low) {
+        return static_cast<int16_t>((static_cast<uint16_t>(raw[low + 1]) << 8) | raw[low]);
+      };
+      magnetic_field = {word(3) * mag_trim.y - kMagBias.x,
+                        -word(1) * mag_trim.x - kMagBias.y,
+                        word(5) * mag_trim.z - kMagBias.z};
+      last_mag_sample = now;
+      mag_valid = true;
+      return;
+  }
+}
+
+Vector Up() {
+  return {2 * (pose.x * pose.z - pose.w * pose.y),
+          2 * (pose.y * pose.z + pose.w * pose.x),
+          1 - 2 * (pose.x * pose.x + pose.y * pose.y)};
+}
+
+void ResetReference() {
+  bias_count = 0;
+  bias = {};
+  valid = false;
+}
+
+void SetInitialTilt(const Vector& accel) {
+  const float roll = 0.5f * atan2f(accel.y, accel.z);
+  const float pitch = 0.5f * atan2f(-accel.x, hypotf(accel.y, accel.z));
+  pose = {cosf(roll) * cosf(pitch), sinf(roll) * cosf(pitch),
+          cosf(roll) * sinf(pitch), -sinf(roll) * sinf(pitch)};
+}
+
+void UpdatePose(Vector gyro, const Vector& accel, float accel_norm, float dt) {
+  gyro.x -= bias.x;
+  gyro.y -= bias.y;
+  gyro.z -= bias.z;
+  // Correct tilt with the measured up direction while acceleration is near 1 g.
+  if (fabsf(accel_norm - 1.0f) < 0.15f) {
+    const Vector up = Up();
+    const float gain = 2.0f / accel_norm;
+    gyro.x += gain * (accel.y * up.z - accel.z * up.y);
+    gyro.y += gain * (accel.z * up.x - accel.x * up.z);
+    gyro.z += gain * (accel.x * up.y - accel.y * up.x);
+  }
+
+  const Quaternion q = pose;
+  const float half_dt = 0.5f * dt;
+  pose = {q.w - half_dt * (q.x * gyro.x + q.y * gyro.y + q.z * gyro.z),
+          q.x + half_dt * (q.w * gyro.x + q.y * gyro.z - q.z * gyro.y),
+          q.y + half_dt * (q.w * gyro.y + q.z * gyro.x - q.x * gyro.z),
+          q.z + half_dt * (q.w * gyro.z + q.x * gyro.y - q.y * gyro.x)};
+  const float length = sqrtf(pose.w * pose.w + pose.x * pose.x +
+                             pose.y * pose.y + pose.z * pose.z);
+  pose.w /= length;
+  pose.x /= length;
+  pose.y /= length;
+  pose.z /= length;
+}
+
+bcp::TelemetryRecord AngleRecord(bcp::MeasurementId id, uint32_t now,
+                                 int32_t angle) {
+  const uint32_t age = now - last_sample;
+  if (!valid || age >= kMaxGapMs) {
+    return {id, 8, bcp::kUnknownAgeMs, 0};
+  }
+  return {id, 5, static_cast<uint16_t>(age), angle};  // Valid | Estimated
+}
+
+}  // namespace
+
+void StepImuAttitude(uint32_t now) {
+  if (now - last_attempt < (configured ? kSampleMs : 250)) {
+    return;
+  }
+  last_attempt = now;
+  if (!configured) {
+    uint8_t id = 0;
+    // Accept MPU-6500 and MPU-9250, whose motion registers are compatible.
+    configured = Read(0x75, &id, 1) && (id == 0x70 || id == 0x71) &&
+                 Write(0x6B, 1) && Write(0x6C, 0) &&
+                 Write(0x1A, 3) && Write(0x19, 9) &&
+                 Write(0x1B, 0) && Write(0x1C, 0) && Write(0x1D, 3);
+    compass = CompassState::Unavailable;
+    mag_valid = false;
+    if (configured && id == 0x71 && Write(0x6A, 0) && Write(0x37, 2)) {
+      compass = CompassState::Probe;
+    }
+    return;
+  }
+  uint8_t raw[14];
+  if (!Read(0x3B, raw, sizeof(raw))) {
+    configured = false;
+    ResetReference();
+    return;
+  }
+  StepCompass(now);
+  const uint32_t elapsed = now - last_sample;
+  last_sample = now;
+  if (elapsed >= kMaxGapMs) {
+    ResetReference();
+  }
+  const Vector accel = BodyVector(raw, 1.0f / 16384.0f);
+  const Vector gyro = BodyVector(raw + 8, kRadiansPerGyroCount);
+  const float accel_norm = accel.Length();
+  if (!valid) {
+    if (fabsf(accel_norm - 1.0f) >= 0.08f || gyro.Length() >= 0.05f) {
+      ResetReference();
+      return;
+    }
+    bias.x += gyro.x;
+    bias.y += gyro.y;
+    bias.z += gyro.z;
+    if (++bias_count == kBiasSamples) {
+      bias = {bias.x / bias_count, bias.y / bias_count, bias.z / bias_count};
+      SetInitialTilt(accel);
+      valid = true;
+    }
+    return;
+  }
+  UpdatePose(gyro, accel, accel_norm, elapsed * 0.001f);
+}
+
+bcp::TelemetryRecord ReadRelativeYaw(uint32_t now) {
+  const float yaw = -atan2f(2 * (pose.w * pose.z + pose.x * pose.y),
+                            1 - 2 * (pose.y * pose.y + pose.z * pose.z));
+  const int32_t angle = lroundf(yaw * kCentidegreesPerRadian);
+  return AngleRecord(bcp::MeasurementId::kRelativeYaw, now, (angle + 36000L) % 36000L);
+}
+
+bcp::TelemetryRecord ReadMagneticHeading(uint32_t now) {
+  const Vector up = Up();
+  const Vector& mag = magnetic_field;
+  const float along_up = up.x * mag.x + up.y * mag.y + up.z * mag.z;
+  // Both horizontal components have the same projection scale, which
+  // cancels in atan2. Heading is undefined with the bow pointing straight up.
+  const float forward = mag.x - up.x * along_up;
+  const float left = up.z * mag.y - up.y * mag.z;
+  const uint32_t mag_age = now - last_mag_sample;
+  if (!mag_valid || mag_age >= kMaxGapMs ||
+      forward * forward + left * left < 1.0f) {
+    return {bcp::MeasurementId::kHeading, 8, bcp::kUnknownAgeMs, 0};
+  }
+  const int32_t angle = lroundf(atan2f(left, forward) * kCentidegreesPerRadian);
+  auto record = AngleRecord(bcp::MeasurementId::kHeading, now,
+                            (angle + 36000L) % 36000L);
+  if (record.sample_age_ms != bcp::kUnknownAgeMs && record.sample_age_ms < mag_age) {
+    record.sample_age_ms = static_cast<uint16_t>(mag_age);
+  }
+  return record;
+}
+
+bcp::TelemetryRecord ReadImuPitch(uint32_t now) {
+  const float up_x = Up().x;
+  const float pitch = asinf(constrain(up_x, -1.0f, 1.0f));
+  return AngleRecord(bcp::MeasurementId::kPitch, now,
+                     lroundf(pitch * kCentidegreesPerRadian));
+}
+
+}  // namespace vehicle
+}  // namespace bajols
+#endif

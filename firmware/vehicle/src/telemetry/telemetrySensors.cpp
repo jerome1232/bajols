@@ -3,7 +3,7 @@
 #include <Arduino.h>
 #include <math.h>
 
-#if defined(BAJOLS_INA219_SHUNT_UOHM) || defined(BAJOLS_INA228_SHUNT_UOHM)
+#if defined(BAJOLS_INA219_SHUNT_UOHM) || defined(BAJOLS_INA228_SHUNT_UOHM) || defined(BAJOLS_MPU6500_ADDRESS)
 #include <Wire.h>
 #endif
 
@@ -242,7 +242,8 @@ void ReadDepth(bcp::TelemetryRecord& depth) {
 
 void BeginTelemetrySensors() {
   // In the bench build, the PWM shield already initializes the shared bus.
-#if (defined(BAJOLS_INA219_SHUNT_UOHM) || defined(BAJOLS_INA228_SHUNT_UOHM)) && \
+#if (defined(BAJOLS_INA219_SHUNT_UOHM) || defined(BAJOLS_INA228_SHUNT_UOHM) || \
+     defined(BAJOLS_MPU6500_ADDRESS)) && \
     !defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   Wire.begin();
 #if defined(WIRE_HAS_TIMEOUT)
