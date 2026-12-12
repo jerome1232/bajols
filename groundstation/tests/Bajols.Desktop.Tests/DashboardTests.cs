@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -60,6 +61,13 @@ public sealed class DashboardTests
             Assert.Contains("Right trigger", controlLabels);
             controls.FindControl<Button>("CloseControlsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Empty(window.OwnedWindows.OfType<ControlsDialog>());
+            window.FindControl<MenuItem>("AboutItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            var about = Assert.Single(window.OwnedWindows.OfType<AboutDialog>());
+            var buildVersion = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!;
+            Assert.Equal($"Version {buildVersion.InformationalVersion.Split('+')[0]}",
+                about.FindControl<SelectableTextBlock>("VersionText")!.Text);
+            about.FindControl<Button>("CloseAboutButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Empty(window.OwnedWindows.OfType<AboutDialog>());
             double defaultWidth = window.Width;
             double defaultHeight = window.Height;
             window.Width = window.MinWidth;

@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <UseGitDisplayVersion Condition="'$(Version)' == '' and '$(VersionPrefix)' == '' and '$(InformationalVersion)' == ''">true</UseGitDisplayVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
@@ -16,4 +17,15 @@
     <ProjectReference Include="../Bajols.Communication/Bajols.Communication.csproj" />
     <ProjectReference Include="../Bajols.Input/Bajols.Input.csproj" />
   </ItemGroup>
+  <Target Name="SetGitDisplayVersion" BeforeTargets="GetAssemblyVersion" Condition="'$(UseGitDisplayVersion)' == 'true'">
+    <Exec Command="git describe --tags --match &quot;v[0-9]*&quot; --always --dirty"
+          WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true"
+          IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" StandardErrorImportance="Low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="GitDisplayVersion" />
+      <Output TaskParameter="ExitCode" PropertyName="GitDisplayVersionExitCode" />
+    </Exec>
+    <PropertyGroup Condition="'$(GitDisplayVersionExitCode)' == '0' and '$(GitDisplayVersion)' != ''">
+      <InformationalVersion>$([System.Text.RegularExpressions.Regex]::Replace('$(GitDisplayVersion)', '^v', ''))</InformationalVersion>
+    </PropertyGroup>
+  </Target>
 </Project>

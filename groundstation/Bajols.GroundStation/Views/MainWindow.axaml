@@ -46,6 +46,7 @@
               <MenuItem Header="Disconnect" Command="{Binding DisconnectCommand}" />
               <MenuItem Header="Calibrate gamepad…" IsEnabled="{Binding CanLoadConfiguration}" Click="CalibrateGamepad" />
               <MenuItem x:Name="ControlsItem" Header="Controls" Click="ShowControls" />
+              <MenuItem x:Name="AboutItem" Header="About" Click="ShowAbout" />
             </MenuItem>
           </Menu>
         </StackPanel>

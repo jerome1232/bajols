@@ -90,6 +90,12 @@ public partial class MainWindow : Window
         await new ControlsDialog().ShowDialog(this);
     }
 
+    private async void ShowAbout(object? sender, RoutedEventArgs e)
+    {
+        Model?.ReleaseInput();
+        await new AboutDialog().ShowDialog(this);
+    }
+
     private async void CalibrateGamepad(object? sender, RoutedEventArgs e)
     {
         if (Model is not { CanLoadConfiguration: true } model)

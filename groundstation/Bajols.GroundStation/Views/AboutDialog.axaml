@@ -1,0 +1,12 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Bajols.GroundStation.Views.AboutDialog"
+        Title="About" Width="360" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" CanResize="False"
+        Background="{DynamicResource StationBackground}" FontFamily="{DynamicResource StationFont}">
+  <StackPanel Margin="24" Spacing="12">
+    <TextBlock Text="BAJOLS Ground Station" FontSize="22" FontWeight="SemiBold" />
+    <SelectableTextBlock x:Name="VersionText" TextWrapping="Wrap" />
+    <Button x:Name="CloseAboutButton" Content="Close" HorizontalAlignment="Right" IsCancel="True" Click="CloseDialog" />
+  </StackPanel>
+</Window>
