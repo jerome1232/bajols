@@ -28,8 +28,9 @@ Channel 2 provides a logic-level duty signal to the L298N's TTL-compatible
 enable input. With `ENA` low, the motor coasts. Equal direction inputs with
 `ENA` high apply electrical braking. Keep `ENA` low during power transitions.
 Servo, motor and pump power go through their respective supplies and
-drivers. [PCA9685 datasheet](https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf) ·
-[L298 datasheet, table 5](https://www.st.com/resource/en/datasheet/l298.pdf)
+drivers. [PCA9685 datasheet](../../datasheets/pca9685.pdf) ·
+[L298 datasheet, table 5](../../datasheets/l298.pdf) ·
+[Arduino Mega 2560 Rev3 board reference](../../datasheets/arduino-mega-2560-rev3.pdf)
 
 ## Mega BCP bench control profile
 
@@ -70,7 +71,7 @@ use `-DBAJOLS_INA219_SHUNT_UOHM=100000`. If you strap a different INA219
 address, also pass `-DBAJOLS_INA219_ADDRESS=<address>`. Size the module and
 shunt for the expected peak current and dissipation. With 0.1 Ω, the sensor's
 ±320 mV range corresponds to ±3.2 A, subject to the module's own rating.
-[INA219 datasheet](https://www.ti.com/lit/ds/symlink/ina219.pdf)
+[INA219 datasheet](../../datasheets/ina219.pdf)
 
 ### Physical switches
 
@@ -130,3 +131,6 @@ If the PCA9685 fails to initialize, loses its configuration, or rejects an
 output write, the Mega sets both L298N direction inputs low and asserts the
 stop latch. After fixing the shield fault, restart and clear the latch from the ground station. Motor power cutoff and servo position during a shield fault depend on
 the hardware.
+
+The [FlatSub wiring drawing](FlatSub-Wiring_bb.png) depicts an earlier setup.
+See the [PDF references for its hardware](../../datasheets/README.md#flatsub-wiring-drawing).

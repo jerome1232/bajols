@@ -61,8 +61,9 @@ I²C level shifter if the Mega bus is pulled up to 5 V. Verify the breakout's su
 and logic requirements before connecting it. Keep its mode select in I²C mode and
 strap AD0 low for address `0x68` or high for `0x69`.
 
-Mount the module with the MPU datasheet's positive X axis toward the bow,
-positive Y toward starboard and positive Z down. Add
+Use the axes in the [MPU-9250 datasheet](../../datasheets/mpu-9250.pdf) to mount
+the module with positive X toward the bow, positive Y toward starboard and
+positive Z down. Add
 `-DBAJOLS_MPU6500_ADDRESS=0x68` to the existing vehicle build's
 `compiler.cpp.extra_flags` and omit `BAJOLS_BCP_DEMO_TELEMETRY`. Use the
 updated ground station and upload the resulting build using the existing vehicle
@@ -76,7 +77,7 @@ That reference can reset after an IMU interruption and drifts over time. The
 accelerometer corrects tilt. Acceleration is currently used onboard for attitude
 estimation.
 
-The compass applies the AK8963 factory sensitivity adjustment. For an installed
+The compass applies the [AK8963](../../datasheets/ak8963.pdf) factory sensitivity adjustment. For an installed
 hull with a measured hard-iron offset, add
 `-DBAJOLS_MPU_MAG_BIAS_UT=forward,left,up` using numeric offsets in microteslas
 in those body axes. Compare the heading with a known compass direction with the
@@ -118,6 +119,7 @@ readings carry `SensorFault` and unknown age.
   The conversion assumes freshwater and a surface-referenced pressure. A
   40 kPa span covers about 4.08 m of freshwater. Confirm the exact sensor
   module and its pressure-port and electrical requirements before wiring.
+  [XGZP040 module reference](https://domoticx.net/webshop/lucht-waterdruk-sensor-tot-04-bar-40-kpa-6-psi-module-xgzp040/)
 - **RPM.** The bench build estimates RPM from applied PWM duty in either
   direction and marks it `Estimated`. `BAJOLS_FULL_DUTY_RPM` defaults to
   3000, the estimated RPM at full bench throttle.

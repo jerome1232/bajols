@@ -9,7 +9,7 @@ firmware's INA219 option reports voltage and current only. For the planned
 Use the battery-monitor module's onboard shunt. The INA228 IC measures the
 voltage drop across this board-mounted resistor through its sense inputs.
 Use the module's rated current terminals for the series connection.
-[TI INA228 datasheet, section 7.3.1](https://www.ti.com/lit/ds/symlink/ina228.pdf#page=12)
+[TI INA228 datasheet, section 7.3.1](../../datasheets/ina228.pdf)
 
 ```text
 Pack + ── main fuse ── switch ── IN+ [onboard shunt] IN− ── positive load distribution
