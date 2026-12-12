@@ -16,6 +16,10 @@
 groundstation-linux:
   extends: .groundstation
   image: mcr.microsoft.com/dotnet/sdk:10.0
+  before_script:
+    # SkiaSharp needs Fontconfig even in headless dashboard tests.
+    - apt-get update
+    - apt-get install -y --no-install-recommends libfontconfig1 fonts-dejavu-core
 
 groundstation-windows:
   extends: .groundstation
