@@ -1,0 +1,131 @@
+.tag:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_TAG =~ /^v[0-9]/'
+
+version:
+  extends: .tag
+  image: debian:bookworm
+  script:
+    - |
+      number='(0|[1-9][0-9]*)'
+      prerelease='[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*'
+      if [[ ! "$CI_COMMIT_TAG" =~ ^v$number\.$number\.$number(-$prerelease)?$ ]]; then
+        echo "Expected a tag like v1.2.3 or v1.2.3-rc.1" >&2
+        exit 1
+      fi
+      version=${CI_COMMIT_TAG#v}
+      echo "DISPLAY_VERSION=$version" > version.env
+      echo "LINUX_VERSION=${version/-/\~}" >> version.env
+  artifacts:
+    reports:
+      dotenv: version.env
+
+.package:
+  extends: .tag
+  stage: package
+  needs: [version]
+  artifacts:
+    name: groundstation-$RID-$CI_COMMIT_TAG
+    paths: [groundstation/packages/]
+
+package-linux:
+  extends: .package
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  parallel:
+    matrix:
+      - RID: [linux-x64, linux-arm64]
+  script:
+    - apt-get update && apt-get install -y rpm
+    - cd groundstation
+    - dotnet restore Bajols.GroundStation.slnx --locked-mode
+    - dotnet publish Bajols.GroundStation -c Release -r "$RID" --self-contained true "-p:Version=$DISPLAY_VERSION" -o package-publish
+    - bash packaging/linux.sh package-publish packages "$LINUX_VERSION" "$RID"
+
+package-windows:
+  extends: .package
+  tags: [windows]
+  variables:
+    RID: win-x64
+  rules:
+    - if: '$ENABLE_WINDOWS != "true"'
+      when: never
+    - !reference [.tag, rules]
+  script:
+    - cd groundstation
+    - dotnet restore Bajols.GroundStation.slnx --locked-mode
+    - dotnet publish Bajols.GroundStation -c Release -r win-x64 --self-contained true "-p:Version=$env:DISPLAY_VERSION" -o package-publish
+    - |
+      if (!(Test-Path package-publish/Bajols.GroundStation.exe)) { throw "Missing executable" }
+      New-Item -ItemType Directory -Path packages -Force | Out-Null
+      & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:DISPLAY_VERSION" packaging/windows.iss
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+package-firmware:
+  extends: [.arduino, .tag]
+  stage: package
+  needs: [version]
+  parallel:
+    matrix:
+      - BOARD: mega
+        PROFILE: [bench, sub-tether-monitor, shore-radio, buoy-radio]
+      - BOARD: esp32
+        PROFILE: [shore-radio, buoy-radio]
+  script:
+    - |
+      sketch=firmware/vehicle
+      flags=()
+      case "$PROFILE" in
+        bench)
+          flags=(--build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_ENABLE_BENCH_CONTROL -DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=10 -DBAJOLS_INA228_SHUNT_UOHM=1000 -DBAJOLS_INA228_ADDRESS=0x41')
+          ;;
+        sub-tether-monitor)
+          flags=(--build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_USE_SERIAL1 -DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=10')
+          ;;
+        *-radio)
+          sketch=firmware/radio
+          arduino-cli lib install RFM69_LowPowerLab@1.6.0
+          if [[ "$PROFILE" == buoy-radio ]]; then
+            flags=(--build-property 'build.extra_flags=-DBAJOLS_RF_BUOY=1')
+          fi
+          ;;
+      esac
+      arduino-cli compile --fqbn "$fqbn" --libraries firmware/Libraries "${flags[@]}" --output-dir export "$sketch"
+      dest="bundle/firmware/$BOARD-$PROFILE"
+      mkdir -p "$dest"
+      base="export/${sketch##*/}.ino"
+      if [[ "$BOARD" == esp32 ]]; then
+        cp "$base"{,.bootloader,.partitions}.bin "$dest/"
+      else
+        cp "$base.hex" "$dest/"
+      fi
+  artifacts:
+    name: firmware-$BOARD-$PROFILE-$CI_COMMIT_TAG
+    paths: [bundle/firmware/]
+
+upload-firmware:
+  extends: .tag
+  stage: release
+  needs: [package-firmware]
+  image: python:3.12-bookworm
+  script:
+    - cd bundle
+    - python3 -m zipfile -c "bajols-firmware-$CI_COMMIT_TAG.zip" firmware
+    - |
+      curl --fail-with-body --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+        --upload-file "bajols-firmware-$CI_COMMIT_TAG.zip" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/firmware/$CI_COMMIT_TAG/bajols-firmware-$CI_COMMIT_TAG.zip"
+
+release-firmware:
+  extends: .tag
+  stage: release
+  needs: [upload-firmware]
+  image: registry.gitlab.com/gitlab-org/cli:latest
+  script:
+    - echo "Publishing $CI_COMMIT_TAG"
+  release:
+    tag_name: '$CI_COMMIT_TAG'
+    description: 'BAJOLS firmware for $CI_COMMIT_TAG'
+    assets:
+      links:
+        - name: 'bajols-firmware-$CI_COMMIT_TAG.zip'
+          url: '$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/firmware/$CI_COMMIT_TAG/bajols-firmware-$CI_COMMIT_TAG.zip'

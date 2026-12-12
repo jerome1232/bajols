@@ -1,0 +1,90 @@
+.groundstation:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - changes:
+        - groundstation/**/*
+        - protocol/**/*
+        - .gitlab-ci.yml
+        - .gitlab/ci/**/*
+  script:
+    - cd groundstation
+    - dotnet restore Bajols.GroundStation.slnx --locked-mode
+    - dotnet build Bajols.GroundStation.slnx -c Release --no-restore
+    - dotnet test Bajols.GroundStation.slnx -c Release --no-build --no-restore
+
+groundstation-linux:
+  extends: .groundstation
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+
+groundstation-windows:
+  extends: .groundstation
+  tags: [windows]
+  rules:
+    - if: '$ENABLE_WINDOWS != "true"'
+      when: never
+    - !reference [.groundstation, rules]
+
+protocol:
+  image: python:3.12-bookworm
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - changes:
+        - firmware/Libraries/BajolsProtocol/**/*
+        - firmware/tests/bcp/**/*
+        - firmware/tools/**/*
+        - protocol/**/*
+        - .gitlab-ci.yml
+        - .gitlab/ci/**/*
+  script:
+    - python3 firmware/tests/bcp/run_native_tests.py
+    - python3 firmware/tests/bcp/run_native_tests.py --sanitize
+    - python3 -m pip install esp-idf-nvs-partition-gen==0.3.0
+    - python3 firmware/tests/bcp/nvs_generator_smoke.py
+
+arduino-lint:
+  image: buildpack-deps:bookworm
+  rules:
+    - when: on_success
+  script:
+    - curl -fsSL https://raw.githubusercontent.com/arduino/arduino-lint/main/etc/install.sh -o /tmp/install-lint.sh
+    - sh /tmp/install-lint.sh
+    - bin/arduino-lint --compliance specification --library-manager update --project-type sketch firmware/vehicle
+
+compile-sketches:
+  extends: .arduino
+  parallel:
+    matrix:
+      - BOARD: mega
+        MODE: read-only
+      - BOARD: esp32
+        MODE: [read-only, demo-writable]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $BOARD == "esp32"'
+      when: never
+    - changes: [firmware/**/*, .gitlab-ci.yml, .gitlab/ci/**/*]
+  script:
+    - |
+      set -o pipefail
+      mkdir sketches-reports
+      compile() {
+        arduino-cli compile --fqbn "$fqbn" --libraries firmware/Libraries "$@" 2>&1 |
+          tee "sketches-reports/${1##*/}.log"
+      }
+      if [[ "$MODE" == demo-writable ]]; then
+        compile firmware/vehicle --build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=3000 -DBAJOLS_BCP_DEMO_TELEMETRY'
+      else
+        compile firmware/vehicle
+        for sketch in BcpCodecCheck BcpSessionCheck BcpSerialCheck BcpStorageCheck; do
+          compile "firmware/tests/sketches/$sketch"
+        done
+        if [[ "$BOARD" == mega ]]; then
+          compile firmware/tests/sketches/BcpEepromCheck
+        fi
+        compile firmware/monitor
+      fi
+  artifacts:
+    when: always
+    name: sketches-report-$BOARD-$MODE
+    paths: [sketches-reports/]
