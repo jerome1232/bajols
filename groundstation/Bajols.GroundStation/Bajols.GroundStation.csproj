@@ -18,7 +18,7 @@
     <ProjectReference Include="../Bajols.Input/Bajols.Input.csproj" />
   </ItemGroup>
   <Target Name="SetGitDisplayVersion" BeforeTargets="GetAssemblyVersion" Condition="'$(UseGitDisplayVersion)' == 'true'">
-    <Exec Command="git describe --tags --match &quot;v[0-9]*&quot; --always --dirty"
+    <Exec Command="git describe --tags --match &quot;v[0-9]*&quot; --always --dirty=-local"
           WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true"
           IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" StandardErrorImportance="Low">
       <Output TaskParameter="ConsoleOutput" PropertyName="GitDisplayVersion" />
@@ -26,6 +26,16 @@
     </Exec>
     <PropertyGroup Condition="'$(GitDisplayVersionExitCode)' == '0' and '$(GitDisplayVersion)' != ''">
       <InformationalVersion>$([System.Text.RegularExpressions.Regex]::Replace('$(GitDisplayVersion)', '^v', ''))</InformationalVersion>
+    </PropertyGroup>
+    <Exec Command="git branch --show-current"
+          Condition="'$(GitDisplayVersionExitCode)' == '0' and '$(GitDisplayVersion)' != ''"
+          WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true"
+          IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" StandardOutputImportance="Low" StandardErrorImportance="Low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="GitDisplayBranch" />
+      <Output TaskParameter="ExitCode" PropertyName="GitDisplayBranchExitCode" />
+    </Exec>
+    <PropertyGroup Condition="'$(GitDisplayBranchExitCode)' == '0' and '$(GitDisplayBranch)' != '' and '$(GitDisplayBranch)' != 'main' and !$(GitDisplayBranch.StartsWith('release/'))">
+      <InformationalVersion>$(InformationalVersion)-$(GitDisplayBranch.Replace('+', '-'))</InformationalVersion>
     </PropertyGroup>
   </Target>
 </Project>
