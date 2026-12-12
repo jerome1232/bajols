@@ -1,10 +1,10 @@
 # Shore radio, buoy bridge and submarine tether
 
-Status: architecture discussion and component recommendations, 2026-11-20.
-The user selected the **Adafruit RFM69HCW breakout at 915 MHz** for initial RF trials and a buoy radio
-with a hard line down to the submarine. ESP32 Dev Module is the selected ESP32
-platform. Specific bridge boards, tether transceivers, pin assignments, electrical
-protection and RF settings below remain recommendations, not a finalized BOM.
+The shore and buoy radios use **Adafruit RFM69HCW breakouts at 915 MHz**
+for initial trials. The buoy connects to the submarine over **full-duplex
+RS-422**. The classic ESP32 Dev Module is the bridge platform. Carrier
+revisions, connector pin assignments, electrical protection and RF settings
+are still open.
 
 ## Arrangement
 
@@ -14,8 +14,8 @@ flowchart LR
     SHORE <-->|"SPI + interrupt"| SRF["915 MHz RFM69HCW"]
     SRF <-->|"Bidirectional RF; one direction at a time"| BRF["915 MHz RFM69HCW on buoy"]
     BRF <-->|"SPI + interrupt"| BUOY["Buoy ESP32 or Mega"]
-    BUOY <-->|"UART"| BLINE["Buoy differential transceiver"]
-    BLINE <-->|"Two CAT6 twisted pairs; full duplex"| SLINE["Submarine differential transceiver"]
+    BUOY <-->|"UART"| BLINE["Buoy RS-422 transceiver"]
+    BLINE <-->|"Two CAT6 twisted pairs; full duplex"| SLINE["Submarine RS-422 transceiver"]
     SLINE <-->|"UART / BCP"| SUB["Submarine ESP32 or Mega"]
 ```
 
@@ -25,9 +25,9 @@ controller is a third MCU; it does not need an RF module for this arrangement.
 The buoy antenna stays above the water. The CAT6 tether carries differential serial
 between line transceivers at both ends. The radio interface is **SPI**, not a UART.
 
-Four-wire full-duplex RS-422/RS-485 is recommended for the tether: one pair in each
-direction, so commands and telemetry do not require cable-direction switching.
-The tether needs two UART-to-four-wire full-duplex RS-422/RS-485 modules, one at
+The tether uses four-wire, full-duplex RS-422 with one pair in each
+direction so commands and telemetry can travel simultaneously.
+The tether needs two TTL UART-to-RS-422 modules, one at
 the buoy and one at the vehicle. Match each module's UART logic to its
 controller (3.3 V for ESP32, 5 V for Mega). Each module needs separate
 differential TX and RX terminals and must support 115200 baud.
@@ -37,39 +37,20 @@ make a single RFM69HCW transmit and receive simultaneously.
 
 ## Recommended modules
 
-Manufacturer specifications were checked on 2026-11-20. Do not treat stock, prices
-or advertised maximum ranges as measured BAJOLS performance.
-
 | Role | Quantity | Selected or recommended hardware | Reason and qualification |
 |---|---:|---|---|
 | RF | 2 | **Selected:** [Adafruit RFM69HCW 900 MHz breakout, product 3070](https://www.adafruit.com/product/3070) | Configure both radios for 915 MHz. The breakout provides a regulator and level shifting on its inputs. |
 | Shore and buoy bridge MCUs | 2 | **Recommended:** classic ESP32 Dev Module with 4 MB flash; [Espressif ESP32-DevKitC](https://www.espressif.com/en/products/devkits/esp32-devkitc/overview) is a carrier candidate | Reuses the project's ESP32 toolchain; provides SPI, hardware UART and a USB programming/serial connection. Confirm the purchased module's flash size. |
-| Compact tether interface | 2 | **Recommended non-isolated prototype:** [MIKROE RS485 3 Click, MIKROE-2821](https://www.mikroe.com/rs485-3-click) | 3.3 V UART interface using SN65HVD31DR, full-duplex four-wire connection. Requires mikroBUS/header wiring or an adapter; do not assume direct ESP32 pin compatibility. |
-| Isolated tether alternative | 2, replacing the compact interfaces | **Bench candidate:** [Waveshare TTL TO RS422 (B)](https://www.waveshare.com/ttl-to-rs422-b.htm) | Manufacturer specifies full duplex, 3.3–5 V TTL compatibility and power/signal isolation. Its DIN-rail enclosure is bulky; verify enclosure fit and the exact revision's wiring before selection. |
+| Compact tether interface | 2 | Four-wire TTL-to-RS-422 module, such as [JESSINIE B0C1C3VHZW](https://www.amazon.com/dp/B0C1C3VHZW) | Use one at each end. The listed board is a 5 V MAX490 example. Use UART level translation at an ESP32 if the board exposes 5 V signals. |
+| Isolated RS-422 alternative | 2, replacing the compact interfaces | [Waveshare TTL TO RS422 (B)](https://www.waveshare.com/ttl-to-rs422-b.htm) | Full duplex with power and signal isolation. Verify the revision and enclosure fit. |
 | Vehicle controller | Existing board | Selected ESP32 Dev Module, or the supported Mega 2560 | Owns BCP authorization, safety and future actuator drivers. It is separate from the buoy bridge. |
 | Antennas | 2 | Antennas matched to 915 MHz and the chosen module/carrier connector | Keep the buoy antenna clear of the water and enclosure metal; determine antenna arrangement from the actual radio/carrier. |
 
-The [MIKROE specifications](https://www.mikroe.com/rs485-3-click) identify a 3.3 V,
-42.9 × 25.4 mm UART board with separate TX/RX differential terminals. This fits a
-compact point-to-point prototype; it is not a galvanically isolated interface.
-Its always-enabled driver is suitable for one transmitter per pair, not multiple
-active transmitters sharing the same pair. Use the board's actual schematic and
-terminal labels when wiring.
-
-The [Waveshare specifications](https://www.waveshare.com/ttl-to-rs422-b.htm) list an
-approximately 106 × 58.6 × 36 mm enclosure and selectable 120-ohm termination.
-It is an alternative for evaluating isolation, not a finalized submarine module.
-Its case should not be assumed waterproof. Follow its bus-side reference/isolation
-instructions; do not defeat isolation by indiscriminately joining cable and local
-grounds.
-
-For a later custom carrier, [TI THVD1451](https://www.ti.com/product/THVD1451) is a
-full-duplex 3.3–5 V transceiver IC candidate, not a ready-to-connect module. Carrier
-layout, protection and termination would still need design and review.
-
-Generic MAX485/SP3485 two-wire boards are commonly **half-duplex**. They would
-require a different direction-control/scheduling design and are not drop-in
-substitutes for the two-pair arrangement recommended here.
+The JESSINIE listing identifies a MAX490 with separate transmit and receive
+pairs. Confirm the actual board's UART logic levels, terminal labels and
+termination before connecting it. The [MAX490 datasheet](../../datasheets/max490.pdf)
+covers the transceiver IC. The [Waveshare manual](../../datasheets/waveshare-ttl-to-rs422-b-manual.pdf)
+covers the isolated alternative.
 
 ## Connections and logic levels
 
@@ -80,7 +61,7 @@ connection and the reset connection required by the selected driver. Use a
 regulated 3.3 V radio supply with decoupling appropriate to transmit-current pulses;
 check the complete bridge/radio power budget before choosing a regulator.
 
-The [RFM69HCW datasheet](https://cdn.sparkfun.com/datasheets/Wireless/General/RFM69HCW-V1.1.pdf)
+The [RFM69HCW datasheet](../../datasheets/rfm69hcw.pdf)
 is the electrical reference. A breakout does not automatically imply a 5 V-tolerant
 SPI interface. ESP32 logic is the preferred starting point for the two bridges;
 any 5 V MCU connection needs compatible level handling.
@@ -119,7 +100,7 @@ point-to-point arrangement, evaluate termination at the receiving end of each
 unidirectional pair against the actual cable and driver specifications. Inspect
 onboard resistors before adding external ones; a module's default 120-ohm network
 is not automatically the final design. Confirm waveforms with the real tether
-length and connectors. [TI wiring and termination guidance](https://www.ti.com/lit/an/slla272d/slla272d.pdf)
+length and connectors.
 
 CAT6 here is a cable carrying serial signals; Ethernet hardware is not required.
 Label connectors with their actual function and finalize the connector/pinout
@@ -205,9 +186,7 @@ performance validation remain open.
 Before wiring/implementation, settle the intended shore–buoy distance, tether
 length, exact carrier/module revisions, SPI/interrupt/UART pins, 3.3 V power budget,
 isolation/reference arrangement, cable/connector/termination and radio transport
-contract. The full-duplex tether and bridge MCU/module list are recommendations
-for review; only the initial RFM69HCW choice and buoy/hard-line topology are user
-hardware decisions so far.
+contract. Use the selected RS-422 topology when validating the tether.
 
 Related documentation:
 
