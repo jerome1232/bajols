@@ -123,8 +123,7 @@ enum class MovementOwner : uint8_t {
   kNone = 0,
   /// Pc numeric value.
   kPc = 1,
-  /// FlySky numeric value.
-  kFlySky = 2,
+  // Wire value 2 is reserved.
   /// Autonomy numeric value.
   kAutonomy = 3,
 };

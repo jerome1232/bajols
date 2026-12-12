@@ -163,15 +163,11 @@ public enum MovementOwner : byte
     /// </summary>
     Pc,
 
-    /// <summary>
-    /// fly sky is selected as the sole movement owner.
-    /// </summary>
-    FlySky,
-
+    // Wire value 2 is reserved.
     /// <summary>
     /// autonomy is selected as the sole movement owner.
     /// </summary>
-    Autonomy
+    Autonomy = 3
 }
 
 /// <summary>

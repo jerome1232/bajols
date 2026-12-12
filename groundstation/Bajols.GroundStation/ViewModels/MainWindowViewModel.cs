@@ -924,7 +924,6 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     public string ControlSourceLabel => "Control: " + (ConfirmedStatus?.MovementOwner switch
     {
         Bajols.Protocol.MovementOwner.Pc => "Ground station",
-        Bajols.Protocol.MovementOwner.FlySky => "Radio controller",
         Bajols.Protocol.MovementOwner.Autonomy => "Onboard autonomy",
         Bajols.Protocol.MovementOwner.None => "No source selected",
         _ => "Unconfirmed"

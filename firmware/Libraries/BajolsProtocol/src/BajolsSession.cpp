@@ -132,8 +132,7 @@ bool SessionManager::ValidProfile(const ControllerProfile& p) {
   if (p.bench_control &&
       (c.supported_modes != 1 || c.supported_axes != 7 ||
        (c.supported_systems & ~(kObjectReportingSystem | kBenchBallastSystems)) != 0 ||
-       !p.pc_configured ||
-       p.flysky_configured || p.autonomy_configured)) {
+       !p.pc_configured || p.autonomy_configured)) {
     return false;
   }
   if ((c.supported_modes & ~1U) != 0 || (c.supported_axes & ~7U) != 0 ||
@@ -166,8 +165,6 @@ bool SessionManager::Configured(MovementOwner source) const {
   switch (source) {
     case MovementOwner::kPc:
       return profile_.pc_configured;
-    case MovementOwner::kFlySky:
-      return profile_.flysky_configured;
     case MovementOwner::kAutonomy:
       return profile_.autonomy_configured;
     default:

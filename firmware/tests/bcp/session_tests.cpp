@@ -95,7 +95,7 @@ bcp::ControllerProfile Profile() {
   profile.release_depth_mm = 4000;
   profile.depth_stale_ms = 2000;
   profile.pc_configured = true;
-  profile.flysky_configured = true;
+  profile.autonomy_configured = true;
   for (uint8_t i = 0; i < 7; ++i) {
     profile.fault_severity[i] = bcp::FaultSeverity::kBlocking;
   }
@@ -530,17 +530,17 @@ void TestRecoveryAndPersistence() {
 // T17/T30: selector changes and monitoring PC must not disturb local ownership.
 void TestLocalOwner() {
   Peer peer;
-  peer.manager.SetOwner(bcp::MovementOwner::kFlySky, peer.now);
+  peer.manager.SetOwner(bcp::MovementOwner::kAutonomy, peer.now);
   for (uint32_t i = 1; i <= 21; ++i) {
     peer.At((i - 1) * 50);
-    peer.manager.LocalMovement(bcp::MovementOwner::kFlySky, i, 0, 0, 0,
+    peer.manager.LocalMovement(bcp::MovementOwner::kAutonomy, i, 0, 0, 0,
                                peer.now);
   }
-  Check(peer.manager.LocalAction(bcp::MovementOwner::kFlySky,
+  Check(peer.manager.LocalAction(bcp::MovementOwner::kAutonomy,
                                  bcp::MessageType::kArm,
                                  peer.now) == bcp::CommandResultCode::kAccepted,
         "local owner qualified arm");
-  peer.manager.LocalMovement(bcp::MovementOwner::kFlySky, 22, 800, 0, 0,
+  peer.manager.LocalMovement(bcp::MovementOwner::kAutonomy, 22, 800, 0, 0,
                              peer.now);
   peer.Connect(2);
   peer.Send(peer.Movement(-900));
@@ -551,8 +551,8 @@ void TestLocalOwner() {
                 bcp::SafetyState::kDisarmed &&
             peer.manager.Outputs(peer.now).forward == 0,
         "T17 selector change disarms");
-  peer.manager.SetOwner(bcp::MovementOwner::kFlySky, peer.now);
-  Check(!peer.manager.LocalMovement(bcp::MovementOwner::kFlySky, 22, 800, 0, 0,
+  peer.manager.SetOwner(bcp::MovementOwner::kAutonomy, peer.now);
+  Check(!peer.manager.LocalMovement(bcp::MovementOwner::kAutonomy, 22, 800, 0, 0,
                                     peer.now),
         "cached local sample cannot requalify");
 }
@@ -724,7 +724,7 @@ void TestStateMatrix() {
           "matrix disarm preserves higher-priority latch");
     Peer selector;
     EnterFixtureState(selector, state);
-    selector.manager.SetOwner(bcp::MovementOwner::kFlySky, selector.now);
+    selector.manager.SetOwner(bcp::MovementOwner::kAutonomy, selector.now);
     Check(selector.manager.Status(selector.now).safety_state ==
               (state == bcp::SafetyState::kArmed ? bcp::SafetyState::kDisarmed
                                                  : state),
@@ -834,8 +834,8 @@ void TestStopReplayAndFailures() {
   invalid.release_depth_mm = invalid.intervention_depth_mm;
   bcp::SessionManager unsafe(invalid, Boot());
   unsafe.SetDepth(1000, true, 0);
-  unsafe.SetOwner(bcp::MovementOwner::kFlySky, 0);
-  Check(unsafe.LocalAction(bcp::MovementOwner::kFlySky, bcp::MessageType::kArm,
+  unsafe.SetOwner(bcp::MovementOwner::kAutonomy, 0);
+  Check(unsafe.LocalAction(bcp::MovementOwner::kAutonomy, bcp::MessageType::kArm,
                            0) == bcp::CommandResultCode::kBlockingFault,
         "unsafe profile never arms");
   bcp::VerifiedBootState missing = Boot();
@@ -895,7 +895,7 @@ void TestFaultsAndExhaustion() {
   Peer generation;
   generation.Qualify();
   bcp::SessionTestAccess::ExhaustGeneration(generation.manager);
-  generation.manager.SetOwner(bcp::MovementOwner::kFlySky, generation.now);
+  generation.manager.SetOwner(bcp::MovementOwner::kAutonomy, generation.now);
   Check(generation.manager.Status(generation.now).safety_state ==
                 bcp::SafetyState::kFaultFailsafe &&
             generation.manager.Status(generation.now).control_generation ==
@@ -930,7 +930,7 @@ void TestMonitorCapabilities() {
 void TestBenchControl() {
   bcp::ControllerProfile profile = Profile();
   profile.capabilities.supported_systems = 0;
-  profile.flysky_configured = false;
+  profile.autonomy_configured = false;
   Peer ordinary(0, profile);
   ordinary.Qualify();
   Check(ordinary.Action(bcp::MessageType::kArm) ==

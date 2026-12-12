@@ -25,7 +25,7 @@ descent rate or depth.
 
 | Item | Agreed behavior |
 |---|---|
-| Movement owner | Exactly one: PC, FlySky or future autonomy |
+| Movement owner | Exactly one: PC or future onboard autonomy |
 | Owner selection | Physical selector on the vehicle for the initial version |
 | Arming authority | Only the selected owner |
 | Disarm/emergency-stop authority | Either configured control source, regardless of movement ownership |
@@ -137,10 +137,6 @@ Before every arming:
 Non-neutral input, command expiry or ownership change resets qualification.
 Heartbeats do not count. Completing qualification never automatically arms.
 
-For FlySky, zero effort follows its input mapping; it need not mean every stick is
-centered. An arm switch already on at startup or reconnection must be cycled off
-and then on.
-
 While disarmed, accepted commands may establish neutral qualification, but their
 movement values are never retained for execution after arming. Successful arming
 invalidates outstanding tickets by advancing the control generation. Thrust remains
@@ -206,7 +202,7 @@ A new nonce cannot immediately replace an armed PC owner's session. Once movemen
 authorization expires, command-loss failsafe applies and a replacement session may
 be accepted without clearing the latch. When disarmed, a new handshake may replace
 the old session, invalidating its tickets and pending requests. Replacing a monitoring
-PC session while FlySky owns movement does not interrupt FlySky control.
+PC session while onboard autonomy owns movement does not interrupt autonomous control.
 
 Handshake retry/sequence rules and vehicle identity are specified in section 13.
 Session replacement never clears a failsafe or emergency-stop latch.
@@ -263,9 +259,7 @@ owner and sequence before accepting any part. Invalid or non-owner commands do
 not refresh movement expiry. Movement accepts only a sequence newer than the last
 accepted movement command and uses latest-value semantics; never retry old intent.
 
-FlySky needs equivalent input freshness through its adapter. Reading cached channel
-values is not evidence of new operator input; exact receiver-loss detection remains
-an implementation requirement.
+An onboard autonomy adapter must supply fresh samples and detect input loss.
 
 ### Control generation
 
@@ -409,7 +403,7 @@ condition changes. Coalesce pending updates to bound queue size.
 | Status revision | `u32` | Increments when reported state changes |
 | Vehicle uptime | `u32`, ms | Onboard snapshot time; wraps |
 | Safety state | `u8` | Disarmed, armed, command-loss failsafe, emergency-stop latched, fault failsafe |
-| Movement owner | `u8` | None, PC, FlySky, autonomy |
+| Movement owner | `u8` | None, PC, autonomy |
 | Control mode | `u8` | Initially effort control |
 | Control generation | `u32` | Current authorization generation |
 | Arming blockers | `u32` bitmask | All currently applicable blockers |
@@ -443,10 +437,10 @@ Arming blockers report all applicable reasons:
 - Emergency stop requires a verified reset.
 - Blocking onboard fault.
 - Required subsystem unavailable.
-- Explicit arm action has not been reset, such as a FlySky switch still on after reconnecting.
+- Explicit arm action has not been reset.
 
 An empty blocker mask never arms automatically. Neutral qualification applies to
-the selected owner's input; a non-owner PC joystick cannot affect FlySky qualification.
+the selected owner's input; a non-owner PC joystick cannot affect autonomy qualification.
 A connected non-owner PC still receives tickets and status and may assert disarm
 or emergency stop.
 
@@ -577,7 +571,7 @@ be decided before their expected test outcomes can be fixed.
 - Validate ballast mechanism, neutral states, buoyancy adjustment limits and completion criteria.
 - Select/calibrate sensors and stale thresholds; validate depth intervention margin and release hysteresis.
 - Design persistent boot-counter and emergency-latch storage, torn-write recovery and wear handling.
-- Verify iBus input-loss detection, reversal behavior and source-transition safety.
+- Verify reversal behavior and source-transition safety.
 - Measure parser, safety-loop and output latency budgets; verify serial throughput and AVR RAM use.
 - Finalize outstanding wire semantics below before producing authoritative golden vectors.
 
@@ -593,7 +587,7 @@ Changes require explicit revision; shared conformance vectors must use these val
 | Field | Agreed values |
 |---|---|
 | Safety state | 0 disarmed; 1 armed; 2 command-loss failsafe; 3 emergency-stop latched; 4 fault failsafe |
-| Movement owner | 0 none; 1 PC; 2 FlySky; 3 autonomy |
+| Movement owner | 0 none; 1 PC; 2 reserved; 3 autonomy |
 | Control mode | 0 none; 1 effort |
 | Buoyancy action | 0 none; 1 seek neutral; 2 seek positive; 3 seek negative; 4 emergency evacuation |
 | Action status | 0 inactive; 1 running; 2 completed; 3 failed; 4 unavailable |

@@ -49,10 +49,8 @@ struct ControllerProfile {
   // Configured PC may monitor, command when selected, and stop regardless of
   // owner.
   bool pc_configured;
-  // Configured local sources; adapters must supply fresh samples and action
-  // edges.
-  bool flysky_configured;
-  // Whether the future local autonomy adapter is provisioned.
+  // Whether the future local autonomy adapter is provisioned. The adapter
+  // must supply fresh samples and action edges.
   bool autonomy_configured;
   // Dry bench only: PC movement and direct ballast control without depth feedback.
   bool bench_control;

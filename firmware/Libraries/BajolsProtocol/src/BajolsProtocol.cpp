@@ -443,7 +443,9 @@ bool HasKnownQualityFlags(const TelemetryRecord& record) {
 
 bool HasUnknownControlValues(const VehicleStatus& s) {
   return static_cast<uint8_t>(s.safety_state) > 4 ||
-         static_cast<uint8_t>(s.movement_owner) > 3 ||
+         (s.movement_owner != MovementOwner::kNone &&
+          s.movement_owner != MovementOwner::kPc &&
+          s.movement_owner != MovementOwner::kAutonomy) ||
          static_cast<uint8_t>(s.control_mode) > 1 ||
          static_cast<uint8_t>(s.buoyancy_action) > 4 ||
          static_cast<uint8_t>(s.buoyancy_action_status) > 4 ||

@@ -321,8 +321,6 @@ The simulated vehicle models authorization, tickets, replay/idempotency, safety
 latches and illustrative motion, not hydrodynamics. Depth can also be overridden by
 fault injection, buoyancy estimate stays unknown, and evacuation completion is simulated. Its 4.5 m
 intervention / 4 m release profile is a test fixture, not approved hardware calibration.
-FlySky ownership can be selected in model tests, but no physical iBus adapter or
-FlySky arming switch is implemented in this desktop simulator.
 
 Onboard firmware still owns real actuator control and safety. Persistent boot/latch
 storage, ballast hardware, sensors, profile validation and powered testing remain

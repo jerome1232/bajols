@@ -83,7 +83,7 @@ bcp::ControllerProfile Profile() {
   profile.release_depth_mm = 4000;
   profile.depth_stale_ms = 2000;
   profile.pc_configured = true;
-  profile.flysky_configured = true;
+  profile.autonomy_configured = true;
   for (uint8_t i = 0; i < 7; ++i) {
     profile.fault_severity[i] = bcp::FaultSeverity::kBlocking;
   }
@@ -481,17 +481,17 @@ void TestCancellation() {
   partial_rx.Step();
   Check(partial_rx.packets.empty(), "cancellation drops partial RX");
   Fixture local;
-  local.manager.SetOwner(bcp::MovementOwner::kFlySky, 0);
+  local.manager.SetOwner(bcp::MovementOwner::kAutonomy, 0);
   for (uint32_t i = 1; i <= 21; ++i) {
     local.clock.now = (i - 1) * 50;
-    local.manager.LocalMovement(bcp::MovementOwner::kFlySky, i, 0, 0, 0,
+    local.manager.LocalMovement(bcp::MovementOwner::kAutonomy, i, 0, 0, 0,
                                 local.clock.now);
   }
-  Check(local.manager.LocalAction(bcp::MovementOwner::kFlySky,
+  Check(local.manager.LocalAction(bcp::MovementOwner::kAutonomy,
                                   bcp::MessageType::kArm,
                                   1000) == bcp::CommandResultCode::kAccepted,
         "local qualification");
-  local.manager.LocalMovement(bcp::MovementOwner::kFlySky, 22, 500, 0, 0, 1000);
+  local.manager.LocalMovement(bcp::MovementOwner::kAutonomy, 22, 500, 0, 0, 1000);
   local.endpoint.Reset(1000);
   Check(local.manager.Outputs(1000).forward == 500,
         "PC transport cancellation preserves local owner");

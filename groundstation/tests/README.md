@@ -22,5 +22,5 @@ From `groundstation/`, run `dotnet test Bajols.GroundStation.slnx --configuratio
   bounded placement and world points moving relative to the vehicle under thrust.
 
 These tests do not validate ballast physics, durable emergency/identity storage,
-actual FlySky inputs or powered actuator behavior. See [protocol conformance](../../protocol/CONFORMANCE.md) and
+physical control inputs or powered actuator behavior. See [protocol conformance](../../protocol/CONFORMANCE.md) and
 [ground-station operation](../README.md) for scope and hardware prerequisites.
