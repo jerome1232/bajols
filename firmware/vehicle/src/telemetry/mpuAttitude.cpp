@@ -38,6 +38,7 @@ struct Quaternion {
 constexpr Vector kMagBias = {BAJOLS_MPU_MAG_BIAS_UT};
 #ifdef BAJOLS_MPU_USB_CALIBRATION
 #include "imuCalibration.h"
+#include "compassCapture.h"
 #endif
 enum class CompassState { Unavailable, Probe, EnterFuseMode, ReadTrim, Start, Sampling };
 CompassState compass = CompassState::Unavailable;
@@ -238,7 +239,16 @@ bool CalibrationMode(uint32_t now) {
   static byte length = 0;
   static uint8_t announced = 255;
   static bool finished = false;
+  static bool checked_plan = false;
   if (finished) return false;
+  if (!checked_plan) {
+    checked_plan = true;
+    if (capture::Begin(now)) {
+      calibrating = true;
+      Wire.setClock(50000);
+      Wire.setWireTimeout(6000, true);
+    }
+  }
   if (!calibrating && !length && (now >= 8000 || Serial.peek() != 0xff)) return false;
   while (Serial.available()) {
     char ch = Serial.read();
@@ -249,6 +259,10 @@ bool CalibrationMode(uint32_t now) {
     line[length] = 0;
     length = 0;
     if (!strcmp(line, "\377BAJOLS-IMU1")) {
+      if (capture::running) {
+        capture::running = false;
+        digitalWrite(LED_BUILTIN, LOW);
+      }
       calibrating = true;
       // Repeat identification so the USB client sees the compass response.
       configured = false;
@@ -267,6 +281,16 @@ bool CalibrationMode(uint32_t now) {
         mag_valid = false;
         return false;
       }
+      if (!strcmp(line, "RECORD2") || !strcmp(line, "RECORD3")) {
+        if (sensor && configured && mag_valid && now - last_mag_sample < kMaxGapMs &&
+            capture::Plan(line[6] - '0')) Serial.println(F("PLANNED"));
+        else Serial.println(F("ERROR"));
+        continue;
+      }
+      if (!strcmp(line, "DOWNLOAD")) {
+        capture::Download();
+        continue;
+      }
       Calibration candidate;
       if (configured && sensor && DecodeSave(line, candidate) && StoreCalibration(candidate)) {
         Serial.println(F("SAVED"));
@@ -277,6 +301,10 @@ bool CalibrationMode(uint32_t now) {
   if (!calibrating) {
     if (now >= 8000) length = 0;
     return length != 0;
+  }
+  if (capture::running) {
+    capture::Tick(now);
+    return true;
   }
   if (announced != sensor) {
     PrintSettings();
@@ -355,7 +383,8 @@ void StepImuAttitude(uint32_t now) {
 #ifdef BAJOLS_MPU_USB_CALIBRATION
   if (calibrating) {
     bool fresh = mag_valid && now - last_mag_sample < kMaxGapMs;
-    SampleCalibration(accel, gyro, magnetic_field, fresh, now);
+    if (capture::running) capture::Collect(accel, magnetic_field, fresh, now);
+    else SampleCalibration(accel, gyro, magnetic_field, fresh, now);
     return;
   }
   ApplyCalibration(accel, gyro);
