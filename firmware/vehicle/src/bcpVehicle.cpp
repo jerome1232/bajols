@@ -139,7 +139,20 @@ auto& bcp_serial = Serial1;
 #else
 auto& bcp_serial = Serial;
 #endif
+#if defined(BAJOLS_MPU_USB_CALIBRATION)
+#if !defined(BAJOLS_MPU6500_ADDRESS) || !defined(BAJOLS_BCP_ENABLE_EEPROM_WRITES) || !defined(__AVR_ATmega2560__) || defined(BAJOLS_BCP_USE_SERIAL1)
+#error "USB calibration requires writable Mega USB firmware with an MPU."
+#endif
+static_assert(BAJOLS_BCP_EEPROM_BASE + bcp::IdentityJournal::kWindowSize <= 2048, "Compass recording and calibration reserve EEPROM bytes 2048-4095.");
+// Check the first byte before allowing the runtime to consume any USB data.
+struct UsbPort : bcp::BasicArduinoSerialPort<decltype(Serial)> {
+  UsbPort() : BasicArduinoSerialPort(Serial) {}
+  bool selected = false;
+  int Read() override { return selected ? Serial.read() : -1; }
+} port;
+#else
 bcp::BasicArduinoSerialPort<decltype(Serial)> port(bcp_serial);
+#endif
 #if defined(BAJOLS_BCP_SERIAL1_DIAGNOSTICS)
 #if !defined(BAJOLS_BCP_USE_SERIAL1)
 #error "BAJOLS_BCP_SERIAL1_DIAGNOSTICS requires BAJOLS_BCP_USE_SERIAL1."
@@ -238,6 +251,12 @@ void Begin() {
 }
 
 void Step() {
+#if defined(BAJOLS_MPU_USB_CALIBRATION)
+  if (!port.selected) {
+    if (CalibrationMode(millis())) return;
+    if ((Serial.available() && Serial.peek() != 0xff) || millis() >= 8000) port.selected = true;
+  }
+#endif
   const uint32_t now = clock_source.Now();
 #if defined(BAJOLS_BCP_SERIAL1_DIAGNOSTICS)
   if (!reported_serial1_rx && bcp_serial.available() > 0) {

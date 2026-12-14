@@ -3,6 +3,10 @@
 #if defined(BAJOLS_MPU6500_ADDRESS)
 #include <Arduino.h>
 #include <Wire.h>
+#ifdef BAJOLS_MPU_USB_CALIBRATION
+#include <EEPROM.h>
+#include <util/crc16.h>
+#endif
 #include <math.h>
 
 namespace bajols {
@@ -32,6 +36,9 @@ struct Quaternion {
 };
 
 constexpr Vector kMagBias = {BAJOLS_MPU_MAG_BIAS_UT};
+#ifdef BAJOLS_MPU_USB_CALIBRATION
+#include "imuCalibration.h"
+#endif
 enum class CompassState { Unavailable, Probe, EnterFuseMode, ReadTrim, Start, Sampling };
 CompassState compass = CompassState::Unavailable;
 Vector mag_trim = {};
@@ -90,6 +97,13 @@ void StepCompass(uint32_t now) {
       if (last_probe && now - last_probe < 1000) return;
       last_probe = now;
       const bool responded = Read(0x00, raw, 1, kCompassAddress);
+#ifdef BAJOLS_MPU_USB_CALIBRATION
+      if (calibrating) {
+        Serial.print(F("AK8963 "));
+        if (responded) Serial.println(raw[0], HEX);
+        else Serial.println(F("NO_REPLY"));
+      }
+#endif
       if (responded && raw[0] == 0x48 &&
           Write(0x0A, 0, kCompassAddress)) {
         compass = CompassState::EnterFuseMode;
@@ -142,6 +156,14 @@ void StepCompass(uint32_t now) {
       magnetic_field = {signedLittleEndian(3) * mag_trim.y - kMagBias.x,
                         -static_cast<float>(signedLittleEndian(1)) * mag_trim.x - kMagBias.y,
                         signedLittleEndian(5) * mag_trim.z - kMagBias.z};
+#ifdef BAJOLS_MPU_USB_CALIBRATION
+      if (!calibrating) {
+        magnetic_field.x -= correction.mag[0] * .1f;
+        magnetic_field.y -= correction.mag[1] * .1f;
+        magnetic_field.z -= correction.mag[2] * .1f;
+        magnetic_field = RotateToHull(magnetic_field);
+      }
+#endif
       last_mag_sample = now;
       mag_valid = true;
       return;
@@ -208,6 +230,64 @@ bcp::TelemetryRecord AngleRecord(bcp::MeasurementId id, uint32_t now,
 }
 
 }  // namespace
+#ifdef BAJOLS_MPU_USB_CALIBRATION
+// Only the first USB request after reset can select maintenance mode.
+// BCP never receives control traffic in this mode. Reset to resume normal use.
+bool CalibrationMode(uint32_t now) {
+  static char line[80];
+  static byte length = 0;
+  static uint8_t announced = 255;
+  static bool finished = false;
+  if (finished) return false;
+  if (!calibrating && !length && (now >= 8000 || Serial.peek() != 0xff)) return false;
+  while (Serial.available()) {
+    char ch = Serial.read();
+    if (ch != '\n') {
+      if (length < sizeof(line) - 1) line[length++] = ch;
+      continue;
+    }
+    line[length] = 0;
+    length = 0;
+    if (!strcmp(line, "\377BAJOLS-IMU1")) {
+      calibrating = true;
+      // Repeat identification so the USB client sees the compass response.
+      configured = false;
+      mag_valid = false;
+      // Allow extra rise time on the bench harness during maintenance only.
+      Wire.setClock(50000);
+      Wire.setWireTimeout(6000, true);
+      announced = 255;
+    } else if (calibrating) {
+      if (!strcmp(line, "EXIT")) {
+        Wire.setClock(100000);
+        Wire.setWireTimeout(2500, true);
+        calibrating = false;
+        finished = true;
+        ResetReference();
+        mag_valid = false;
+        return false;
+      }
+      Calibration candidate;
+      if (configured && sensor && DecodeSave(line, candidate) && StoreCalibration(candidate)) {
+        Serial.println(F("SAVED"));
+        PrintSettings();
+      } else Serial.println(F("ERROR"));
+    } else return false;
+  }
+  if (!calibrating) {
+    if (now >= 8000) length = 0;
+    return length != 0;
+  }
+  if (announced != sensor) {
+    PrintSettings();
+    announced = sensor;
+  }
+  StepImuAttitude(now);
+  return true;
+}
+#endif
+
+
 uint32_t ImuDiagnostics(uint32_t now) {
   using namespace bcp::diagnostic;
   uint32_t flags = kMpuEnabled;
@@ -231,6 +311,21 @@ void StepImuAttitude(uint32_t now) {
                  Write(0x6B, 1) && Write(0x6C, 0) &&
                  Write(0x1A, 3) && Write(0x19, 9) &&
                  Write(0x1B, 0) && Write(0x1C, 0) && Write(0x1D, 3);
+#ifdef BAJOLS_MPU_USB_CALIBRATION
+    SelectCalibration(configured ? id : 0);
+    if (calibrating && !configured) {
+      uint8_t other = 0;
+      if (Read(0x75, &other, 1, kAddress ^ 1) && (other == 0x70 || other == 0x71)) {
+        Serial.print(F("ADDRESS "));
+        Serial.println(kAddress ^ 1, HEX);
+      } else if (id == 0x70 || id == 0x71) {
+        Serial.println(F("CONFIG"));
+      } else {
+        Serial.print(F("ID "));
+        Serial.println(id, HEX);
+      }
+    }
+#endif
     compass = CompassState::Unavailable;
     mag_valid = false;
     // Either motion ID can have an AK8963 on the auxiliary bus.
@@ -242,6 +337,10 @@ void StepImuAttitude(uint32_t now) {
   uint8_t raw[14];
   if (!Read(0x3B, raw, sizeof(raw))) {
     configured = false;
+#ifdef BAJOLS_MPU_USB_CALIBRATION
+    sensor = 0;
+    if (calibrating) Serial.println(F("READ"));
+#endif
     ResetReference();
     return;
   }
@@ -253,6 +352,14 @@ void StepImuAttitude(uint32_t now) {
   }
   Vector accel = BodyVector(raw, 1.0f / 16384.0f);
   Vector gyro = BodyVector(raw + 8, kRadiansPerGyroCount);
+#ifdef BAJOLS_MPU_USB_CALIBRATION
+  if (calibrating) {
+    bool fresh = mag_valid && now - last_mag_sample < kMaxGapMs;
+    SampleCalibration(accel, gyro, magnetic_field, fresh, now);
+    return;
+  }
+  ApplyCalibration(accel, gyro);
+#endif
   const float accel_norm = accel.Length();
   if (!gyro_ready) {
     // Gravity is enough to tilt-compensate the compass before gyro bias
@@ -302,7 +409,11 @@ bcp::TelemetryRecord ReadMagneticHeading(uint32_t now) {
     return {bcp::MeasurementId::kHeading, 8, bcp::kUnknownAgeMs, 0};
   }
   const int32_t angle = lroundf(atan2f(left, forward) * kCentidegreesPerRadian);
+#ifdef BAJOLS_MPU_USB_CALIBRATION
+  const int32_t heading = AlignCompass(angle);
+#else
   const int32_t heading = (angle + 36000L) % 36000L;
+#endif
   auto record = AngleRecord(bcp::MeasurementId::kHeading, now, heading);
   if (record.sample_age_ms != bcp::kUnknownAgeMs && record.sample_age_ms < mag_age) {
     record.sample_age_ms = static_cast<uint16_t>(mag_age);

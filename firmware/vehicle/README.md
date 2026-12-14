@@ -61,9 +61,9 @@ I²C level shifter if the Mega bus is pulled up to 5 V. Verify the breakout's su
 and logic requirements before connecting it. Keep its mode select in I²C mode and
 strap AD0 low for address `0x68` or high for `0x69`.
 
-Use the axes in the [MPU-9250 datasheet](../../datasheets/mpu-9250.pdf) to mount
-the module with positive X toward the bow, positive Y toward starboard and
-positive Z down. Add
+The default [MPU axes](../../datasheets/mpu-9250.pdf) are positive X toward
+the bow, positive Y toward starboard and positive Z down. For a different
+mounting orientation, use the six-position procedure below. Add
 `-DBAJOLS_MPU6500_ADDRESS=0x68` to the existing vehicle build's
 `compiler.cpp.extra_flags` and omit `BAJOLS_BCP_DEMO_TELEMETRY`. Use the
 updated ground station and upload the resulting build using the existing vehicle
@@ -89,7 +89,7 @@ estimation.
 The compass applies the [AK8963](../../datasheets/ak8963.pdf) factory sensitivity adjustment. For an installed
 hull with a measured hard-iron offset, add
 `-DBAJOLS_MPU_MAG_BIAS_UT=forward,left,up` using numeric offsets in microteslas
-in those body axes. Compare the heading with a known compass direction with the
+in the default axes before mounting correction. Compare the heading with a known compass direction with the
 hull level and pitched, and check for changes when the motor and pump run.
 
 ## Telemetry and command boundary
