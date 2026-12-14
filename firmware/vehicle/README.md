@@ -71,7 +71,9 @@ upload procedure. Keep the hull still for about two seconds after power-up while
 the gyro bias is measured.
 
 The 3D model pitches nose-up when the bow lifts and turns clockwise when the
-bow turns starboard. A working AK8963 supplies magnetic heading. When its
+bow turns starboard. For both MPU IDs (0x70 and 0x71), firmware enables I²C bypass and probes
+address 0x0C for an AK8963 with ID 0x48. Missing devices are retried once
+per second. A working AK8963 supplies magnetic heading. When its
 reading is unavailable, the display uses gyro yaw relative to initialization.
 That reference can reset after an IMU interruption and drifts over time. The
 accelerometer corrects tilt. Acceleration is currently used onboard for attitude

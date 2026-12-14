@@ -82,12 +82,18 @@ void StepCompass(uint32_t now) {
   switch (compass) {
     case CompassState::Unavailable:
       return;
-    case CompassState::Probe:
-      if (Read(0x00, raw, 1, kCompassAddress) && raw[0] == 0x48 &&
+    case CompassState::Probe: {
+      // Keep an absent compass off the 100 Hz motion sampling path.
+      static uint32_t last_probe = 0;
+      if (last_probe && now - last_probe < 1000) return;
+      last_probe = now;
+      const bool responded = Read(0x00, raw, 1, kCompassAddress);
+      if (responded && raw[0] == 0x48 &&
           Write(0x0A, 0, kCompassAddress)) {
         compass = CompassState::EnterFuseMode;
       }
       return;
+    }
     case CompassState::EnterFuseMode:
       if (Write(0x0A, 0x0F, kCompassAddress)) {
         compass = CompassState::ReadTrim;
@@ -128,12 +134,12 @@ void StepCompass(uint32_t now) {
       }
       // The AK8963 is mounted with X/Y swapped and Z reversed relative
       // to the motion die. Transform its axes to forward, left, up.
-      const auto word = [&](uint8_t low) {
+      const auto signedLittleEndian = [&](uint8_t low) {
         return static_cast<int16_t>((static_cast<uint16_t>(raw[low + 1]) << 8) | raw[low]);
       };
-      magnetic_field = {word(3) * mag_trim.y - kMagBias.x,
-                        -word(1) * mag_trim.x - kMagBias.y,
-                        word(5) * mag_trim.z - kMagBias.z};
+      magnetic_field = {signedLittleEndian(3) * mag_trim.y - kMagBias.x,
+                        -static_cast<float>(signedLittleEndian(1)) * mag_trim.x - kMagBias.y,
+                        signedLittleEndian(5) * mag_trim.z - kMagBias.z};
       last_mag_sample = now;
       mag_valid = true;
       return;
@@ -211,7 +217,8 @@ void StepImuAttitude(uint32_t now) {
                  Write(0x1B, 0) && Write(0x1C, 0) && Write(0x1D, 3);
     compass = CompassState::Unavailable;
     mag_valid = false;
-    if (configured && id == 0x71 && Write(0x6A, 0) && Write(0x37, 2)) {
+    // Either motion ID can have an AK8963 on the auxiliary bus.
+    if (configured && Write(0x6A, 0) && Write(0x37, 2)) {
       compass = CompassState::Probe;
     }
     return;
