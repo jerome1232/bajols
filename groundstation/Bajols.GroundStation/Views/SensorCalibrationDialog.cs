@@ -31,6 +31,7 @@ internal sealed class SensorCalibrationDialog : Window
         Width = 106, ClipValueToMinMax = true
     };
     private readonly Button resetAlignment = new() { Content = "Reset alignment" };
+    private readonly BowCompass dial = new();
     private readonly TextBlock beforeLabel = new();
     private readonly TextBlock preview = new() { TextWrapping = TextWrapping.Wrap };
     private Vector3 lastAccel, lastField;
@@ -108,6 +109,7 @@ internal sealed class SensorCalibrationDialog : Window
                 resetAlignment
             }
         };
+        Grid.SetColumn(alignment, 1);
         Content = new ScrollViewer
         {
             Content = new StackPanel
@@ -122,7 +124,7 @@ internal sealed class SensorCalibrationDialog : Window
                     live, Row(gyro, faces, cancel),
                     Row(new TextBlock { Text = "Compass", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, level, compass, finish),
                     Row(plan, download), positions, hint, progress, remaining, coverage, plot,
-                    alignment,
+                    new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 20, Children = { dial, alignment } },
                     settings, Row(reset, save),
                     new TextBlock { Text = "Closing discards unsaved changes. Hold still for startup gyro calibration after closing.", TextWrapping = TextWrapping.Wrap }
                 }
@@ -538,6 +540,7 @@ internal sealed class SensorCalibrationDialog : Window
         bool validOffset = offset.Value == calibration.BowOffset;
         double? bearing = ready && magnetic && validOffset ? calibration.MagneticHeading(lastAccel, lastField) : null;
         double? heading = bearing is double raw ? calibration.CorrectHeading(raw) : null;
+        dial.Update(bearing, heading);
         preview.Text = !ready ? "Open USB for live bow direction." :
             !validOffset ? "Enter a whole offset from 0 to 359°." :
             heading is double bow ? $"Bow {Math.Round(bow, 1) % 360:000.0}° magnetic" :

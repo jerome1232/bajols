@@ -141,7 +141,10 @@ settings. Recalibrate if you replace the module with another of the same type.
 After mounting and magnetic calibration, compare a level clockwise quarter turn
 with gyro yaw in **Vehicle diagnostics → Mark start**. If magnetic heading
 consistently decreases while gyro yaw increases, open **Sensor calibration**
-and try **Reverse compass direction**. The preview applies reversal first,
+and try **Reverse compass direction**. The north-up dial shows the staged bow direction with a rotating hull and
+a **BOW** pointer. The hollow circle on its rim marks the bearing before
+alignment. Both markers disappear when readings are unavailable.
+The preview applies reversal first,
 then adds the clockwise **Bow offset** (whole degrees 0–359) and wraps at north.
 With the offset at zero, point the bow at a known magnetic bearing and subtract
 the preview from that bearing, adding 360° if negative. For example, a preview
