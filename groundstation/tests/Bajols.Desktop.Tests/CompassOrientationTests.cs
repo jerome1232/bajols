@@ -25,7 +25,7 @@ public sealed class CompassOrientationTests
         return cal;
     }
 
-    private static void Capture(ImuCalibration cal, int code, bool badGravity = false, bool east = false)
+    private static void Capture(ImuCalibration cal, int code, bool badGravity = false, bool east = false, float variation = 0)
     {
         cal.BeginMapping();
         var random = new Random(42);
@@ -34,6 +34,7 @@ public sealed class CompassOrientationTests
             float Angle() => random.NextSingle() * MathF.Tau;
             Quaternion q = i < 20 ? Quaternion.Identity : Quaternion.CreateFromYawPitchRoll(Angle(), Angle(), Angle());
             Vector3 field = Vector3.Transform(east ? new(0, 210, -430) : new Vector3(210, 0, -430), q);
+            field *= 1 + (i % 2 == 0 ? variation : -variation);
             Vector3 up = Vector3.Transform(Vector3.UnitZ, badGravity && i >= 20
                 ? Quaternion.CreateFromYawPitchRoll(Angle(), Angle(), Angle()) : q);
             cal.AddOrientation(Board(up * 1000), ImuCalibration.MapField(Board(field), code) + Bias);
@@ -66,6 +67,17 @@ public sealed class CompassOrientationTests
                 Assert.InRange(heading!.Value, 223, 227);
             }
         }
+    }
+
+    /// <summary>Strength variation alone should not disqualify consistent directions.</summary>
+    [Fact]
+    public void MapsVariableFieldStrengthWithWarning()
+    {
+        var cal = Mounted();
+        Capture(cal, 0, variation: .25f);
+        Assert.True(cal.FinishCompass(), cal.Guidance);
+        Assert.Contains("High field variation", cal.Guidance);
+        Assert.Equal(0, cal.MagneticAxes);
     }
 
     /// <summary>Insufficient tilt, inconsistent samples and an east reference must not change settings.</summary>

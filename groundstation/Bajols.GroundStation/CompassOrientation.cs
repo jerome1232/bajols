@@ -88,10 +88,17 @@ internal sealed partial class ImuCalibration
         }
         Vector3[] fields = Cloud.Select(v => v - center).ToArray();
         double radius = fields.Average(v => v.Length());
-        if (radius < 150 || fields.Any(v => v.Length() < 1) ||
-            Math.Sqrt(fields.Average(v => Math.Pow(v.Length() - radius, 2))) > radius * .10)
+        if (radius < 150 || fields.Any(v => v.Length() < 1))
         {
-            return Pause("Field strength varies too much. Move away from magnetic interference and repeat.");
+            return Pause("Field too weak to resolve direction. Check the sensor and repeat.");
+        }
+
+        double variation = Math.Sqrt(fields.Average(v => Math.Pow(v.Length() - radius, 2))) / radius;
+        // Compare magnetic inclination independently of changes in field strength.
+        // Keep the original cloud for offset calibration and plotting.
+        for (int i = 0; i < fields.Length; i++)
+        {
+            fields[i] = Vector3.Normalize(fields[i]);
         }
 
         var mount = Mount;
@@ -108,7 +115,7 @@ internal sealed partial class ImuCalibration
                 squared += vertical * vertical;
             }
             double mean = sum / fields.Length;
-            double error = Math.Sqrt(Math.Max(0, squared / fields.Length - mean * mean)) / radius;
+            double error = Math.Sqrt(Math.Max(0, squared / fields.Length - mean * mean));
             if (error < best)
             {
                 second = best;
@@ -133,13 +140,14 @@ internal sealed partial class ImuCalibration
             Vector3 up = upSamples[i];
             north += hull - up * Vector3.Dot(hull, up);
         }
-        if (north.Length() < NorthSamples * radius * .1 || Math.Abs(north.X) < .866 * north.Length())
+        if (north.Length() < NorthSamples * .1 || Math.Abs(north.X) < .866 * north.Length())
         {
             return Pause("North reference unclear. Restart with the bow level and within 30° of magnetic north.");
         }
         values[18] = (short)(north.X < 0 ? winner ^ 7 : winner);
         Align(false, 0);
-        Guidance = $"Staged axes {AxisLabel} · Vertical field scatter {best * radius / 10:F1} µT. Reversal and bow offset reset. Check tilt and a clockwise turn before saving.";
+        string warning = variation > .10 ? "High field variation" : "Field variation";
+        Guidance = $"Staged axes {AxisLabel} · {warning} {variation:P1} · Direction scatter {best:P1}. Reversal and bow offset reset. Check tilt and a clockwise turn before saving.";
         return true;
     }
 }

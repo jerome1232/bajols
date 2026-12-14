@@ -82,9 +82,20 @@ when starboard drops. Roll becomes unavailable near vertical pitch. For both MPU
 address 0x0C for an AK8963 with ID 0x48. Missing devices are retried once
 per second. A working AK8963 supplies magnetic heading. When its
 reading is unavailable, the display uses gyro yaw relative to initialization.
-That reference can reset after an IMU interruption and drifts over time. The
-accelerometer corrects tilt. Acceleration is currently used onboard for attitude
-estimation.
+That reference can reset after an IMU interruption and drifts without a compass.
+
+After startup, the [Mahony filter](src/telemetry/mahony.h) integrates calibrated
+gyro rates at a nominal 100 Hz. Accelerometer feedback corrects tilt within
+15% of 1 g. Fresh tilt-compensated compass samples correct yaw only. The first
+accepted field sets magnetic north relative to the startup frame, so relative
+yaw stays continuous if the compass comes online later. Proportional and
+integral gains are 2.0 and 0.05, with residual bias correction limited to
+0.05 rad/s per axis.
+
+Fields outside 10–100 µT or more than 25% from the initial magnitude are
+ignored for feedback. Heading coasts on the gyro during such disturbances.
+Interference that changes direction without changing magnitude can still
+bias heading. Check heading with the thrusters running before relying on it.
 
 The compass applies the [AK8963](../../datasheets/ak8963.pdf) factory sensitivity adjustment. For an installed
 hull with a measured hard-iron offset, add
