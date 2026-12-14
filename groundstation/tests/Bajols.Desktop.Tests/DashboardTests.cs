@@ -51,6 +51,12 @@ public sealed class DashboardTests
             Assert.False(vm.DisarmCommand.CanExecute(null));
             AssertDashboardFits(window);
             AssertAttitudeProjection(window);
+            var diagnosticsItem = window.FindControl<MenuItem>("DiagnosticsItem")!;
+            diagnosticsItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            diagnosticsItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            var diagnostics = Assert.Single(window.OwnedWindows.OfType<DiagnosticsDialog>());
+            Assert.Contains(diagnostics.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "No confirmed status");
+            diagnostics.Close();
             vm.HoldInput(true);
             vm.Forward = 0.5;
             window.FindControl<MenuItem>("ControlsItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));

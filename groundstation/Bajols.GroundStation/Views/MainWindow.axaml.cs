@@ -84,6 +84,29 @@ public partial class MainWindow : Window
     /// </summary>
     private MainWindowViewModel? Model => DataContext as MainWindowViewModel;
 
+    private DiagnosticsDialog? diagnostics;
+
+    private void ShowDiagnostics(object? sender, RoutedEventArgs e)
+    {
+        if (Model is not { } model)
+        {
+            return;
+        }
+
+        model.ReleaseInput();
+        if (diagnostics == null)
+        {
+            diagnostics = new DiagnosticsDialog(model);
+            diagnostics.Closed += (_, _) => diagnostics = null;
+            diagnostics.Show(this);
+        }
+        else
+        {
+            diagnostics.WindowState = WindowState.Normal;
+            diagnostics.Activate();
+        }
+    }
+
     private async void ShowControls(object? sender, RoutedEventArgs e)
     {
         Model?.ReleaseInput();

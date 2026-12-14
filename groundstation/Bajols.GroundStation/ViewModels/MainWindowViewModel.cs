@@ -885,6 +885,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// Latest immutable client snapshot, or null when no client exists.
     /// </summary>
     private ClientSnapshot? Snapshot => client?.Snapshot;
+    internal BenchDiagnostics Diagnostics => BenchDiagnostics.Read(Snapshot, clock, configuration?.TelemetryFreshnessMs ?? 1000);
 
     /// <summary>
     /// Current connection lifecycle state, defaulting to disconnected without a client.
@@ -1147,9 +1148,21 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// <summary>
     /// Reads a fresh, valid and physically bounded attitude measurement from confirmed peer telemetry.
     /// </summary>
-    private double? Angle(MeasurementId id)
+    private double? Angle(MeasurementId id) => Angle(id, Snapshot);
+
+    internal (double Compass, double Gyro)? TurnReadings
     {
-        var snapshot = Snapshot;
+        get
+        {
+            var snapshot = Snapshot;
+            return Angle(MeasurementId.Heading, snapshot) is double compass &&
+                   Angle(MeasurementId.RelativeYaw, snapshot) is double gyro
+                ? (compass, gyro) : null;
+        }
+    }
+
+    private double? Angle(MeasurementId id, ClientSnapshot? snapshot)
+    {
         if (snapshot?.StatusFresh != true || !snapshot.Measurements.TryGetValue(id, out var sample) || sample.Record.SampleAgeMs == ushort.MaxValue || !sample.Record.HasKnownQualityFlags || (sample.Record.QualityFlags & (TelemetryQuality.Valid | TelemetryQuality.SensorFault)) != TelemetryQuality.Valid || clock.GetElapsedTime(sample.ReceivedAt).TotalMilliseconds + sample.Record.SampleAgeMs >= (configuration?.TelemetryFreshnessMs ?? 1000))
         {
             return null;

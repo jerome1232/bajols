@@ -14,6 +14,23 @@ Load a [serial YAML](../firmware/BUILD_AND_PROVISION.md#connect-the-ground-stati
 with the Mega’s USB port and the provisioned vehicle ID. Press **Connect**, select
 PC ownership on the Mega, then follow the bench arming sequence in the build guide.
 
+### Vehicle diagnostics
+
+Open **☰ → Vehicle diagnostics…** to view the Mega's live bench readings
+alongside the dashboard. Opening the window releases held control input.
+Return focus to the dashboard to use the controls. The dialog shares the
+existing serial connection and sends no commands.
+
+The emergency latch section lists current blockers. Check the D28 ownership
+selector, D29 stop loop, PCA9685 fault and EEPROM journal separately. An
+open stop loop and a shield failure can each assert stop. After a shield
+fault, correct the hardware issue and restart the Mega before requesting a
+clear. A verified journal describes the BCP records only. Motion, compass and
+battery rows report the most recent sensor acquisition, independently of
+whether attitude estimation has initialized. Missing or old diagnostics
+show as unknown. Older firmware requires an updated bench build for these
+readings.
+
 ## 2. Bench test with RF modules
 
 For the RFM69HCW bridge, set the serial YAML’s `port` to the shore ESP32’s USB
