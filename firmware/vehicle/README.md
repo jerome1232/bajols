@@ -94,8 +94,8 @@ hull level and pitched, and check for changes when the motor and pump run.
 
 ### USB sensor calibration on the Mega 2560
 
-Add `-DBAJOLS_MPU6500_ADDRESS=0x68 -DBAJOLS_MPU_USB_CALIBRATION` to the
-[writable USB bench profile](../BUILD_AND_PROVISION.md). Reserve EEPROM
+The [writable USB bench profile](../BUILD_AND_PROVISION.md) includes
+`-DBAJOLS_MPU6500_ADDRESS=0x68 -DBAJOLS_MPU_USB_CALIBRATION`. Reserve EEPROM
 bytes 2048–3967 for the latest standalone compass recording and 3968–4095
 for two versioned, CRC-checked calibration slots. The build
 rejects overlap with the identity journal. The MPU type is stored with the
@@ -135,6 +135,35 @@ settings. Recalibrate if you replace the module with another of the same type.
    confirmation. To clear the stored corrections choose **Stage defaults**
    and save. Close the dialog, keep the hull stationary, then reconnect
    normally. Reset the Mega if maintenance was interrupted.
+
+#### Map compass axes
+
+Use **Map axes** instead of **Full 3D** if heading reverses or swings with
+tilt. Complete the six-position mounting calibration first. For example,
+with board +Y toward the bow and +X to starboard, keep using hull directions
+for every hold. Leave the board fixed to the hull.
+
+1. Open USB calibration with the updated Mega firmware. Battery recordings
+   contain only magnetic readings. This check needs paired acceleration and
+   magnetic readings throughout the capture.
+2. Use an independent magnetic north reference. Hold the bow level and
+   within 30° of magnetic north **before** clicking **Map axes**. Keep still
+   for the first 20 samples until the rotation prompt appears. Facing south
+   by mistake can reverse the result by 180°.
+3. Rotate slowly about all three axes. Follow the missing orientations,
+   including upside down. Collect at least 200 samples with full 3D coverage
+   and choose **Finish compass**. Cancel and repeat if the fit is uncertain.
+4. A successful fit stages three magnetic offsets and an independent signed
+   axis permutation. It clears reversal and bow offset for the preview.
+   Gyro, accelerometer and mounting settings stay intact. Verify north,
+   a clockwise quarter turn and the tilt check below before **Save to EEPROM**.
+   Close without saving to discard the staged result.
+
+The fit compares the component of the magnetic field along measured up across
+orientations. Opposite mappings have identical scatter, so the initial north
+reference selects polarity. Strong magnetic distortion or motion during capture
+can spoil the result. The correction subtracts bias, maps magnetic axes, then
+applies the existing hull rotation before tilt compensation.
 
 #### Compass alignment
 
@@ -202,12 +231,15 @@ USB maintenance uses the first request within eight seconds after reset
 (`FF` byte followed by ASCII `BAJOLS-IMU1` and LF). A valid BCP COBS frame
 cannot start with that byte. The firmware suspends BCP in maintenance mode
 and returns on `EXIT` or reset. Samples are uncorrected by EEPROM and use
-the default axes before mounting correction. Version 3 settings contain
-18 signed little-endian 16-bit values. The first 12 are groups of three
+the default axes before mounting correction. Version 4 settings contain
+19 signed little-endian 16-bit values. The first 12 are groups of three
 (mg, scale change in thousandths, mdps, tenths of µT). Values 13–16 encode
 the sensor-to-hull quaternion in XYZW order scaled by 32767. All zeros mean
 identity. Values 17 and 18 encode reverse direction (0 or 1) and clockwise
-bow offset (0–359°). Version 1 and 2 EEPROM records use normal direction and
+bow offset (0–359°). Value 19 is the magnetic axis code (0–47). Divide by
+eight and take the integer part to index XYZ, XZY, YXZ, YZX, ZXY, ZYX from
+zero. Bits 0–2 negate the respective output components. Earlier EEPROM
+versions default to identity mapping. Version 1 and 2 EEPROM records use normal direction and
 zero offset. Version 1 also uses the default mounting orientation.
 Use the updated desktop and firmware together for calibration.
 Save sends `S` followed by the uppercase hex payload and little-endian

@@ -22,6 +22,8 @@ internal sealed class SensorCalibrationDialog : Window
     private readonly Button download = new() { Content = "Download recording" };
     private readonly TextBlock coverage = new() { TextWrapping = TextWrapping.Wrap };
     private bool planned;
+    private readonly Button mapAxes = new() { Content = "Map axes" };
+    private readonly TextBlock axisInfo = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button finish = new() { Content = "Finish compass" };
     private readonly Button reset = new() { Content = "Stage defaults" };
     private readonly CheckBox reverse = new() { Content = "Reverse compass direction" };
@@ -129,7 +131,7 @@ internal sealed class SensorCalibrationDialog : Window
                     new TextBlock { Text = "Sensor readings before mounting correction" },
                     live, Row(gyro, faces, cancel),
                     Row(new TextBlock { Text = "Compass", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, level, compass, finish),
-                    Row(plan, download), positions, hint, progress, remaining, coverage, plot,
+                    Row(plan, download, mapAxes), axisInfo, positions, hint, progress, remaining, coverage, plot,
                     new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 20, Children = { dial, alignment } },
                     new TextBlock { Text = "Compass tilt check", FontWeight = FontWeight.SemiBold },
                     new TextBlock
@@ -157,6 +159,14 @@ internal sealed class SensorCalibrationDialog : Window
         gyro.Click += (_, _) => Start(Mode.Gyro);
         faces.Click += (_, _) => Start(Mode.Faces);
         compass.Click += (_, _) => Start(Mode.Compass);
+        mapAxes.Click += (_, _) =>
+        {
+            calibration.BeginMapping();
+            mode = Mode.Compass;
+            hint.Text = calibration.Guidance;
+            RefreshPlot();
+            UpdateButtons();
+        };
         level.Click += (_, _) => Start(Mode.Compass, true);
         plan.Click += async (_, _) =>
         {
@@ -195,7 +205,22 @@ internal sealed class SensorCalibrationDialog : Window
         {
             if (calibration.FinishCompass())
             {
-                Complete();
+                if (calibration.Mapping)
+                {
+                    SyncAlignment();
+                    Stop(calibration.Guidance);
+                    progress.Value = 100;
+                }
+                else
+                {
+                    Complete();
+                }
+            }
+            else if (calibration.Mapping)
+            {
+                mode = Mode.Review;
+                hint.Text = calibration.Guidance + " Cancel to restart.";
+                UpdateButtons();
             }
             else
             {
@@ -214,7 +239,7 @@ internal sealed class SensorCalibrationDialog : Window
         };
         reset.Click += (_, _) =>
         {
-            calibration.Load(new string('0', ImuCalibration.PayloadBytes * 2));
+            calibration.Load(new string('0', calibration.WireBytes * 2));
             SyncAlignment();
             Stop("Defaults staged. Save to apply.");
         };
@@ -467,6 +492,12 @@ internal sealed class SensorCalibrationDialog : Window
             {
                 hint.Text = "Waiting for a fresh compass sample.";
             }
+            else if (calibration.Mapping)
+            {
+                calibration.AddOrientation(a, m);
+                RefreshPlot();
+                hint.Text = calibration.Cloud.Count >= 3000 ? "Capture full. Finish or cancel and retry." : calibration.Guidance;
+            }
             else if (calibration.Level && !calibration.IsLevel(a))
             {
                 hint.Text = "Paused. Return the hull to level and turn slowly.";
@@ -559,7 +590,11 @@ internal sealed class SensorCalibrationDialog : Window
         bool idle = ready && mode == Mode.Idle;
         gyro.IsEnabled = faces.IsEnabled = reset.IsEnabled = idle;
         compass.IsEnabled = level.IsEnabled = idle && magnetic;
-        finish.IsEnabled = mode is Mode.Compass or Mode.Review && calibration.CanFinish;
+        bool supportsAxes = calibration.WireBytes == ImuCalibration.PayloadBytes;
+        mapAxes.IsEnabled = idle && magnetic && supportsAxes;
+        axisInfo.Text = !supportsAxes ? "Update Mega firmware to map compass axes." :
+            $"Magnetic axes {calibration.AxisLabel} · Before Map axes, hold level facing magnetic north. Use USB throughout.";
+        finish.IsEnabled = calibration.CanFinish && (mode == Mode.Compass || (mode == Mode.Review && !calibration.Mapping));
         cancel.IsEnabled = mode is Mode.Compass or Mode.Review or Mode.Faces or Mode.Gyro;
         reverse.IsEnabled = offset.IsEnabled = resetAlignment.IsEnabled = idle;
         bool validOffset = offset.Value == calibration.BowOffset;
