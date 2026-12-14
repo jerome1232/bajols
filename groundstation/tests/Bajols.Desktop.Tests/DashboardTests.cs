@@ -57,6 +57,57 @@ public sealed class DashboardTests
             var diagnostics = Assert.Single(window.OwnedWindows.OfType<DiagnosticsDialog>());
             Assert.Contains(diagnostics.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "No confirmed status");
             diagnostics.Close();
+            window.FindControl<MenuItem>("SensorsItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            var sensors = Assert.Single(window.OwnedWindows.OfType<SensorCalibrationDialog>());
+            Button SensorButton(string label) => sensors.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, label));
+            sensors.Receive("SET 112 " + new string('0', ImuCalibration.PayloadBytes * 2));
+            sensors.Receive("IMU 112 0 0 1000 10 20 -15");
+            Assert.False(SensorButton("Full 3D").IsEnabled);
+            SensorButton("Gyroscope").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for (int i = 0; i < 100; i++)
+            {
+                sensors.Receive("IMU 112 0 0 1000 10 20 -15");
+            }
+            Assert.True(SensorButton("Save to EEPROM").IsEnabled);
+            sensors.Receive("SET 113 " + new string('0', ImuCalibration.PayloadBytes * 2));
+            sensors.Receive("IMU 113 0 0 1000 0 0 0 210 40 380");
+            Assert.True(SensorButton("Full 3D").IsEnabled);
+            Assert.False(SensorButton("Save to EEPROM").IsEnabled);
+            var direction = Assert.Single(sensors.GetVisualDescendants().OfType<CheckBox>());
+            var degrees = Assert.Single(sensors.GetVisualDescendants().OfType<NumericUpDown>());
+            direction.IsChecked = true;
+            degrees.Value = 90;
+            Assert.True(SensorButton("Save to EEPROM").IsEnabled);
+            SensorButton("Reset alignment").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(direction.IsChecked);
+            Assert.Equal(0m, degrees.Value);
+            Assert.False(SensorButton("Save to EEPROM").IsEnabled);
+            SensorButton("Level").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for (int j = 0; j < 140; j++)
+            {
+                double t = j * Math.Tau / 140;
+                sensors.Receive($"IMU 113 0 0 1000 0 0 0 {Math.Round(210 * Math.Cos(t)) + 20} {Math.Round(210 * Math.Sin(t))} 400");
+            }
+            Assert.True(SensorButton("Finish compass").IsEnabled);
+            SensorButton("Finish compass").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(SensorButton("Save to EEPROM").IsEnabled);
+            sensors.Receive("SET 113 " + new string('0', ImuCalibration.PayloadBytes * 2));
+            sensors.Receive("IMU 113 0 0 1000 0 0 0 210 40 380");
+            SensorButton("Six positions").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            int[] order = [5, 3, 0, 4, 1, 2];
+            int step = 0;
+            foreach (string vector in new[] { "58 -27 -956", "58 -1027 44", "1058 -27 44", "58 -27 1044", "-942 -27 44", "58 973 44" })
+            {
+                Assert.False(SensorButton("Save to EEPROM").IsEnabled);
+                SensorButton(ImuCalibration.Orientations[order[step++]]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                for (int j = 0; j < 40; j++)
+                {
+                    sensors.Receive($"IMU 113 {vector} -3445 -418 -55 -280 137 -100");
+                }
+            }
+            Assert.True(SensorButton("Save to EEPROM").IsEnabled);
+            Assert.Contains(sensors.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("All six positions captured") == true);
+            sensors.Close();
             vm.HoldInput(true);
             vm.Forward = 0.5;
             window.FindControl<MenuItem>("ControlsItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -563,7 +614,7 @@ public sealed class DashboardTests
     private static void AssertDialogThemes(MainWindow owner, Color background, FontFamily font)
     {
         using var gamepad = new Gamepad();
-        foreach (Window dialog in new Window[] { new GamepadCalibrationDialog(gamepad, (_, _) => { }), new MegaProvisioningDialog() })
+        foreach (Window dialog in new Window[] { new SensorCalibrationDialog("test"), new GamepadCalibrationDialog(gamepad, (_, _) => { }), new MegaProvisioningDialog() })
         {
             var completed = dialog.ShowDialog(owner);
             try
@@ -572,6 +623,12 @@ public sealed class DashboardTests
                 Assert.Equal(owner.ActualThemeVariant, dialog.ActualThemeVariant);
                 Assert.Equal(background, Assert.IsAssignableFrom<ISolidColorBrush>(dialog.Background).Color);
                 Assert.Equal(font, dialog.FontFamily);
+                if (dialog is SensorCalibrationDialog)
+                {
+                    var progress = Assert.Single(dialog.GetVisualDescendants().OfType<ProgressBar>());
+                    Assert.Equal(owner.FindResource(owner.ActualThemeVariant, "StationAccent"), progress.Foreground);
+                    Assert.Equal(owner.FindResource(owner.ActualThemeVariant, "StationPanel"), progress.Background);
+                }
             }
             finally
             {

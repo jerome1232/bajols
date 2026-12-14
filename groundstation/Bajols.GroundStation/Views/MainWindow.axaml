@@ -45,6 +45,7 @@
               <MenuItem Header="Connect" Command="{Binding ConnectCommand}" />
               <MenuItem Header="Disconnect" Command="{Binding DisconnectCommand}" />
               <MenuItem x:Name="DiagnosticsItem" Header="Vehicle diagnostics…" Click="ShowDiagnostics" />
+              <MenuItem x:Name="SensorsItem" Header="Sensor calibration…" IsEnabled="{Binding CanLoadConfiguration}" Click="CalibrateSensors" />
               <MenuItem Header="Calibrate gamepad…" IsEnabled="{Binding CanLoadConfiguration}" Click="CalibrateGamepad" />
               <MenuItem x:Name="ControlsItem" Header="Controls" Click="ShowControls" />
               <MenuItem x:Name="AboutItem" Header="About" Click="ShowAbout" />

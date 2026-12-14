@@ -355,6 +355,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// Whether a configuration can be selected while the link is idle.
     /// </summary>
     public bool CanLoadConfiguration => client is null && !disconnecting && !disposed;
+    internal string? SensorPort => configuration?.Port;
 
     /// <summary>
     /// Validates a selected YAML file before replacing the configuration of an idle station.
