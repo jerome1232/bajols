@@ -21,6 +21,9 @@ internal sealed class ImuCalibration
     public double CorrectHeading(double degrees) =>
         ((Reverse ? -degrees : degrees) + BowOffset + 360) % 360;
 
+    public Vector3 HullField(Vector3 field) =>
+        Vector3.Transform(field - new Vector3(values[9], values[10], values[11]), Mount);
+
     // Mirror the onboard tilt compensation using the current gravity sample
     // and staged corrections. USB calibration samples are in mg and 0.1 µT.
     public double? MagneticHeading(Vector3 accel, Vector3 field)
@@ -31,7 +34,7 @@ internal sealed class ImuCalibration
             return null;
         }
         Vector3 up = Vector3.Normalize(gravity);
-        Vector3 mag = Vector3.Transform(field - new Vector3(values[9], values[10], values[11]), Mount);
+        Vector3 mag = HullField(field);
         float forward = mag.X - up.X * Vector3.Dot(up, mag);
         float left = up.Z * mag.Y - up.Y * mag.Z;
         if (forward * forward + left * left < 100)
@@ -342,7 +345,7 @@ internal sealed class ImuCalibration
         }
     }
 
-    private Vector3 HullAcceleration(Vector3 raw)
+    public Vector3 HullAcceleration(Vector3 raw)
     {
         for (int i = 0; i < 3; i++)
         {

@@ -157,6 +157,24 @@ error. **Reset alignment** stages normal direction and zero offset while keeping
 the mounting, gyro, accelerometer and magnetic corrections. **Stage defaults**
 resets all calibration fields. Neither action writes until saved.
 
+#### Compass tilt check
+
+In **Sensor calibration**, open USB and scroll below the bow dial. Hold the
+hull upright and level, point the bow at a fixed landmark and select **Mark
+level**. Lower the bow about 20–30° without turning, pause and note **Change**.
+Return to level and repeat with roll. Positive pitch is nose up and positive
+roll is starboard down. A positive heading change is clockwise from above.
+The check uses accelerometer tilt and staged calibration. Marking or clearing
+a reference does not change EEPROM.
+
+**Raw** shows the USB magnetic sample in the board frame after firmware axis
+mapping, sensitivity trim and any build-time bias. **Corrected** shows the
+staged bias and mounting correction in hull coordinates. The components should
+change with tilt, while total field strength and heading should stay roughly
+constant. A large repeatable swing can indicate residual magnetic bias,
+interference or incorrect axis mapping. Level calibration preserves the
+vertical offset. Compare with **Full 3D** before adjusting bow alignment.
+
 #### Battery recording without a USB cable
 
 1. Disconnect actuator power. Open USB in the sensor calibration dialog.

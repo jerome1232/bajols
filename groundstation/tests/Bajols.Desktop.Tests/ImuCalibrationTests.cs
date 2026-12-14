@@ -202,6 +202,29 @@ public sealed class ImuCalibrationTests
         Assert.False(cal.FinishCompass());
     }
 
+    /// <summary>A fixed southwest bearing survives pitch and roll once vertical bias is removed.</summary>
+    [Fact]
+    public void TiltCheckReproducesVerticalBiasAndCorrection()
+    {
+        var cal = new ImuCalibration();
+        var settings = new byte[ImuCalibration.PayloadBytes];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(settings.AsSpan(22), 600);
+        var bias = new Vector3(0, 0, 600);
+        var southwest = new Vector3(-150, -150, -450);
+        var down = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI / 6);
+        Assert.Equal(225, cal.MagneticHeading(Vector3.UnitZ * 1000, southwest + bias));
+        Assert.Equal(315, cal.MagneticHeading(Vector3.Transform(Vector3.UnitZ * 1000, down),
+            Vector3.Transform(southwest, down) + bias)!.Value, 3);
+        cal.Load(Convert.ToHexString(settings));
+        foreach (var rotation in new[] { down, Quaternion.CreateFromAxisAngle(Vector3.UnitX, .6f), Quaternion.Identity })
+        {
+            Vector3 up = Vector3.Transform(Vector3.UnitZ * 1000, rotation);
+            Vector3 field = Vector3.Transform(southwest, rotation) + bias;
+            Assert.Equal(225, cal.MagneticHeading(up, field)!.Value, 3);
+            Assert.Equal(southwest.Length(), cal.HullField(field).Length(), 3);
+        }
+    }
+
     /// <summary>Reversal precedes bow offset and does not affect previously staged calibration.</summary>
     [Fact]
     public void CompassAlignmentIsIndependentAndWrapsNorth()
