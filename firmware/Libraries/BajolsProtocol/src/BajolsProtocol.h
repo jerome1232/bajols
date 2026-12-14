@@ -319,10 +319,34 @@ enum class MeasurementId : uint8_t {
   kBatteryChargeUsed = 10,
   kBatteryEnergyUsed = 11,
   kRelativeYaw = 12,
+  kBenchDiagnostics = 13,
 };
 
 constexpr uint8_t kLastMeasurementId =
-    static_cast<uint8_t>(MeasurementId::kRelativeYaw);
+    static_cast<uint8_t>(MeasurementId::kBenchDiagnostics);
+
+// Read-only measurement 13. Bit assignments are shared with the desktop.
+namespace diagnostic {
+constexpr uint32_t kStopAsserted = 1UL << 0;
+constexpr uint32_t kEvacuationPending = 1UL << 1;
+constexpr uint32_t kResetPending = 1UL << 2;
+constexpr uint32_t kServiceRequired = 1UL << 3;
+constexpr uint32_t kWritePending = 1UL << 4;
+constexpr uint32_t kNotLatched = 1UL << 5;
+constexpr uint32_t kTokenExhausted = 1UL << 6;
+constexpr uint32_t kJournalFault = 1UL << 7;
+constexpr uint32_t kJournalWriting = 1UL << 8;
+constexpr uint32_t kOwnerClosed = 1UL << 9;
+constexpr uint32_t kStopOpen = 1UL << 10;
+constexpr uint32_t kShieldFailed = 1UL << 11;
+constexpr uint32_t kMpuEnabled = 1UL << 12;
+constexpr uint32_t kMpuFresh = 1UL << 13;
+constexpr uint32_t kTiltReady = 1UL << 14;
+constexpr uint32_t kCompassFresh = 1UL << 15;
+constexpr uint32_t kIna228Enabled = 1UL << 16;
+constexpr uint32_t kIna228Responding = 1UL << 17;
+constexpr uint32_t kVoltageFresh = 1UL << 18;
+}  // namespace diagnostic
 constexpr uint32_t kSupportedMeasurementBits = (1UL << kLastMeasurementId) - 1;
 
 /// Bit advertised for a known measurement ID. ID 1 maps to bit 0.

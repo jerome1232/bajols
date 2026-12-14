@@ -208,6 +208,17 @@ bcp::TelemetryRecord AngleRecord(bcp::MeasurementId id, uint32_t now,
 }
 
 }  // namespace
+uint32_t ImuDiagnostics(uint32_t now) {
+  using namespace bcp::diagnostic;
+  uint32_t flags = kMpuEnabled;
+  if (configured && now - last_sample < kMaxGapMs) {
+    flags |= kMpuFresh;
+    if (gyro_ready || gravity_ready) flags |= kTiltReady;
+    if (mag_valid && now - last_mag_sample < kMaxGapMs) flags |= kCompassFresh;
+  }
+  return flags;
+}
+
 void StepImuAttitude(uint32_t now) {
   if (now - last_attempt < (configured ? kSampleMs : 250)) {
     return;

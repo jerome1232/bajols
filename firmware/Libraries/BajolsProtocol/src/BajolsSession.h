@@ -158,6 +158,8 @@ class SessionManager {
   // Requests local reset only after physical input release and procedure end.
   // Remains latched until the matching durable-clear acknowledgement succeeds.
   bool RequestLocalReset(uint32_t now);
+  // Snapshot of the same gate used by both local and remote emergency reset.
+  uint32_t EmergencyResetBlockers() const;
   // Completes the current write/readback transaction; failure requires service.
   void CompleteEmergencyWrite(uint32_t token, bool verified, uint32_t now);
   // Returns the current bounded persistence request for a future board adapter.

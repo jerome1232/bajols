@@ -11,6 +11,7 @@ namespace bajols {
 namespace vehicle {
 
 void BeginTelemetrySensors();
+uint32_t BatteryDiagnostics(const bcp::TelemetryRecord& voltage);
 void ReadTelemetrySensors(bcp::Telemetry& telemetry);
 
 }  // namespace vehicle

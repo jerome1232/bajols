@@ -47,6 +47,7 @@ class MonitoringRuntime {
   bool GetStatus(uint32_t now, VehicleStatus& status);
   // Reports whether startup failed before any PC session could be established.
   bool Failed() const;
+  bool ReadDiagnostics(uint32_t& flags) const;
 
  private:
   static ControllerProfile Profile(uint32_t telemetry_mask, bool bench_control,

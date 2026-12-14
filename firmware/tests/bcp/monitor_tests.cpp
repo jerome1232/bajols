@@ -280,12 +280,16 @@ void TestBenchRemoteLatchClear(bool object_reporting) {
 void TestTelemetryIntegration() {
   Memory memory;
   bcp::IdentityJournal journal(memory, 0, 10);
-  bcp::MonitoringRuntime runtime(journal, 0x35);
+  bcp::MonitoringRuntime runtime(journal, 0x1035);
   Port port;
   Clock clock;
   Start(runtime, memory, port, clock);
   bcp::Telemetry telemetry = {};
-  telemetry.count = 2;
+  uint32_t flags = 0;
+  Check(runtime.ReadDiagnostics(flags), "verified runtime exposes diagnostics");
+  telemetry.count = 3;
+  telemetry.records[2] = {bcp::MeasurementId::kBenchDiagnostics, 1, 0,
+                          static_cast<int32_t>(flags)};
   telemetry.records[0] = {bcp::MeasurementId::kHeading, 3, 10, 9000};
   telemetry.records[1] = {bcp::MeasurementId::kDepth, 8, 65535, 0};
   Check(runtime.SetTelemetry(telemetry, clock.now),
@@ -302,7 +306,7 @@ void TestTelemetryIntegration() {
   Send(runtime, port, clock, confirm);
   bcp::Capabilities capabilities =
       Last(port, bcp::MessageType::kCapabilities).message.capabilities;
-  Check(capabilities.supported_telemetry == 0x35 &&
+  Check(capabilities.supported_telemetry == 0x1035 &&
             capabilities.supported_modes == 0 &&
             capabilities.supported_axes == 0 &&
             capabilities.supported_systems == 0,
@@ -314,7 +318,8 @@ void TestTelemetryIntegration() {
   bcp::Packet first = Last(port, bcp::MessageType::kTelemetry);
   Check(first.header.session.session_counter ==
                 reply.header.session.session_counter &&
-            first.message.telemetry.count == 2 &&
+            first.message.telemetry.count == 3 &&
+            first.message.telemetry.records[2].value == static_cast<int32_t>(flags) &&
             first.message.telemetry.records[0].sample_age_ms == 210 &&
             first.message.telemetry.records[0].quality_flags == 3 &&
             first.message.telemetry.records[1].sample_age_ms == 65535,

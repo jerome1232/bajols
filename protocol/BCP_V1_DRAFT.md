@@ -482,6 +482,34 @@ estimated and sensor-fault conditions; bit positions are defined in section 12.
 | `0x0A` | Net battery charge used since onboard counter reset | mAh |
 | `0x0B` | Battery energy used since onboard counter reset (discharge-only operation) | mWh |
 | `0x0C` | Clockwise yaw from onboard IMU initialization | centidegrees |
+| `0x0D` | Bench diagnostics (optional, read-only) | bitmask |
+
+Bench diagnostics uses the following bit indices. Set bits indicate the named
+conditions. An absent, invalid or stale record means unknown. Sensor flags
+describe samples already acquired by the vehicle. The record grants no control
+authority and does not replace status, ownership, ticket or reset checks.
+
+| Bit | Condition |
+|---|---|
+| 0 | StopAsserted |
+| 1 | EvacuationPending |
+| 2 | ResetPending |
+| 3 | ServiceRequired |
+| 4 | WritePending |
+| 5 | NotLatched |
+| 6 | TokenExhausted |
+| 7 | JournalFault |
+| 8 | JournalWriting |
+| 9 | OwnerClosed |
+| 10 | StopOpen |
+| 11 | ShieldFailed |
+| 12 | MpuEnabled |
+| 13 | MpuFresh |
+| 14 | TiltReady |
+| 15 | CompassFresh |
+| 16 | Ina228Enabled |
+| 17 | Ina228Responding |
+| 18 | VoltageFresh |
 
 Relative yaw spans 0–35999 and may re-zero after the IMU reacquires its startup reference.
 
@@ -605,7 +633,7 @@ Agreed bit assignments (unlisted bits reserved):
 |---|---|
 | Arming blockers | 0 no owner; 1 stale/unavailable owner; 2 non-neutral input; 3 neutral hold incomplete; 4 command-loss latch; 5 emergency latch; 6 blocking fault; 7 required subsystem unavailable; 8 arm action must reset; 9 fault-failsafe latch |
 | Supported systems | 0 emergency evacuation; 1 neutral seeking; 2 positive seeking; 3 negative seeking; 4 object reporting |
-| Supported telemetry | Bit `measurement_id - 1` for IDs 1 through 11 |
+| Supported telemetry | Bit `measurement_id - 1` for IDs 1 through 13 |
 | Active restrictions | 0 depth limit active; 1 depth unavailable; 2 downward control inhibited |
 | Telemetry quality | 0 valid; 1 simulated; 2 estimated; 3 sensor fault |
 

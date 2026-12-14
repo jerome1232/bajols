@@ -137,9 +137,11 @@ constexpr uint16_t kCalibration =
     static_cast<uint16_t>(13.1072 * BAJOLS_INA228_SHUNT_UOHM + 0.5);
 bool battery_initialized = false;
 bool battery_totals_valid = true;
+bool ina_responding = false;
 
 void ReadBattery(bcp::TelemetryRecord& voltage, bcp::Telemetry& telemetry) {
   auto& current = telemetry.records[telemetry.count++];
+  ina_responding = false;
   auto& charge = telemetry.records[telemetry.count++];
   auto& energy = telemetry.records[telemetry.count++];
   current = {bcp::MeasurementId::kBatteryCurrent, kSensorFault,
@@ -167,6 +169,7 @@ void ReadBattery(bcp::TelemetryRecord& voltage, bcp::Telemetry& telemetry) {
       !ReadRegister(kBusVoltage, 3, raw)) {
     return;
   }
+  ina_responding = true;
   if (adc_config != kContinuous) {
     // A sensor reset loses the onboard totals. Restore live readings only.
     battery_initialized = false;
@@ -239,6 +242,17 @@ void ReadDepth(bcp::TelemetryRecord& depth) {
 }
 #endif
 }  // namespace
+
+uint32_t BatteryDiagnostics(const bcp::TelemetryRecord& voltage) {
+#if defined(BAJOLS_INA228_SHUNT_UOHM)
+  using namespace bcp::diagnostic;
+  return kIna228Enabled | (ina_responding ? kIna228Responding : 0) |
+         (voltage.quality_flags == kValid ? kVoltageFresh : 0);
+#else
+  (void)voltage;
+  return 0;
+#endif
+}
 
 void BeginTelemetrySensors() {
   // In the bench build, the PWM shield already initializes the shared bus.

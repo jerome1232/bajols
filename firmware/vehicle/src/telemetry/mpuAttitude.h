@@ -6,6 +6,7 @@
 namespace bajols {
 namespace vehicle {
 
+uint32_t ImuDiagnostics(uint32_t now);
 void StepImuAttitude(uint32_t now);
 bcp::TelemetryRecord ReadRelativeYaw(uint32_t now);
 bcp::TelemetryRecord ReadMagneticHeading(uint32_t now);

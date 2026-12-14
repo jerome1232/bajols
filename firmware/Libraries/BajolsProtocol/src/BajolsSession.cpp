@@ -489,14 +489,23 @@ bool SessionManager::RequestLocalReset(uint32_t now) {
   return RequestEmergencyReset(now, false);
 }
 
-bool SessionManager::RequestEmergencyReset(uint32_t now, bool remote) {
-  Advance(now);
-  bool ended = feedback_action_ == BuoyancyAction::kEmergencyEvacuation &&
+uint32_t SessionManager::EmergencyResetBlockers() const {
+  const bool ended = feedback_action_ == BuoyancyAction::kEmergencyEvacuation &&
                (feedback_status_ == ActionStatus::kCompleted ||
                 feedback_status_ == ActionStatus::kFailed ||
                 feedback_status_ == ActionStatus::kUnavailable);
-  if (!emergency_latched_ || emergency_input_ || !ended || reset_pending_ ||
-      service_required_ || emergency_write_.pending) {
+  using namespace diagnostic;
+  return (!emergency_latched_ ? kNotLatched : 0) |
+         (emergency_input_ ? kStopAsserted : 0) |
+         (!ended ? kEvacuationPending : 0) |
+         (reset_pending_ ? kResetPending : 0) |
+         (service_required_ ? kServiceRequired : 0) |
+         (emergency_write_.pending ? kWritePending : 0);
+}
+
+bool SessionManager::RequestEmergencyReset(uint32_t now, bool remote) {
+  Advance(now);
+  if (EmergencyResetBlockers() != 0) {
     return false;
   }
   reset_pending_ = BeginEmergencyWrite(false);

@@ -699,7 +699,10 @@ public enum MeasurementId : byte
     BatteryEnergyUsed,
 
     /// <summary>Clockwise yaw in centidegrees from the IMU startup reference.</summary>
-    RelativeYaw
+    RelativeYaw,
+
+    /// <summary>Read-only bench switch, sensor and emergency reset flags.</summary>
+    BenchDiagnostics
 }
 
 /// <summary>Eight wire bytes: boot counter first, then session counter. Not an authorization check.</summary>

@@ -480,6 +480,9 @@ void TestRecoveryAndPersistence() {
   Check(write.pending && write.latched &&
             peer.manager.Outputs(peer.now).forward == 0,
         "stop precedes durable acknowledgement");
+  Check(peer.manager.EmergencyResetBlockers() ==
+            (bcp::diagnostic::kWritePending | bcp::diagnostic::kEvacuationPending),
+        "diagnostics report both pending evacuation and storage");
   Check(!peer.manager.RequestLocalReset(peer.now),
         "running procedure cannot reset");
   peer.manager.CompleteEmergencyWrite(write.token, true, peer.now);
@@ -487,6 +490,8 @@ void TestRecoveryAndPersistence() {
                                    bcp::ActionStatus::kCompleted,
                                    bcp::EstimatedBuoyancy::kUnknown, peer.now);
   peer.manager.SetEmergencyInput(true, peer.now);
+  Check(peer.manager.EmergencyResetBlockers() == bcp::diagnostic::kStopAsserted,
+        "diagnostics isolate physical stop");
   peer.At(peer.now + 50);
   peer.GetTicket();
   Check(peer.Action(bcp::MessageType::kClearFailsafe) ==
@@ -497,6 +502,9 @@ void TestRecoveryAndPersistence() {
   Check(peer.Action(bcp::MessageType::kClearFailsafe) ==
             bcp::CommandResultCode::kAccepted,
         "T23 authorized remote reset starts after evacuation ends");
+  Check(peer.manager.EmergencyResetBlockers() ==
+            (bcp::diagnostic::kResetPending | bcp::diagnostic::kWritePending),
+        "clear awaiting durable acknowledgement");
   bcp::EmergencyWrite clear = peer.manager.PendingEmergencyWrite();
   Check(!clear.latched && clear.token > write.token &&
             peer.manager.Status(peer.now).safety_state ==

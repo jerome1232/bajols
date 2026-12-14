@@ -136,6 +136,20 @@ void MonitoringRuntime::Step(BytePort& port, MillisecondClock& clock) {
   }
 }
 
+bool MonitoringRuntime::ReadDiagnostics(uint32_t& flags) const {
+  if (!ready_) return false;
+  const SessionManager& manager = storage_.active.manager;
+  flags = manager.EmergencyResetBlockers();
+  if (manager.PendingEmergencyWrite().token == 0xFFFFFFFFUL)
+    flags |= diagnostic::kTokenExhausted;
+  if (journal_.State() == JournalState::kFailed ||
+      !journal_.BootState().emergency_storage_healthy)
+    flags |= diagnostic::kJournalFault;
+  if (journal_.State() == JournalState::kEmergencyWriting)
+    flags |= diagnostic::kJournalWriting;
+  return true;
+}
+
 bool MonitoringRuntime::PublishObjects(const ObjectReport& report, uint32_t now) {
   return ready_ && storage_.active.endpoint.PublishObjects(report, now);
 }

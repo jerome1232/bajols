@@ -99,7 +99,8 @@ constexpr uint32_t kBatteryTelemetryMask =
 #endif
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
 constexpr uint32_t kBenchTelemetryMask =
-    bcp::MeasurementBit(MeasurementId::kPropulsionRpm);
+    bcp::MeasurementBit(MeasurementId::kPropulsionRpm) |
+    bcp::MeasurementBit(MeasurementId::kBenchDiagnostics);
 #else
 constexpr uint32_t kBenchTelemetryMask = 0;
 #endif
@@ -197,6 +198,15 @@ bcp::Telemetry Acquire(uint32_t now) {
     constexpr uint8_t kValidEstimated = 5;
     rpm = {rpm.measurement_id, kValidEstimated, 0,
            bench_hardware.EstimatedRpm()};
+  }
+  uint32_t flags;
+  if (runtime.ReadDiagnostics(flags)) {
+    flags |= bench_hardware.Diagnostics() | BatteryDiagnostics(telemetry.records[1]);
+#if defined(BAJOLS_MPU6500_ADDRESS)
+    flags |= ImuDiagnostics(now);
+#endif
+    telemetry.records[telemetry.count++] = {
+        MeasurementId::kBenchDiagnostics, 1, 0, static_cast<int32_t>(flags)};
   }
 #endif
   return telemetry;
