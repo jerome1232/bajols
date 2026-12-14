@@ -21,6 +21,11 @@ For direct actuator checks, start with the
 The Adafruit breakout has onboard regulation and level shifting for 5 V
 operation with the Mega. [Adafruit breakout pinouts](https://learn.adafruit.com/adafruit-rfm69hcw-and-rfm96-rfm95-rfm98-lora-packet-padio-breakouts/pinouts)
 
+[RFM69HCW datasheet](../../datasheets/rfm69hcw.pdf) ·
+[Adafruit breakout guide](../../datasheets/adafruit-rfm-breakouts-guide.pdf) ·
+[ESP32-WROOM-32 datasheet](../../datasheets/esp32-wroom-32.pdf) ·
+[Mega 2560 Rev3 board reference](../../datasheets/arduino-mega-2560-rev3.pdf)
+
 Leave EN unconnected for normal operation. Fit a matched 915 MHz antenna at each
 breakout. Connect buoy TX to the line-driver input and buoy RX to the
 line-receiver output. Use a transceiver with logic levels compatible with the

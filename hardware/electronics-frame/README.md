@@ -22,16 +22,15 @@ Print each STL at 100% in millimeters, with its large flat face on the bed. The 
 
 [OpenSCAD source](frame.scad) opens in assembly view. Set `with_accessory` to preview the third tray, and set `shield_gap` and `accessory_gap` to preview your spacer lengths. The translucent blocks show estimated PCB envelopes. Set `part` to `base`, `power`, or `accessory` to export a single tray after editing.
 
-Mega mounting coordinates follow the Rev3 board layout. The driver pattern is nominal. The distribution block footprint and mounting pattern follow the supplied D-1458 drawing. [Arduino Mega 2560 Rev3 hardware files](https://docs.arduino.cc/hardware/mega-2560)
+Mega mounting coordinates follow the Rev3 board layout. The driver pattern is nominal. The distribution block footprint and mounting pattern follow the supplied D-1458 drawing. [Arduino Mega 2560 Rev3 board reference](../../datasheets/arduino-mega-2560-rev3.pdf) · [Arduino hardware files](https://docs.arduino.cc/hardware/mega-2560)
 
-## Display propeller for the 37D bench frame
+## Display propeller for bench testing
 
 Print the [44 mm three-blade propeller](bench-propeller.stl) for the
-[Pololu 37D bench frame](pololu-37d-bench-frame.stl). The hub fits the 37D's
+[motor bench frame](pololu-37d-bench-frame.stl). The hub fits a
 6 mm D shaft with a 5.4 mm dimension across the flat. The frame places the
 shaft axis 25 mm above the bench, leaving 3 mm of nominal clearance below
 the blade tips. The swept blades are for low-speed dry-bench display.
-[Pololu 37D motor drawing](https://www.pololu.com/file/0J1735/37d-metal-gearmotors-dimension-diagram.pdf)
 
 1. Print at 100% scale with the broad rear hub face on the bed. Enable
    build-plate supports under the blades and use at least four walls.

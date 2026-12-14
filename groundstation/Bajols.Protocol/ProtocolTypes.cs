@@ -163,15 +163,11 @@ public enum MovementOwner : byte
     /// </summary>
     Pc,
 
-    /// <summary>
-    /// fly sky is selected as the sole movement owner.
-    /// </summary>
-    FlySky,
-
+    // Wire value 2 is reserved.
     /// <summary>
     /// autonomy is selected as the sole movement owner.
     /// </summary>
-    Autonomy
+    Autonomy = 3
 }
 
 /// <summary>
@@ -700,7 +696,13 @@ public enum MeasurementId : byte
     BatteryChargeUsed,
 
     /// <summary>Energy used in milliwatt-hours since the onboard counter was reset.</summary>
-    BatteryEnergyUsed
+    BatteryEnergyUsed,
+
+    /// <summary>Clockwise yaw in centidegrees from the IMU startup reference.</summary>
+    RelativeYaw,
+
+    /// <summary>Read-only bench switch, sensor and emergency reset flags.</summary>
+    BenchDiagnostics
 }
 
 /// <summary>Eight wire bytes: boot counter first, then session counter. Not an authorization check.</summary>

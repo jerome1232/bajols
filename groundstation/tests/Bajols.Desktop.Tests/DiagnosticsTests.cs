@@ -1,0 +1,65 @@
+using Bajols.Communication;
+using Bajols.Core;
+using Bajols.GroundStation.ViewModels;
+using Bajols.GroundStation.Views;
+using Bajols.Protocol;
+using Xunit;
+
+namespace Bajols.Desktop.Tests;
+
+/// <summary>Checks the bench diagnostics display against the wire bit assignments.</summary>
+public sealed class DiagnosticsTests
+{
+    /// <summary>Crossing north preserves the direction of each independent turn.</summary>
+    [Theory]
+    [InlineData(350, 80, 90)]
+    [InlineData(10, 280, -90)]
+    [InlineData(170, 260, 90)]
+    public void SignedTurn(double start, double end, double expected)
+    {
+        Assert.Equal(expected, DiagnosticsDialog.Change(end, start));
+    }
+
+    private static ClientSnapshot Snapshot(int flags, ushort age = 0)
+    {
+        var status = new VehicleStatus(1, 100, SafetyState.EmergencyStopLatched, MovementOwner.Pc,
+            ControlMode.None, 1, 0, 0, 0, 0, BuoyancyAction.EmergencyEvacuation, ActionStatus.Unavailable,
+            SafetyCause.Startup, EstimatedBuoyancy.Unknown, AuthorizedBuoyancyTarget.None, 0, 0);
+        var sample = new TelemetryRecord((MeasurementId)13, TelemetryQuality.Valid, age, flags);
+        return new(ConnectionState.Connected, true, true, status, null, true,
+            new Dictionary<MeasurementId, ReceivedMeasurement>
+            {
+                [sample.MeasurementId] = new(sample, TimeProvider.System.GetTimestamp())
+            }, null, null, null) { TicketFresh = true };
+    }
+
+    /// <summary>Sensor reporting remains independent from emergency authorization.</summary>
+    [Fact]
+    public void Distinguishes_stop_sources_and_sensor_health()
+    {
+        var shield = BenchDiagnostics.Read(Snapshot(0x1FA01), TimeProvider.System, 1000);
+        Assert.Contains("PCA9685", shield.Latch);
+        Assert.Equal("Closed", shield.Stop);
+        Assert.Contains("attitude ready", shield.Motion);
+        Assert.Contains("incomplete", shield.Battery);
+        var stop = BenchDiagnostics.Read(Snapshot(0x601), TimeProvider.System, 1000);
+        Assert.Contains("D29", stop.Latch);
+        Assert.DoesNotContain("PCA9685", stop.Latch);
+        Assert.Contains("No current blocker", BenchDiagnostics.Read(Snapshot(0x11200), TimeProvider.System, 1000).Latch);
+    }
+
+    /// <summary>Unverified telemetry cannot appear as healthy switches or a clearable latch.</summary>
+    [Fact]
+    public void Missing_or_expired_flags_show_unknown()
+    {
+        var old = Snapshot(0x200) with { Capabilities = new(1, 1, 7, 0, 4095, 50, 500, 50, 500, 1000, 50) };
+        Assert.Contains("does not advertise", BenchDiagnostics.Read(old, TimeProvider.System, 1000).Latch);
+        foreach (var snapshot in new[] { Snapshot(0x200, 1000), Snapshot(0x200) with { StatusFresh = false }, Snapshot(-1) })
+        {
+            var view = BenchDiagnostics.Read(snapshot, TimeProvider.System, 1000);
+            Assert.Equal("Unknown", view.Shield);
+            Assert.Equal("Unknown", view.Stop);
+            Assert.DoesNotContain("No current blocker", view.Latch);
+        }
+    }
+}

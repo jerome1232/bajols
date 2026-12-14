@@ -6,6 +6,13 @@
 
 #include "telemetry/telemetrySensors.h"
 
+#if defined(BAJOLS_MPU6500_ADDRESS)
+#if defined(BAJOLS_BCP_DEMO_TELEMETRY)
+#error "Select either the MPU attitude sensor or demo telemetry."
+#endif
+#include "telemetry/mpuAttitude.h"
+#endif
+
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
 #if !defined(__AVR_ATmega2560__) || !defined(BAJOLS_BCP_ENABLE_EEPROM_WRITES)
 #error "BCP bench control requires the Mega 2560 and writable identity storage."
@@ -92,12 +99,20 @@ constexpr uint32_t kBatteryTelemetryMask =
 #endif
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
 constexpr uint32_t kBenchTelemetryMask =
-    bcp::MeasurementBit(MeasurementId::kPropulsionRpm);
+    bcp::MeasurementBit(MeasurementId::kPropulsionRpm) |
+    bcp::MeasurementBit(MeasurementId::kBenchDiagnostics);
 #else
 constexpr uint32_t kBenchTelemetryMask = 0;
 #endif
+#if defined(BAJOLS_MPU6500_ADDRESS)
+constexpr uint32_t kImuTelemetryMask =
+    bcp::MeasurementBit(MeasurementId::kRelativeYaw) |
+    bcp::MeasurementBit(MeasurementId::kRoll);
+#else
+constexpr uint32_t kImuTelemetryMask = 0;
+#endif
 constexpr uint32_t kTelemetryMask =
-    kBaseTelemetryMask | kBatteryTelemetryMask | kBenchTelemetryMask;
+    kBaseTelemetryMask | kBatteryTelemetryMask | kBenchTelemetryMask | kImuTelemetryMask;
 // BCP SensorFault bit; never accompanied by Valid for unavailable instruments.
 constexpr uint8_t kUnavailableQuality = 8;
 // BCP Valid and Simulated bits.
@@ -124,7 +139,20 @@ auto& bcp_serial = Serial1;
 #else
 auto& bcp_serial = Serial;
 #endif
+#if defined(BAJOLS_MPU_USB_CALIBRATION)
+#if !defined(BAJOLS_MPU6500_ADDRESS) || !defined(BAJOLS_BCP_ENABLE_EEPROM_WRITES) || !defined(__AVR_ATmega2560__) || defined(BAJOLS_BCP_USE_SERIAL1)
+#error "USB calibration requires writable Mega USB firmware with an MPU."
+#endif
+static_assert(BAJOLS_BCP_EEPROM_BASE + bcp::IdentityJournal::kWindowSize <= 2048, "Compass recording and calibration reserve EEPROM bytes 2048-4095.");
+// Check the first byte before allowing the runtime to consume any USB data.
+struct UsbPort : bcp::BasicArduinoSerialPort<decltype(Serial)> {
+  UsbPort() : BasicArduinoSerialPort(Serial) {}
+  bool selected = false;
+  int Read() override { return selected ? Serial.read() : -1; }
+} port;
+#else
 bcp::BasicArduinoSerialPort<decltype(Serial)> port(bcp_serial);
+#endif
 #if defined(BAJOLS_BCP_SERIAL1_DIAGNOSTICS)
 #if !defined(BAJOLS_BCP_USE_SERIAL1)
 #error "BAJOLS_BCP_SERIAL1_DIAGNOSTICS requires BAJOLS_BCP_USE_SERIAL1."
@@ -162,6 +190,12 @@ bcp::Telemetry Acquire(uint32_t now) {
 #else
   (void)now;
 #endif
+#if defined(BAJOLS_MPU6500_ADDRESS)
+  telemetry.records[telemetry.count++] = ReadRelativeYaw(now);
+  telemetry.records[2] = ReadMagneticHeading(now);
+  telemetry.records[3] = ReadImuPitch(now);
+  telemetry.records[telemetry.count++] = ReadImuRoll(now);
+#endif
   ReadTelemetrySensors(telemetry);
   if (kSimulateBenchBattery) {
     telemetry.records[1] = {MeasurementId::kSupplyVoltage, kDemoQuality, 0, 12000};
@@ -180,6 +214,15 @@ bcp::Telemetry Acquire(uint32_t now) {
     constexpr uint8_t kValidEstimated = 5;
     rpm = {rpm.measurement_id, kValidEstimated, 0,
            bench_hardware.EstimatedRpm()};
+  }
+  uint32_t flags;
+  if (runtime.ReadDiagnostics(flags)) {
+    flags |= bench_hardware.Diagnostics() | BatteryDiagnostics(telemetry.records[1]);
+#if defined(BAJOLS_MPU6500_ADDRESS)
+    flags |= ImuDiagnostics(now);
+#endif
+    telemetry.records[telemetry.count++] = {
+        MeasurementId::kBenchDiagnostics, 1, 0, static_cast<int32_t>(flags)};
   }
 #endif
   return telemetry;
@@ -208,6 +251,12 @@ void Begin() {
 }
 
 void Step() {
+#if defined(BAJOLS_MPU_USB_CALIBRATION)
+  if (!port.selected) {
+    if (CalibrationMode(millis())) return;
+    if ((Serial.available() && Serial.peek() != 0xff) || millis() >= 8000) port.selected = true;
+  }
+#endif
   const uint32_t now = clock_source.Now();
 #if defined(BAJOLS_BCP_SERIAL1_DIAGNOSTICS)
   if (!reported_serial1_rx && bcp_serial.available() > 0) {
@@ -228,6 +277,9 @@ void Step() {
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   // Give the physical stop and owner switches priority over serial commands.
   bench_hardware.ReadInputs(runtime, now);
+#endif
+#if defined(BAJOLS_MPU6500_ADDRESS)
+  StepImuAttitude(now);
 #endif
   if (now - last_sample_at >= kSampleIntervalMs) {
     last_sample_at = now;

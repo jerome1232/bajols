@@ -41,6 +41,8 @@ void BenchHardware::Begin() {
 void BenchHardware::ReadInputs(bcp::MonitoringRuntime& runtime, uint32_t now) {
   const bool stop_open = digitalRead(kStopPin) == HIGH;
   const bool pc_selected = digitalRead(kOwnerPin) == LOW;
+  switch_flags_ = (pc_selected ? bcp::diagnostic::kOwnerClosed : 0) |
+                  (stop_open ? bcp::diagnostic::kStopOpen : 0);
   if (stop_open || !pc_selected || actuators_.Failed()) {
     actuators_.DisableMotor();
     actuators_.SetPump(legacy::Direction::kCoast);

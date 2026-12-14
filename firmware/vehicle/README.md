@@ -53,11 +53,158 @@ arduino-cli compile --fqbn arduino:avr:mega --libraries firmware/Libraries firmw
 arduino-cli compile --fqbn esp32:esp32:esp32 --libraries firmware/Libraries firmware/vehicle
 ```
 
+## MPU-9250 attitude
+
+Connect the GY-9250 over I²C with common ground. On the Mega 2560, SDA is D20
+and SCL is D21. Keep the bus at the breakout's supported logic voltage and use an
+I²C level shifter if the Mega bus is pulled up to 5 V. Verify the breakout's supply
+and logic requirements before connecting it. Keep its mode select in I²C mode and
+strap AD0 low for address `0x68` or high for `0x69`.
+
+The default [MPU axes](../../datasheets/mpu-9250.pdf) are positive X toward
+the bow, positive Y toward starboard and positive Z down. For a different
+mounting orientation, use the six-position procedure below. Add
+`-DBAJOLS_MPU6500_ADDRESS=0x68` to the existing vehicle build's
+`compiler.cpp.extra_flags` and omit `BAJOLS_BCP_DEMO_TELEMETRY`. Use the
+updated ground station and upload the resulting build using the existing vehicle
+upload procedure. Keep the hull still for about two seconds after power-up while
+the gyro bias is measured.
+
+The emergency latch leaves sensor reporting active. While the gyro is
+waiting for a stationary reference, fresh acceleration within 8% of 1 g
+provides pitch and tilt compensation for magnetic heading. Motion can bias
+this estimate. Relative yaw requires a completed gyro reference. Missing or
+stale readings remain unavailable.
+
+The 3D model pitches nose-up when the bow lifts and turns clockwise when the
+bow turns starboard. Roll is measured around the bow-to-stern axis, positive
+when starboard drops. Roll becomes unavailable near vertical pitch. For both MPU IDs (0x70 and 0x71), firmware enables I²C bypass and probes
+address 0x0C for an AK8963 with ID 0x48. Missing devices are retried once
+per second. A working AK8963 supplies magnetic heading. When its
+reading is unavailable, the display uses gyro yaw relative to initialization.
+That reference can reset after an IMU interruption and drifts over time. The
+accelerometer corrects tilt. Acceleration is currently used onboard for attitude
+estimation.
+
+The compass applies the [AK8963](../../datasheets/ak8963.pdf) factory sensitivity adjustment. For an installed
+hull with a measured hard-iron offset, add
+`-DBAJOLS_MPU_MAG_BIAS_UT=forward,left,up` using numeric offsets in microteslas
+in the default axes before mounting correction. Compare the heading with a known compass direction with the
+hull level and pitched, and check for changes when the motor and pump run.
+
+### USB sensor calibration on the Mega 2560
+
+Add `-DBAJOLS_MPU6500_ADDRESS=0x68 -DBAJOLS_MPU_USB_CALIBRATION` to the
+[writable USB bench profile](../BUILD_AND_PROVISION.md). Reserve EEPROM
+bytes 2048–3967 for the latest standalone compass recording and 3968–4095
+for two versioned, CRC-checked calibration slots. The build
+rejects overlap with the identity journal. The MPU type is stored with the
+settings. Recalibrate if you replace the module with another of the same type.
+
+1. Disconnect actuator power and disconnect the normal station session. In
+   the station menu choose **Sensor calibration…**, enter the Mega's USB
+   port and select **Open USB**. Opening the port resets a standard Mega.
+   The dialog selects maintenance mode before any BCP session begins.
+2. Select **Gyroscope** and keep the hull still for five seconds. The normal
+   boot routine still measures residual gyro bias each time the board starts.
+3. Choose **Six positions**. Keep the sensor fixed relative to the hull or
+   a jig representing its intended orientation. Place the hull in a position,
+   click its button and hold still for two seconds. Capture **Upright**,
+   **Upside down**, **Bow up**, **Bow down**, **Port up** (left side up)
+   and **Starboard up** (right side up) in any order. Use the hull's directions
+   regardless of the markings on the board. Select a checked position to
+   retake it before completion. Use **Clear pair** to redo just two positions.
+   For port up, raise the left side as viewed facing the bow. Roll 180°
+   about the bow-to-stern axis for starboard up. Turning on a flat surface
+   leaves the gravity reading unchanged.
+   The app fits accelerometer offsets, scale factors and the mounting rotation
+   shared by the accelerometer, gyro and magnetometer. Repeat after remounting.
+4. With a working AK8963, choose **Level** or **Full 3D** under Compass.
+   For a wired bench, **Level** needs only horizontal rotation. Start in a
+   comfortable position. Turn 180° clockwise, return to the start and turn
+   180° counterclockwise. Keep the hull level. Cover all 24 sectors and
+   collect at least 80 samples. A tilted hull pauses collection. The
+   horizontal circle fit preserves the previous vertical magnetic offset
+   in hull coordinates. Set the sensor mounting first. Use **Full 3D** for
+   operation at varying pitch and roll. Rotate about all axes, covering
+   both ends of each axis with at least 200 samples overall. Choose
+   **Finish compass** to validate coverage and stage hard-iron offsets.
+   These supplement any compiled magnetic bias. Keep sources of magnetic
+   interference away from the sensor.
+5. Review the staged values and choose **Save to EEPROM**. Wait for readback
+   confirmation. To clear the stored corrections choose **Stage defaults**
+   and save. Close the dialog, keep the hull stationary, then reconnect
+   normally. Reset the Mega if maintenance was interrupted.
+
+#### Compass alignment
+
+After mounting and magnetic calibration, compare a level clockwise quarter turn
+with gyro yaw in **Vehicle diagnostics → Mark start**. If magnetic heading
+consistently decreases while gyro yaw increases, open **Sensor calibration**
+and try **Reverse compass direction**. The north-up dial shows the staged bow direction with a rotating hull and
+a **BOW** pointer. The hollow circle on its rim marks the bearing before
+alignment. Both markers disappear when readings are unavailable.
+The preview applies reversal first,
+then adds the clockwise **Bow offset** (whole degrees 0–359) and wraps at north.
+With the offset at zero, point the bow at a known magnetic bearing and subtract
+the preview from that bearing, adding 360° if negative. For example, a preview
+of 350° when pointing at magnetic north needs a 10° offset. The preview uses
+the current accelerometer for tilt compensation. Hold still while checking.
+
+Verify several directions before choosing **Save to EEPROM**. Reversal and a
+constant offset cannot correct a distorted magnetic field or a turn magnitude
+error. **Reset alignment** stages normal direction and zero offset while keeping
+the mounting, gyro, accelerometer and magnetic corrections. **Stage defaults**
+resets all calibration fields. Neither action writes until saved.
+
+#### Battery recording without a USB cable
+
+1. Disconnect actuator power. Open USB in the sensor calibration dialog.
+   Save any staged corrections first. Select **Record on battery…** and
+   choose **Level** or **Full 3D**. This replaces the previous recording.
+   Wait for confirmation that the board is ready before unplugging USB.
+2. Start the Mega on battery power with USB disconnected. If the Mega was
+   already powered, press reset once. The request runs on the next boot only.
+   The built-in L LED blinks slowly for five seconds, then quickly while
+   recording for 60 seconds. Rotate as described above during fast blinking.
+   Up to 300 readings are recorded. BCP control stays inactive in this mode.
+3. Wait for the L LED to stay on. Power down and reconnect USB. Open USB
+   and choose **Download recording**. Check coverage, choose **Finish compass**
+   and review the proposed offsets. Only **Save to EEPROM** applies them.
+   A reset during capture invalidates the incomplete recording. Repeat capture
+   if coverage was insufficient or if the saved calibration changed.
+
+The maintenance commands `RECORD2` and `RECORD3` request a one-time capture.
+`DOWNLOAD` returns `LOG` followed by space-separated dimensions, sample count,
+decimal CRC-16/MODBUS and hex-encoded signed little-endian XYZ triples (0.1 µT).
+The data CRC is checked before importing. The recording header binds the file
+to the sensor type and saved settings and is committed only after recording.
+
+USB maintenance uses the first request within eight seconds after reset
+(`FF` byte followed by ASCII `BAJOLS-IMU1` and LF). A valid BCP COBS frame
+cannot start with that byte. The firmware suspends BCP in maintenance mode
+and returns on `EXIT` or reset. Samples are uncorrected by EEPROM and use
+the default axes before mounting correction. Version 3 settings contain
+18 signed little-endian 16-bit values. The first 12 are groups of three
+(mg, scale change in thousandths, mdps, tenths of µT). Values 13–16 encode
+the sensor-to-hull quaternion in XYZW order scaled by 32767. All zeros mean
+identity. Values 17 and 18 encode reverse direction (0 or 1) and clockwise
+bow offset (0–359°). Version 1 and 2 EEPROM records use normal direction and
+zero offset. Version 1 also uses the default mounting orientation.
+Use the updated desktop and firmware together for calibration.
+Save sends `S` followed by the uppercase hex payload and little-endian
+CRC-16/MODBUS, then LF. The board verifies the new slot before returning
+`SAVED` and the active settings.
+
+If the USB dialog responds but no readings arrive, check common ground,
+breakout supply and logic levels, SDA on D20, SCL on D21, I²C mode and AD0.
+The firmware probes the alternate address for diagnostics. A detected device
+must also complete configuration and return motion samples to enable capture.
+
 ## Telemetry and command boundary
 
 The sketch acquires a BCP telemetry snapshot every 200 ms. Missing or invalid
-readings carry `SensorFault` and unknown age. Heading and pitch still need
-hardware drivers.
+readings carry `SensorFault` and unknown age.
 
 - **Simulated bench battery.** With neither battery monitor compiled in, the
   bench profile reports a fixed 12 V, 1 A, 450 mAh used, and 5.4 Wh used,
@@ -90,6 +237,7 @@ hardware drivers.
   The conversion assumes freshwater and a surface-referenced pressure. A
   40 kPa span covers about 4.08 m of freshwater. Confirm the exact sensor
   module and its pressure-port and electrical requirements before wiring.
+  [XGZP040 module reference](https://domoticx.net/webshop/lucht-waterdruk-sensor-tot-04-bar-40-kpa-6-psi-module-xgzp040/)
 - **RPM.** The bench build estimates RPM from applied PWM duty in either
   direction and marks it `Estimated`. `BAJOLS_FULL_DUTY_RPM` defaults to
   3000, the estimated RPM at full bench throttle.

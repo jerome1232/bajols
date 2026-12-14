@@ -194,6 +194,14 @@ public sealed class CodecBoundaryTests
         BinaryPrimitives.WriteUInt32LittleEndian(blockers.AsSpan(15), 1u << 31);
         Assert.True(BcpCodec.TryDecode(Raw(0x30, blockers), WireDirection.VehicleToPc, out var blocked, out _));
         Assert.True(Assert.IsType<VehicleStatus>(blocked!.Message).HasUnknownControlValues);
+
+        var reservedOwner = frame.Payload.ToArray();
+        reservedOwner[9] = 2;
+        Assert.True(BcpCodec.TryDecode(Raw(0x30, reservedOwner), WireDirection.VehicleToPc, out var reserved, out _));
+        var reservedStatus = Assert.IsType<VehicleStatus>(reserved!.Message);
+        Assert.Equal(2, (byte)reservedStatus.MovementOwner);
+        Assert.True(reservedStatus.HasUnknownControlValues);
+        Assert.False(BcpCodec.TryEncode(reserved, WireDirection.VehicleToPc, new byte[116], out _, out _));
     }
 
     /// <summary>

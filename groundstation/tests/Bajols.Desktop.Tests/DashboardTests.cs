@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -50,6 +51,80 @@ public sealed class DashboardTests
             Assert.False(vm.DisarmCommand.CanExecute(null));
             AssertDashboardFits(window);
             AssertAttitudeProjection(window);
+            var diagnosticsItem = window.FindControl<MenuItem>("DiagnosticsItem")!;
+            diagnosticsItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            diagnosticsItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            var diagnostics = Assert.Single(window.OwnedWindows.OfType<DiagnosticsDialog>());
+            Assert.Contains(diagnostics.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "No confirmed status");
+            diagnostics.Close();
+            window.FindControl<MenuItem>("SensorsItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            var sensors = Assert.Single(window.OwnedWindows.OfType<SensorCalibrationDialog>());
+            Button SensorButton(string label) => sensors.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, label));
+            sensors.Receive("SET 112 " + new string('0', ImuCalibration.PayloadBytes * 2));
+            sensors.Receive("IMU 112 0 0 1000 10 20 -15");
+            Assert.False(SensorButton("Full 3D").IsEnabled);
+            SensorButton("Gyroscope").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for (int i = 0; i < 100; i++)
+            {
+                sensors.Receive("IMU 112 0 0 1000 10 20 -15");
+            }
+            Assert.True(SensorButton("Save to EEPROM").IsEnabled);
+            sensors.Receive("SET 113 " + new string('0', ImuCalibration.PayloadBytes * 2));
+            sensors.Receive("IMU 113 0 0 1000 0 0 0 210 40 380");
+            Assert.True(SensorButton("Full 3D").IsEnabled);
+            Assert.False(SensorButton("Save to EEPROM").IsEnabled);
+            var dial = Assert.Single(sensors.GetVisualDescendants().OfType<BowCompass>());
+            sensors.Receive("IMU 113 0 0 1000 0 0 0 0 210 380");
+            Assert.Equal(90, dial.Heading);
+            Assert.Equal(90, dial.BeforeAlignment);
+            Assert.Equal(10, BowCompass.BearingPoint(default, dial.Heading!.Value, 10).X, 6);
+            var direction = Assert.Single(sensors.GetVisualDescendants().OfType<CheckBox>());
+            var degrees = Assert.Single(sensors.GetVisualDescendants().OfType<NumericUpDown>());
+            direction.IsChecked = true;
+            Assert.Equal(270, dial.Heading);
+            Assert.Equal(-10, BowCompass.BearingPoint(default, dial.Heading!.Value, 10).X, 6);
+            degrees.Value = 90;
+            Assert.Equal(0, dial.Heading);
+            Assert.Equal(-10, BowCompass.BearingPoint(default, dial.Heading!.Value, 10).Y, 6);
+            Assert.Equal(90, dial.BeforeAlignment);
+            Assert.True(SensorButton("Save to EEPROM").IsEnabled);
+            SensorButton("Reset alignment").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(direction.IsChecked);
+            Assert.Equal(90, dial.Heading);
+            sensors.Receive("IMU 113 0 0 1000 0 0 0");
+            Assert.Null(dial.Heading);
+            Assert.Null(dial.BeforeAlignment);
+            sensors.Receive("IMU 113 0 0 1000 0 0 0 -210 0 380");
+            Assert.Equal(180, dial.Heading);
+            Assert.Equal(10, BowCompass.BearingPoint(default, dial.Heading!.Value, 10).Y, 6);
+            Assert.Equal(0m, degrees.Value);
+            Assert.False(SensorButton("Save to EEPROM").IsEnabled);
+            SensorButton("Level").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for (int j = 0; j < 140; j++)
+            {
+                double t = j * Math.Tau / 140;
+                sensors.Receive($"IMU 113 0 0 1000 0 0 0 {Math.Round(210 * Math.Cos(t)) + 20} {Math.Round(210 * Math.Sin(t))} 400");
+            }
+            Assert.True(SensorButton("Finish compass").IsEnabled);
+            SensorButton("Finish compass").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(SensorButton("Save to EEPROM").IsEnabled);
+            sensors.Receive("SET 113 " + new string('0', ImuCalibration.PayloadBytes * 2));
+            sensors.Receive("IMU 113 0 0 1000 0 0 0 210 40 380");
+            SensorButton("Six positions").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            int[] order = [5, 3, 0, 4, 1, 2];
+            int step = 0;
+            foreach (string vector in new[] { "58 -27 -956", "58 -1027 44", "1058 -27 44", "58 -27 1044", "-942 -27 44", "58 973 44" })
+            {
+                Assert.False(SensorButton("Save to EEPROM").IsEnabled);
+                SensorButton(ImuCalibration.Orientations[order[step++]]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                for (int j = 0; j < 40; j++)
+                {
+                    sensors.Receive($"IMU 113 {vector} -3445 -418 -55 -280 137 -100");
+                }
+            }
+            Assert.True(SensorButton("Save to EEPROM").IsEnabled);
+            Assert.Contains(sensors.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("All six positions captured") == true);
+            sensors.Close();
             vm.HoldInput(true);
             vm.Forward = 0.5;
             window.FindControl<MenuItem>("ControlsItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -60,6 +135,13 @@ public sealed class DashboardTests
             Assert.Contains("Right trigger", controlLabels);
             controls.FindControl<Button>("CloseControlsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Empty(window.OwnedWindows.OfType<ControlsDialog>());
+            window.FindControl<MenuItem>("AboutItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            var about = Assert.Single(window.OwnedWindows.OfType<AboutDialog>());
+            var buildVersion = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!;
+            Assert.Equal($"Version {buildVersion.InformationalVersion.Split('+')[0]}",
+                about.FindControl<SelectableTextBlock>("VersionText")!.Text);
+            about.FindControl<Button>("CloseAboutButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Empty(window.OwnedWindows.OfType<AboutDialog>());
             double defaultWidth = window.Width;
             double defaultHeight = window.Height;
             window.Width = window.MinWidth;
@@ -164,7 +246,8 @@ public sealed class DashboardTests
             vm.Yaw = 0.5;
             vm.Dive = 0.5;
             Until(() => vm.PitchScreenAngle > 2 && vm.HeadingAngle > 91, vm);
-            Until(() => attitudeScene.Pitch < -2 && attitudeScene.Heading > 91, vm);
+            Until(() => attitudeScene.Pitch < -2 && attitudeScene.Heading > 91 && attitudeScene.Roll > 0, vm);
+            Assert.Contains("starboard down", vm.RollLabel);
             vm.UpdateGamepadInput(new(0.5, 0, 0), GamepadButtons.Enable);
             vm.UpdateGamepadInput(new(0.5, 0, 0), GamepadButtons.ToggleThrottleLock);
             Assert.True(vm.IsThrottleLocked);
@@ -204,6 +287,10 @@ public sealed class DashboardTests
             Wait(vm.ConnectAsync(), vm);
             Until(() => vm.LinkFreshness == "CONFIRMED", vm);
             Assert.Equal("EmergencyStopLatched", vm.VehicleState);
+            Until(() => vm.HasAttitude && attitudeScene.HasAttitude, vm);
+            Assert.NotEqual("— °", vm.Heading);
+            Assert.NotEqual("Pitch unavailable", vm.PitchLabel);
+            Assert.Equal("EmergencyStopLatched", vm.VehicleState);
             Assert.False(vm.CanArm);
             Until(() => vm.ClearEmergencyLatchCommand.CanExecute(null), vm);
             vm.ClearEmergencyLatchCommand.Execute(null);
@@ -214,6 +301,7 @@ public sealed class DashboardTests
             Assert.Equal("— m", vm.Depth);
             Assert.False(vm.HasDepth);
             Assert.False(vm.HasAttitude);
+            Assert.Equal("Roll unavailable", vm.RollLabel);
             Dispatcher.UIThread.RunJobs();
             Assert.False(attitudeScene.HasAttitude);
             Assert.False(attitudeScene.HasForwardRange);
@@ -242,11 +330,18 @@ public sealed class DashboardTests
         var scene = window.GetVisualDescendants().OfType<SubmarineScene>().Single();
         double originalHeading = scene.Heading;
         double originalPitch = scene.Pitch;
+        double originalRoll = scene.Roll;
+        scene.SetCurrentValue(SubmarineScene.RollProperty, 0);
         scene.SetCurrentValue(SubmarineScene.PitchProperty, 0);
         scene.SetCurrentValue(SubmarineScene.HeadingProperty, 0);
         Point northBow = scene.ProjectBodyPoint(0, 0, 2.52);
         Point northStern = scene.ProjectBodyPoint(0, 0, -2.93);
         Assert.True(northBow.Y < northStern.Y);
+        scene.SetCurrentValue(SubmarineScene.RollProperty, 30);
+        Assert.True(scene.ProjectBodyPoint(1, 0, 0).Y > scene.ProjectBodyPoint(-1, 0, 0).Y);
+        scene.SetCurrentValue(SubmarineScene.RollProperty, -30);
+        Assert.True(scene.ProjectBodyPoint(1, 0, 0).Y < scene.ProjectBodyPoint(-1, 0, 0).Y);
+        scene.SetCurrentValue(SubmarineScene.RollProperty, 0);
         Assert.True(scene.ProjectForwardObstacle(300, -45).X < scene.ProjectForwardObstacle(300, 45).X);
         scene.SetCurrentValue(SubmarineScene.HeadingProperty, 180);
         Assert.True(scene.ProjectBodyPoint(0, 0, 2.52).Y > scene.ProjectBodyPoint(0, 0, -2.93).Y);
@@ -255,6 +350,9 @@ public sealed class DashboardTests
         Assert.Equal(scene.ProjectBodyPoint(0, 0, 5.92).X, scene.ProjectForwardObstacle(1000).X, 5);
         scene.SetCurrentValue(SubmarineScene.PitchProperty, 20);
         double noseUp = scene.ProjectBodyPoint(0, 0, 2.52).Y;
+        scene.SetCurrentValue(SubmarineScene.RollProperty, 65);
+        Assert.Equal(noseUp, scene.ProjectBodyPoint(0, 0, 2.52).Y, 4);
+        scene.SetCurrentValue(SubmarineScene.RollProperty, originalRoll);
         scene.SetCurrentValue(SubmarineScene.PitchProperty, -20);
         Assert.True(noseUp < scene.ProjectBodyPoint(0, 0, 2.52).Y);
         scene.SetCurrentValue(SubmarineScene.HeadingProperty, 270);
@@ -533,7 +631,7 @@ public sealed class DashboardTests
     private static void AssertDialogThemes(MainWindow owner, Color background, FontFamily font)
     {
         using var gamepad = new Gamepad();
-        foreach (Window dialog in new Window[] { new GamepadCalibrationDialog(gamepad, (_, _) => { }), new MegaProvisioningDialog() })
+        foreach (Window dialog in new Window[] { new SensorCalibrationDialog("test"), new GamepadCalibrationDialog(gamepad, (_, _) => { }), new MegaProvisioningDialog() })
         {
             var completed = dialog.ShowDialog(owner);
             try
@@ -542,6 +640,12 @@ public sealed class DashboardTests
                 Assert.Equal(owner.ActualThemeVariant, dialog.ActualThemeVariant);
                 Assert.Equal(background, Assert.IsAssignableFrom<ISolidColorBrush>(dialog.Background).Color);
                 Assert.Equal(font, dialog.FontFamily);
+                if (dialog is SensorCalibrationDialog)
+                {
+                    var progress = Assert.Single(dialog.GetVisualDescendants().OfType<ProgressBar>());
+                    Assert.Equal(owner.FindResource(owner.ActualThemeVariant, "StationAccent"), progress.Foreground);
+                    Assert.Equal(owner.FindResource(owner.ActualThemeVariant, "StationPanel"), progress.Background);
+                }
             }
             finally
             {

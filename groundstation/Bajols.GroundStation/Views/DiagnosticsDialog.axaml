@@ -1,0 +1,62 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Bajols.GroundStation.ViewModels"
+        x:Class="Bajols.GroundStation.Views.DiagnosticsDialog" x:ClassModifier="internal"
+        x:DataType="vm:BenchDiagnostics"
+        Title="Vehicle diagnostics" Width="620" Height="740" MinWidth="430" MinHeight="340"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource StationBackground}"
+        FontFamily="{DynamicResource StationFont}">
+  <Window.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="Foreground" Value="{DynamicResource StationMuted}" />
+    </Style>
+  </Window.Styles>
+  <Grid Margin="22" RowDefinitions="Auto,*,Auto" RowSpacing="16">
+    <StackPanel Spacing="4">
+      <TextBlock Text="Vehicle diagnostics" FontSize="22" FontWeight="SemiBold" />
+      <TextBlock Text="{Binding Link}" Classes="label" />
+    </StackPanel>
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Spacing="16">
+        <Border Padding="14" Background="{DynamicResource StationNoticeBackground}" CornerRadius="{DynamicResource StationPanelRadius}">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Emergency latch" FontWeight="SemiBold" Foreground="{DynamicResource StationHighlight}" />
+            <TextBlock Text="{Binding Latch}" />
+          </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="2*,3*" ColumnSpacing="10" RowSpacing="14" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+          <TextBlock Grid.Row="0" Classes="label" Text="D28 · PC selector" />
+          <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Owner}" />
+          <TextBlock Grid.Row="1" Classes="label" Text="D29 · Stop loop" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Stop}" />
+          <TextBlock Grid.Row="2" Classes="label" Text="PCA9685 · Shield" />
+          <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Shield}" />
+          <TextBlock Grid.Row="3" Classes="label" Text="EEPROM · Journal" />
+          <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Journal}" />
+          <TextBlock Grid.Row="4" Classes="label" Text="MPU · Motion" />
+          <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Motion}" />
+          <TextBlock Grid.Row="5" Classes="label" Text="AK8963 · Compass" />
+          <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Compass}" />
+          <TextBlock Grid.Row="6" Classes="label" Text="INA228 · Battery" />
+          <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Battery}" />
+        </Grid>
+        <Border Background="{DynamicResource StationPanel}" Padding="14" CornerRadius="{DynamicResource StationPanelRadius}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Compass and gyro turn check" FontWeight="SemiBold" />
+            <TextBlock Classes="label" Text="Keep the hull level. Mark the start, then turn the bow 90° clockwise from above. Both changes should be near +90°." />
+            <TextBlock x:Name="TurnValues" />
+            <TextBlock x:Name="TurnResult" Foreground="{DynamicResource StationNotice}" />
+            <Button x:Name="MarkTurn" Content="Mark start" Click="MarkStart" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <TextBlock Classes="label" VerticalAlignment="Center" Text="Read-only · Return to the dashboard for controls." />
+      <Button Grid.Column="1" Content="Close" Click="CloseDialog" IsCancel="True" />
+    </Grid>
+  </Grid>
+</Window>

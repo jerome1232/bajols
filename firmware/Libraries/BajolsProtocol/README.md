@@ -74,7 +74,7 @@ attempting a last authorization with no remaining sequence space.
 boundaries, not wire commands. Depth samples must represent actual acquisition;
 repeated cached sensor/receiver values cannot renew freshness. Depth health is
 computed from `SetDepth`; it is the authority for the depth-unavailable fault.
-Local FlySky/autonomy adapters must supply increasing sample counters and enforce
+Local autonomy adapters must supply increasing sample counters and enforce
 an arm switch's off-then-on edge after startup/reconnect. Those adapters do not
 exist here yet. A monitoring PC session cannot disturb the selected local owner's
 qualification or movement. Configured PC/local sources can still stop it.
@@ -140,8 +140,7 @@ even when transmit capacity stays zero indefinitely.
 Only call `Write` with a size fitting `Writable()`; actual short/zero writes are
 handled. The Arduino adapter rechecks available driver-ring capacity before
 writing and never calls `flush`, waits for bytes or uses timeout-based reads.
-Use its UART exclusively for binary BCP: no debug text or other writers. The
-existing sketch's iBus `Serial2` and optional debug `Serial` remain untouched.
+Use its UART exclusively for binary BCP: no debug text or other writers.
 
 On a known disconnect/cancel, call `endpoint.Reset(now)`. It discards endpoint
 input/output, revokes the current/pending PC session and immediately enters

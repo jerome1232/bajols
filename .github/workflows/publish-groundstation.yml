@@ -98,7 +98,6 @@ jobs:
             core: arduino:avr@1.8.8
             fqbn: arduino:avr:mega
             sketch: firmware/vehicle
-            flags: -DBAJOLS_BCP_ENABLE_BENCH_CONTROL -DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=10 -DBAJOLS_INA228_SHUNT_UOHM=1000 -DBAJOLS_INA228_ADDRESS=0x41
           - profile: mega-sub-tether-monitor
             core: arduino:avr@1.8.8
             fqbn: arduino:avr:mega
@@ -148,6 +147,9 @@ jobs:
       - name: Export upload files
         shell: bash
         run: |
+          if [[ "${{ matrix.profile }}" == mega-bench ]]; then
+            read -r CPP_FLAGS < firmware/mega-bench.flags
+          fi
           build_flags=()
           if [[ -n "$CPP_FLAGS" ]]; then
             build_flags=(--build-property "compiler.cpp.extra_flags=$CPP_FLAGS")

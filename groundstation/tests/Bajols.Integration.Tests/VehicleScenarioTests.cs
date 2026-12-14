@@ -312,7 +312,7 @@ public sealed class VehicleScenarioTests
     {
         var p = new Peer();
         p.Arm();
-        p.Vehicle.SetOwner(MovementOwner.FlySky, p.Now);
+        p.Vehicle.SetOwner(MovementOwner.Autonomy, p.Now);
         Assert.Equal(SafetyState.Disarmed, p.Vehicle.State);
         p.At(1150);
         Assert.Equal(CommandResultCode.NotMovementOwner, p.Action(MessageType.Arm).Result);

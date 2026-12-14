@@ -1,0 +1,29 @@
+include:
+  - local: /.gitlab/ci/checks.yml
+  - local: /.gitlab/ci/publish.yml
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - when: always
+
+stages: [test, package, release]
+
+.arduino:
+  image: buildpack-deps:bookworm
+  before_script:
+    - curl -fsSL https://downloads.arduino.cc/arduino-cli/arduino-cli_1.6.0_Linux_64bit.tar.gz -o /tmp/cli.tar.gz
+    - tar -xzf /tmp/cli.tar.gz -C /usr/local/bin arduino-cli
+    - |
+      index_args=()
+      if [[ "$BOARD" == esp32 ]]; then
+        core=esp32:esp32@3.3.9
+        fqbn=esp32:esp32:esp32
+        index_args=(--additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json)
+      else
+        core=arduino:avr@1.8.8
+        fqbn=arduino:avr:mega
+      fi
+      arduino-cli core update-index "${index_args[@]}"
+      arduino-cli core install "$core" "${index_args[@]}"

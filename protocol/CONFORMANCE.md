@@ -81,7 +81,7 @@ implemented buoyancy functions unless the scenario explicitly faults them.
 | T14 cached ARM | Retry accepted ARM after later DISARM | Historical result only; stay D |
 | T15 cache eviction | More than 16 processed requests, replay evicted old ID | Reject too old, no execution |
 | T16 ID conflict | Cached request ID with different type/payload | Reject ID reuse, no action |
-| T17 selector change | FlySky owns A; selector becomes PC | D; neutral outputs, restart qualification |
+| T17 selector change | Autonomy owns A; selector becomes PC | D; neutral outputs, restart qualification |
 | T18 depth restriction | Active negative target; depth reaches profile intervention point | Invalidate authorization/tickets; inhibit downward; seek neutral |
 | T19 held descent | Below release threshold but negative/down control still held | No release and no automatic resumed descent |
 | T20 qualified release | Below release; neutral target/no downward effort fresh for 1000 ms | Release, generation advances; require post-release tickets |
@@ -94,7 +94,7 @@ implemented buoyancy functions unless the scenario explicitly faults them.
 | T27 confirmation replay | Confirm established session again | READY response; no counter/state/ticket reset |
 | T28 pending replacement | Healthy established session plus eligible new HELLO | Established session retained until eligible confirmation |
 | T29 historical HELLO | Old nonce no longer retained | At most new pending session with new ID; old confirm cannot complete it |
-| T30 non-owner monitoring | FlySky owns A; PC reconnects/joystick moves | FlySky qualification/control unaffected; configured PC can still stop |
+| T30 non-owner monitoring | Autonomy owns A; PC reconnects/joystick moves | Autonomy qualification/control unaffected; configured PC can still stop |
 | T31 telemetry duplicate | Same measurement ID twice | Reject whole packet |
 | T32 unknown telemetry | Unknown measurement ID among well-formed records | Skip unknown; never use it for control |
 | T33 unknown state | Unknown status enum received by PC | Display unknown, inhibit Arm; keep stop controls |

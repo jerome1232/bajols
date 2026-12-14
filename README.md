@@ -35,6 +35,8 @@ full-duplex RS-422 tether. In the ground-station YAML, change the port to the
 
 ## Other builds and references
 
+- [Hardware datasheets](datasheets/README.md) collects local PDF references for
+  the boards, sensors, radio, tether interfaces and bench actuators.
 - [Vehicle firmware build modes](firmware/vehicle/README.md#build-modes)
   cover actuator-disabled Mega/ESP32 monitoring, synthetic telemetry and Mega
   bench actuator control.

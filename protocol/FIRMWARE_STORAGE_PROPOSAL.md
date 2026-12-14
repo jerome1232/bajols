@@ -113,7 +113,8 @@ The adapter must exclusively own EEPROM access. This reduces unnecessary writes
 but does not wear-level the fixed commit cells or change the 192-byte format.
 
 The sequence was checked against the [Microchip ATmega2560 datasheet](https://www.microchip.com/bin/mchp/product-ds.ATmega2560.pdf)
-and the cached AVR device headers. A non-LTO object-code check confirmed consecutive
+and the cached AVR device headers. An [Atmel edition of the datasheet](../datasheets/atmega2560.pdf)
+is available offline. A non-LTO object-code check confirmed consecutive
 SBI instructions for EEMPE then EEPE. Hardware electrical behavior, fuse/brownout
 settings, timing bounds and endurance are not validated by that inspection.
 

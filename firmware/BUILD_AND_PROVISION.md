@@ -268,13 +268,17 @@ from the provisioning manifest for an already provisioned board. Set
 arduino-cli compile --fqbn arduino:avr:mega \
   --libraries firmware/Libraries \
   --output-dir /tmp/bajols-build/mega-bcp-bench \
-  --build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_ENABLE_BENCH_CONTROL -DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=10 -DBAJOLS_INA228_SHUNT_UOHM=1000 -DBAJOLS_INA228_ADDRESS=0x41' \
+  --build-property "compiler.cpp.extra_flags=$(cat firmware/mega-bench.flags)" \
   firmware/vehicle
 
 arduino-cli upload --fqbn arduino:avr:mega --port "$MEGA_PORT" \
   --input-dir /tmp/bajols-build/mega-bcp-bench firmware/vehicle
 ```
 
+GitHub and GitLab build the same [Mega bench profile](mega-bench.flags).
+It enables MPU-9250/6500 attitude at `0x68` (AD0 low), AK8963 detection
+and [USB calibration](vehicle/README.md#usb-sensor-calibration-on-the-mega-2560).
+For custom builds, adjust a local copy of the flags file and use its path above.
 Replace the example EEPROM base of `0` if the manifest records a different base.
 The INA228 example assumes a 1 mΩ onboard shunt and a monitor strapped to `0x41`.
 Set `BAJOLS_INA228_SHUNT_UOHM` to the module’s actual onboard shunt resistance in microohms.
@@ -283,8 +287,8 @@ Omit both INA228 flags to use simulated battery telemetry on the bench. See the
 `BAJOLS_BCP_ENABLE_BENCH_CONTROL` enables actuator output.
 `BAJOLS_BCP_ENABLE_EEPROM_WRITES` permits the boot-counter and emergency-latch
 journal writes required by this profile. The build uses the AVR core's `Wire`
-library and the repository's `BajolsProtocol` library. Add
-`-DBAJOLS_BCP_DEMO_TELEMETRY` to the build flags to simulate depth and attitude. A configured battery
+library and the repository's `BajolsProtocol` library. To simulate depth and attitude,
+replace both MPU flags with `-DBAJOLS_BCP_DEMO_TELEMETRY`. A configured battery
 monitor still supplies live battery telemetry.
 
 Follow the [Mega bench wiring and switch pinout](../Documentation/Wiring/MEGA_ACTUATORS.md#mega-bcp-bench-control-profile).

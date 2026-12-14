@@ -22,9 +22,13 @@ class BenchHardware {
   void Apply(const bcp::ControlOutputs& outputs);
   bool RpmEstimateAvailable() const { return !actuators_.Failed(); }
   int32_t EstimatedRpm() const;
+  uint32_t Diagnostics() const {
+    return switch_flags_ | (actuators_.Failed() ? bcp::diagnostic::kShieldFailed : 0);
+  }
 
  private:
   ActuatorHardware actuators_;
+  uint32_t switch_flags_ = 0;
   bool stop_during_boot_ = false;
   uint32_t next_shield_check_at_ = 0;
 };

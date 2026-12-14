@@ -8,10 +8,8 @@ The historical filename is retained to preserve links.
 
 ## Verified checkout and user requirements
 
-The former FlySky sketch registered iBus speed, RPM, pressure,
-voltage and heading. Its header described several values as fake sensor data. No object,
-sonar, range or bearing acquisition/reporting implementation was found in that
-sketch. Its debug column headed `Object` displayed receiver channel values. Distance-sensor choice/driver remains deferred.
+The original object-reporting design had no sonar, range or bearing acquisition.
+Distance-sensor choice and its driver were deferred at that stage.
 
 The user requested distance **and bearing**, with a six-metre display range,
 flashing current detections and greater visual prominence at shorter range.

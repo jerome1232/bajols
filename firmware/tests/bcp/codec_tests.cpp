@@ -200,6 +200,17 @@ void TestReportingValues() {
   Check(!bcp::Encode(packet, Direction::kVehicleToPc, wire, sizeof(wire),
                      length, error),
         "sender rejects unknown status");
+  frame.payload[8] = 0;
+  frame.payload[9] = 2;  // Retired movement owner stays reserved.
+  frame.payload[15] = 0;
+  Check(bcp::EncodeFrame(frame, wire, sizeof(wire), length, error) &&
+            bcp::Decode(wire, length, Direction::kVehicleToPc, packet, error) &&
+            static_cast<uint8_t>(packet.message.status.movement_owner) == 2 &&
+            bcp::HasUnknownControlValues(packet.message.status),
+        "reserved movement owner remains reportable but unknown");
+  Check(!bcp::Encode(packet, Direction::kVehicleToPc, wire, sizeof(wire),
+                     length, error),
+        "sender rejects reserved movement owner");
   frame.header.type = MessageType::kTelemetry;
   frame.payload_length = 25;
   memset(frame.payload, 0, sizeof(frame.payload));

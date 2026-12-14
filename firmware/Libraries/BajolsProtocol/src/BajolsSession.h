@@ -49,10 +49,8 @@ struct ControllerProfile {
   // Configured PC may monitor, command when selected, and stop regardless of
   // owner.
   bool pc_configured;
-  // Configured local sources; adapters must supply fresh samples and action
-  // edges.
-  bool flysky_configured;
-  // Whether the future local autonomy adapter is provisioned.
+  // Whether the future local autonomy adapter is provisioned. The adapter
+  // must supply fresh samples and action edges.
   bool autonomy_configured;
   // Dry bench only: PC movement and direct ballast control without depth feedback.
   bool bench_control;
@@ -160,6 +158,8 @@ class SessionManager {
   // Requests local reset only after physical input release and procedure end.
   // Remains latched until the matching durable-clear acknowledgement succeeds.
   bool RequestLocalReset(uint32_t now);
+  // Snapshot of the same gate used by both local and remote emergency reset.
+  uint32_t EmergencyResetBlockers() const;
   // Completes the current write/readback transaction; failure requires service.
   void CompleteEmergencyWrite(uint32_t token, bool verified, uint32_t now);
   // Returns the current bounded persistence request for a future board adapter.
