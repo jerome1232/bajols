@@ -162,7 +162,7 @@ void StepCompass(uint32_t now) {
         magnetic_field.x -= correction.mag[0] * .1f;
         magnetic_field.y -= correction.mag[1] * .1f;
         magnetic_field.z -= correction.mag[2] * .1f;
-        magnetic_field = RotateToHull(magnetic_field);
+        magnetic_field = RotateToHull(MapField(magnetic_field));
       }
 #endif
       last_mag_sample = now;
@@ -235,7 +235,7 @@ bcp::TelemetryRecord AngleRecord(bcp::MeasurementId id, uint32_t now,
 // Only the first USB request after reset can select maintenance mode.
 // BCP never receives control traffic in this mode. Reset to resume normal use.
 bool CalibrationMode(uint32_t now) {
-  static char line[80];
+  static char line[1 + 2 * (sizeof(Calibration) + 2) + 1];
   static byte length = 0;
   static uint8_t announced = 255;
   static bool finished = false;
