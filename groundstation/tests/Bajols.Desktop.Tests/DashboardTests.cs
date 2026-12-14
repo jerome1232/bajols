@@ -178,7 +178,8 @@ public sealed class DashboardTests
             vm.Yaw = 0.5;
             vm.Dive = 0.5;
             Until(() => vm.PitchScreenAngle > 2 && vm.HeadingAngle > 91, vm);
-            Until(() => attitudeScene.Pitch < -2 && attitudeScene.Heading > 91, vm);
+            Until(() => attitudeScene.Pitch < -2 && attitudeScene.Heading > 91 && attitudeScene.Roll > 0, vm);
+            Assert.Contains("starboard down", vm.RollLabel);
             vm.UpdateGamepadInput(new(0.5, 0, 0), GamepadButtons.Enable);
             vm.UpdateGamepadInput(new(0.5, 0, 0), GamepadButtons.ToggleThrottleLock);
             Assert.True(vm.IsThrottleLocked);
@@ -232,6 +233,7 @@ public sealed class DashboardTests
             Assert.Equal("— m", vm.Depth);
             Assert.False(vm.HasDepth);
             Assert.False(vm.HasAttitude);
+            Assert.Equal("Roll unavailable", vm.RollLabel);
             Dispatcher.UIThread.RunJobs();
             Assert.False(attitudeScene.HasAttitude);
             Assert.False(attitudeScene.HasForwardRange);
@@ -260,11 +262,18 @@ public sealed class DashboardTests
         var scene = window.GetVisualDescendants().OfType<SubmarineScene>().Single();
         double originalHeading = scene.Heading;
         double originalPitch = scene.Pitch;
+        double originalRoll = scene.Roll;
+        scene.SetCurrentValue(SubmarineScene.RollProperty, 0);
         scene.SetCurrentValue(SubmarineScene.PitchProperty, 0);
         scene.SetCurrentValue(SubmarineScene.HeadingProperty, 0);
         Point northBow = scene.ProjectBodyPoint(0, 0, 2.52);
         Point northStern = scene.ProjectBodyPoint(0, 0, -2.93);
         Assert.True(northBow.Y < northStern.Y);
+        scene.SetCurrentValue(SubmarineScene.RollProperty, 30);
+        Assert.True(scene.ProjectBodyPoint(1, 0, 0).Y > scene.ProjectBodyPoint(-1, 0, 0).Y);
+        scene.SetCurrentValue(SubmarineScene.RollProperty, -30);
+        Assert.True(scene.ProjectBodyPoint(1, 0, 0).Y < scene.ProjectBodyPoint(-1, 0, 0).Y);
+        scene.SetCurrentValue(SubmarineScene.RollProperty, 0);
         Assert.True(scene.ProjectForwardObstacle(300, -45).X < scene.ProjectForwardObstacle(300, 45).X);
         scene.SetCurrentValue(SubmarineScene.HeadingProperty, 180);
         Assert.True(scene.ProjectBodyPoint(0, 0, 2.52).Y > scene.ProjectBodyPoint(0, 0, -2.93).Y);
@@ -273,6 +282,9 @@ public sealed class DashboardTests
         Assert.Equal(scene.ProjectBodyPoint(0, 0, 5.92).X, scene.ProjectForwardObstacle(1000).X, 5);
         scene.SetCurrentValue(SubmarineScene.PitchProperty, 20);
         double noseUp = scene.ProjectBodyPoint(0, 0, 2.52).Y;
+        scene.SetCurrentValue(SubmarineScene.RollProperty, 65);
+        Assert.Equal(noseUp, scene.ProjectBodyPoint(0, 0, 2.52).Y, 4);
+        scene.SetCurrentValue(SubmarineScene.RollProperty, originalRoll);
         scene.SetCurrentValue(SubmarineScene.PitchProperty, -20);
         Assert.True(noseUp < scene.ProjectBodyPoint(0, 0, 2.52).Y);
         scene.SetCurrentValue(SubmarineScene.HeadingProperty, 270);

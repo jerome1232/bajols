@@ -10,6 +10,7 @@ uint32_t ImuDiagnostics(uint32_t now);
 void StepImuAttitude(uint32_t now);
 bcp::TelemetryRecord ReadRelativeYaw(uint32_t now);
 bcp::TelemetryRecord ReadMagneticHeading(uint32_t now);
+bcp::TelemetryRecord ReadImuRoll(uint32_t now);
 bcp::TelemetryRecord ReadImuPitch(uint32_t now);
 
 }  // namespace vehicle

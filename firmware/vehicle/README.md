@@ -77,7 +77,8 @@ this estimate. Relative yaw requires a completed gyro reference. Missing or
 stale readings remain unavailable.
 
 The 3D model pitches nose-up when the bow lifts and turns clockwise when the
-bow turns starboard. For both MPU IDs (0x70 and 0x71), firmware enables I²C bypass and probes
+bow turns starboard. Roll is measured around the bow-to-stern axis, positive
+when starboard drops. Roll becomes unavailable near vertical pitch. For both MPU IDs (0x70 and 0x71), firmware enables I²C bypass and probes
 address 0x0C for an AK8963 with ID 0x48. Missing devices are retried once
 per second. A working AK8963 supplies magnetic heading. When its
 reading is unavailable, the display uses gyro yaw relative to initialization.

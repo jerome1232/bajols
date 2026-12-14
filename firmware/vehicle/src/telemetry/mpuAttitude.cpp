@@ -310,6 +310,17 @@ bcp::TelemetryRecord ReadMagneticHeading(uint32_t now) {
   return record;
 }
 
+bcp::TelemetryRecord ReadImuRoll(uint32_t now) {
+  // In forward/left/up coordinates, port rising means starboard rolls down.
+  const Vector up = Up();
+  if (up.y * up.y + up.z * up.z < 0.0001f) {
+    // Gravity cannot resolve roll when the bow points vertically.
+    return {bcp::MeasurementId::kRoll, 8, bcp::kUnknownAgeMs, 0};
+  }
+  return AngleRecord(bcp::MeasurementId::kRoll, now,
+                     lroundf(atan2f(up.y, up.z) * kCentidegreesPerRadian));
+}
+
 bcp::TelemetryRecord ReadImuPitch(uint32_t now) {
   const float up_x = Up().x;
   const float pitch = asinf(constrain(up_x, -1.0f, 1.0f));

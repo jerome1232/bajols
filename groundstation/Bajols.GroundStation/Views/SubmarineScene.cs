@@ -39,6 +39,10 @@ public sealed class SubmarineScene : Control
     public static readonly StyledProperty<double> PitchProperty =
         AvaloniaProperty.Register<SubmarineScene, double>(nameof(Pitch));
 
+    /// <summary>Measured roll in degrees, positive starboard down.</summary>
+    public static readonly StyledProperty<double> RollProperty =
+        AvaloniaProperty.Register<SubmarineScene, double>(nameof(Roll));
+
     /// <summary>
     /// Whether confirmed, fresh telemetry permits drawing the vehicle pose.
     /// </summary>
@@ -196,7 +200,7 @@ public sealed class SubmarineScene : Control
 
     static SubmarineScene()
     {
-        AffectsRender<SubmarineScene>(HeadingProperty, PitchProperty, HasAttitudeProperty, UsesRelativeYawProperty,
+        AffectsRender<SubmarineScene>(HeadingProperty, PitchProperty, RollProperty, HasAttitudeProperty, UsesRelativeYawProperty,
             HasForwardRangeProperty, ForwardObstaclesProperty, ObstaclePulseProperty, TopOverlayHeightProperty, PhosphorProperty);
     }
 
@@ -216,6 +220,13 @@ public sealed class SubmarineScene : Control
     {
         get => GetValue(PitchProperty);
         set => SetValue(PitchProperty, value);
+    }
+
+    /// <summary>Bank around the local bow axis, positive starboard down.</summary>
+    public double Roll
+    {
+        get => GetValue(RollProperty);
+        set => SetValue(RollProperty, value);
     }
 
     /// <summary>
@@ -395,14 +406,16 @@ public sealed class SubmarineScene : Control
     }
 
     /// <summary>
-    /// Creates world orientation with heading about vertical and pitch about local starboard.
+    /// Apply local roll first, then pitch and world heading. Positive roll lowers local +X.
     /// </summary>
     private Quaternion Rotation()
     {
         double heading = double.IsFinite(Heading) ? Heading % 360 : 0;
         double pitch = double.IsFinite(Pitch) ? Pitch % 360 : 0;
+        double roll = double.IsFinite(Roll) ? Roll % 360 : 0;
         return Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(heading * Math.PI / 180)) *
-            Quaternion.CreateFromAxisAngle(Vector3.UnitX, (float)(-pitch * Math.PI / 180));
+            Quaternion.CreateFromAxisAngle(Vector3.UnitX, (float)(-pitch * Math.PI / 180)) *
+            Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)(-roll * Math.PI / 180));
     }
 
     /// <summary>

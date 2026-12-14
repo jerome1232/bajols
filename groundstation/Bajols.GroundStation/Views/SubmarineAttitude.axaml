@@ -14,7 +14,7 @@
         <Grid>
           <views:SubmarineScene x:Name="AttitudeScene" Height="316" TopOverlayHeight="88"
                               Phosphor="{DynamicResource StationPhosphor}"
-                              Heading="{Binding HeadingAngle}" Pitch="{Binding PitchAngle}"
+                              Heading="{Binding HeadingAngle}" Pitch="{Binding PitchAngle}" Roll="{Binding RollAngle}"
                               HasAttitude="{Binding HasAttitude}" UsesRelativeYaw="{Binding UsesRelativeYaw}" HasForwardRange="{Binding HasForwardRange}"
                               ForwardObstacles="{Binding ForwardObstacles}"
                               ObstaclePulse="{Binding ForwardObstaclePulse}"
@@ -98,6 +98,7 @@
           </StackPanel>
         </Grid>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="24">
+          <TextBlock Text="{Binding RollLabel}" Foreground="{DynamicResource StationHighlight}" FontSize="12" />
           <TextBlock Text="{Binding PitchLabel}" Foreground="{DynamicResource StationHighlight}" FontSize="12" />
         </StackPanel>
       </StackPanel>

@@ -1168,7 +1168,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
             return null;
         }
 
-        if ((id is MeasurementId.Heading or MeasurementId.RelativeYaw) && sample.Record.Value is < 0 or >= 36000 || id == MeasurementId.Pitch && sample.Record.Value is < -18000 or > 18000)
+        if ((id is MeasurementId.Heading or MeasurementId.RelativeYaw) && sample.Record.Value is < 0 or >= 36000 || (id is MeasurementId.Pitch or MeasurementId.Roll) && sample.Record.Value is < -18000 or > 18000)
         {
             return null;
         }
@@ -1195,6 +1195,18 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// Measured nose-up-positive pitch used to rotate the 3D vehicle model.
     /// </summary>
     public double PitchAngle => Angle(MeasurementId.Pitch) ?? 0;
+
+    /// <summary>Starboard-down-positive roll for the hull mesh.</summary>
+    public double RollAngle => Angle(MeasurementId.Roll) ?? 0;
+
+    /// <summary>Indicate the low side of the hull only for fresh roll telemetry.</summary>
+    public string RollLabel => Angle(MeasurementId.Roll) switch
+    {
+        null => "Roll unavailable",
+        double roll when Math.Abs(roll) < 0.05 => "Roll 0.0° · level",
+        double roll when Math.Abs(roll) >= 179.95 => "Roll 180.0° · inverted",
+        double roll => $"Roll {Math.Abs(roll):0.0}° {(roll > 0 ? "starboard" : "port")} down"
+    };
 
     /// <summary>
     /// Continuous heading rotation following the shortest path across north.

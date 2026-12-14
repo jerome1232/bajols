@@ -105,7 +105,9 @@ constexpr uint32_t kBenchTelemetryMask =
 constexpr uint32_t kBenchTelemetryMask = 0;
 #endif
 #if defined(BAJOLS_MPU6500_ADDRESS)
-constexpr uint32_t kImuTelemetryMask = bcp::MeasurementBit(MeasurementId::kRelativeYaw);
+constexpr uint32_t kImuTelemetryMask =
+    bcp::MeasurementBit(MeasurementId::kRelativeYaw) |
+    bcp::MeasurementBit(MeasurementId::kRoll);
 #else
 constexpr uint32_t kImuTelemetryMask = 0;
 #endif
@@ -179,6 +181,7 @@ bcp::Telemetry Acquire(uint32_t now) {
   telemetry.records[telemetry.count++] = ReadRelativeYaw(now);
   telemetry.records[2] = ReadMagneticHeading(now);
   telemetry.records[3] = ReadImuPitch(now);
+  telemetry.records[telemetry.count++] = ReadImuRoll(now);
 #endif
   ReadTelemetrySensors(telemetry);
   if (kSimulateBenchBattery) {
