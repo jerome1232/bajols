@@ -1218,7 +1218,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// <summary>
     /// Attitude provenance or unconfirmed-state label displayed above the 3D view.
     /// </summary>
-    public string AttitudeSource => !HasAttitude ? "ATTITUDE UNAVAILABLE · STATIC MODEL" : IsSimulation ? "SIMULATED ATTITUDE · ILLUSTRATIVE MOTION" : UsesRelativeYaw ? "RELATIVE YAW · STARTUP REFERENCE" : "VEHICLE ATTITUDE · MAGNETIC HEADING";
+    public string AttitudeSource => !HasAttitude ? "ATTITUDE UNAVAILABLE · STATIC MODEL" : IsSimulation ? "SIMULATED ATTITUDE · ILLUSTRATIVE MOTION" : UsesRelativeYaw ? "RELATIVE YAW · STARTUP REFERENCE" :
+        Angle(MeasurementId.RelativeYaw) == null && Snapshot?.Measurements.ContainsKey(MeasurementId.RelativeYaw) == true
+            ? "MAGNETIC HEADING · ACCELEROMETER TILT"
+            : "VEHICLE ATTITUDE · MAGNETIC HEADING";
 
     /// <summary>
     /// Fresh depth formatted in metres with provenance, or an unavailable placeholder.

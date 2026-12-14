@@ -212,6 +212,10 @@ public sealed class DashboardTests
             Wait(vm.ConnectAsync(), vm);
             Until(() => vm.LinkFreshness == "CONFIRMED", vm);
             Assert.Equal("EmergencyStopLatched", vm.VehicleState);
+            Until(() => vm.HasAttitude && attitudeScene.HasAttitude, vm);
+            Assert.NotEqual("— °", vm.Heading);
+            Assert.NotEqual("Pitch unavailable", vm.PitchLabel);
+            Assert.Equal("EmergencyStopLatched", vm.VehicleState);
             Assert.False(vm.CanArm);
             Until(() => vm.ClearEmergencyLatchCommand.CanExecute(null), vm);
             vm.ClearEmergencyLatchCommand.Execute(null);

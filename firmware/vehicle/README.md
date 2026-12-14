@@ -70,6 +70,12 @@ updated ground station and upload the resulting build using the existing vehicle
 upload procedure. Keep the hull still for about two seconds after power-up while
 the gyro bias is measured.
 
+The emergency latch leaves sensor reporting active. While the gyro is
+waiting for a stationary reference, fresh acceleration within 8% of 1 g
+provides pitch and tilt compensation for magnetic heading. Motion can bias
+this estimate. Relative yaw requires a completed gyro reference. Missing or
+stale readings remain unavailable.
+
 The 3D model pitches nose-up when the bow lifts and turns clockwise when the
 bow turns starboard. For both MPU IDs (0x70 and 0x71), firmware enables I²C bypass and probes
 address 0x0C for an AK8963 with ID 0x48. Missing devices are retried once

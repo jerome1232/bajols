@@ -45,7 +45,9 @@ uint16_t bias_count = 0;
 uint32_t last_attempt = 0;
 uint32_t last_sample = 0;
 bool configured = false;
-bool valid = false;
+bool gyro_ready = false;
+bool gravity_ready = false;
+Vector gravity_up = {};
 
 bool Write(uint8_t reg, uint8_t value, uint8_t address = kAddress) {
   Wire.beginTransmission(address);
@@ -147,6 +149,7 @@ void StepCompass(uint32_t now) {
 }
 
 Vector Up() {
+  if (!gyro_ready) return gravity_up;
   return {2 * (pose.x * pose.z - pose.w * pose.y),
           2 * (pose.y * pose.z + pose.w * pose.x),
           1 - 2 * (pose.x * pose.x + pose.y * pose.y)};
@@ -155,7 +158,8 @@ Vector Up() {
 void ResetReference() {
   bias_count = 0;
   bias = {};
-  valid = false;
+  gyro_ready = false;
+  gravity_ready = false;
 }
 
 void SetInitialTilt(const Vector& accel) {
@@ -195,14 +199,15 @@ void UpdatePose(Vector gyro, const Vector& accel, float accel_norm, float dt) {
 bcp::TelemetryRecord AngleRecord(bcp::MeasurementId id, uint32_t now,
                                  int32_t angle) {
   const uint32_t age = now - last_sample;
-  if (!valid || age >= kMaxGapMs) {
+  const bool available = gyro_ready ||
+      (gravity_ready && id != bcp::MeasurementId::kRelativeYaw);
+  if (!available || age >= kMaxGapMs) {
     return {id, 8, bcp::kUnknownAgeMs, 0};
   }
   return {id, 5, static_cast<uint16_t>(age), angle};  // Valid | Estimated
 }
 
 }  // namespace
-
 void StepImuAttitude(uint32_t now) {
   if (now - last_attempt < (configured ? kSampleMs : 250)) {
     return;
@@ -235,12 +240,21 @@ void StepImuAttitude(uint32_t now) {
   if (elapsed >= kMaxGapMs) {
     ResetReference();
   }
-  const Vector accel = BodyVector(raw, 1.0f / 16384.0f);
-  const Vector gyro = BodyVector(raw + 8, kRadiansPerGyroCount);
+  Vector accel = BodyVector(raw, 1.0f / 16384.0f);
+  Vector gyro = BodyVector(raw + 8, kRadiansPerGyroCount);
   const float accel_norm = accel.Length();
-  if (!valid) {
-    if (fabsf(accel_norm - 1.0f) >= 0.08f || gyro.Length() >= 0.05f) {
+  if (!gyro_ready) {
+    // Gravity is enough to tilt-compensate the compass before gyro bias
+    // converges. Reject acceleration outside the existing stationary band.
+    if (fabsf(accel_norm - 1.0f) >= 0.08f) {
       ResetReference();
+      return;
+    }
+    gravity_up = {accel.x / accel_norm, accel.y / accel_norm, accel.z / accel_norm};
+    gravity_ready = true;
+    if (gyro.Length() >= 0.05f) {
+      bias_count = 0;
+      bias = {};
       return;
     }
     bias.x += gyro.x;
@@ -249,7 +263,7 @@ void StepImuAttitude(uint32_t now) {
     if (++bias_count == kBiasSamples) {
       bias = {bias.x / bias_count, bias.y / bias_count, bias.z / bias_count};
       SetInitialTilt(accel);
-      valid = true;
+      gyro_ready = true;
     }
     return;
   }
@@ -277,8 +291,8 @@ bcp::TelemetryRecord ReadMagneticHeading(uint32_t now) {
     return {bcp::MeasurementId::kHeading, 8, bcp::kUnknownAgeMs, 0};
   }
   const int32_t angle = lroundf(atan2f(left, forward) * kCentidegreesPerRadian);
-  auto record = AngleRecord(bcp::MeasurementId::kHeading, now,
-                            (angle + 36000L) % 36000L);
+  const int32_t heading = (angle + 36000L) % 36000L;
+  auto record = AngleRecord(bcp::MeasurementId::kHeading, now, heading);
   if (record.sample_age_ms != bcp::kUnknownAgeMs && record.sample_age_ms < mag_age) {
     record.sample_age_ms = static_cast<uint16_t>(mag_age);
   }
