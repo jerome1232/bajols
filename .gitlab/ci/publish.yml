@@ -76,7 +76,8 @@ package-firmware:
       flags=()
       case "$PROFILE" in
         bench)
-          flags=(--build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_ENABLE_BENCH_CONTROL -DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=10 -DBAJOLS_INA228_SHUNT_UOHM=1000 -DBAJOLS_INA228_ADDRESS=0x41')
+          read -r bench_flags < firmware/mega-bench.flags
+          flags=(--build-property "compiler.cpp.extra_flags=$bench_flags")
           ;;
         sub-tether-monitor)
           flags=(--build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_USE_SERIAL1 -DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=10')

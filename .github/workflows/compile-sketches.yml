@@ -17,6 +17,21 @@ on:
   repository_dispatch:
 
 jobs:
+  mega-bench:
+    name: Mega bench with MPU-9250 / MPU-6500
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: 1.6.0
+      - run: arduino-cli core update-index && arduino-cli core install arduino:avr@1.8.8
+      - name: Compile the release bench profile
+        run: |
+          read -r bench_flags < firmware/mega-bench.flags
+          arduino-cli compile --fqbn arduino:avr:mega --libraries firmware/Libraries \
+            --build-property "compiler.cpp.extra_flags=$bench_flags" firmware/vehicle
+
   build:
     name: ${{ matrix.board.fqbn }}
     runs-on: ubuntu-latest

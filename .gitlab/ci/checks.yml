@@ -61,7 +61,7 @@ compile-sketches:
   parallel:
     matrix:
       - BOARD: mega
-        MODE: read-only
+        MODE: [read-only, bench]
       - BOARD: esp32
         MODE: [read-only, demo-writable]
   rules:
@@ -76,7 +76,10 @@ compile-sketches:
         arduino-cli compile --fqbn "$fqbn" --libraries firmware/Libraries "$@" 2>&1 |
           tee "sketches-reports/${1##*/}.log"
       }
-      if [[ "$MODE" == demo-writable ]]; then
+      if [[ "$MODE" == bench ]]; then
+        read -r bench_flags < firmware/mega-bench.flags
+        compile firmware/vehicle --build-property "compiler.cpp.extra_flags=$bench_flags"
+      elif [[ "$MODE" == demo-writable ]]; then
         compile firmware/vehicle --build-property 'compiler.cpp.extra_flags=-DBAJOLS_BCP_ENABLE_EEPROM_WRITES -DBAJOLS_BCP_EEPROM_BASE=0 -DBAJOLS_BCP_WRITE_TIMEOUT_MS=3000 -DBAJOLS_BCP_DEMO_TELEMETRY'
       else
         compile firmware/vehicle
