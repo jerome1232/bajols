@@ -131,12 +131,12 @@ bool SessionManager::ValidProfile(const ControllerProfile& p) {
   const Capabilities& c = p.capabilities;
   if (p.bench_control &&
       (c.supported_modes != 1 || c.supported_axes != 7 ||
-       (c.supported_systems & ~(kObjectReportingSystem | kBenchBallastSystems)) != 0 ||
+       (c.supported_systems & ~(kCameraSystem | kObjectReportingSystem | kBenchBallastSystems)) != 0 ||
        !p.pc_configured || p.autonomy_configured)) {
     return false;
   }
   if ((c.supported_modes & ~1U) != 0 || (c.supported_axes & ~7U) != 0 ||
-      (c.supported_systems & ~31U) != 0 ||
+      (c.supported_systems & ~63U) != 0 ||
       (c.supported_telemetry & ~kSupportedMeasurementBits) != 0 ||
       c.movement_interval_ms != kMovementIntervalMs ||
       c.command_timeout_ms != kCommandTimeoutMs ||
@@ -907,6 +907,8 @@ void SessionManager::Process(const Packet& packet, uint32_t now,
         return;
       }
       current_ = pending_;
+      photo_sequence_ = 0;
+      if (camera_) camera_->Reset();
       current_.confirmation_sequence = packet.header.sequence;
       pending_.active = false;
       ticket_counter_ = 0;
@@ -980,6 +982,15 @@ void SessionManager::Process(const Packet& packet, uint32_t now,
     case MessageType::kEmergencyStop:
       Discrete(packet, now, sink);
       break;
+    case MessageType::kPhotoRequest: {
+      if (!camera_ || packet.header.sequence <= photo_sequence_) break;
+      photo_sequence_ = packet.header.sequence;
+      Packet reply = {};
+      reply.header.type = MessageType::kPhotoChunk;
+      if (camera_->Read(packet.message.photo_request, now, reply.message.photo_chunk))
+        Emit(reply, current_, sink);
+      break;
+    }
     case MessageType::kGetCapabilities: {
       Packet reply = {};
       reply.header.type = MessageType::kCapabilities;

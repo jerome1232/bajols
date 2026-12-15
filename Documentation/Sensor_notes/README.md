@@ -12,6 +12,7 @@ record `0x05`. BCP record `0x0C` carries relative yaw from the gyro.
 | INA228 | I²C `0x41`, 1 mΩ shunt | Voltage, current, charge and energy. Verify [address and shunt](../Wiring/BATTERY_MONITOR.md) against the module. |
 | MPU-9250 or MPU-6500 | I²C `0x68` | Pitch, roll and startup-relative yaw. Keep the unit still during initialization. |
 | AK8963 | I²C `0x0C` via MPU bypass | Magnetic heading when available. Relative yaw can drift or re-zero after interruption. |
+| [Optional ArduCAM](../DIVE_CAMERA.md) | SPI D50–D53 and I²C `0x30` | Request JPEG photos with the camera build. |
 | SEN0599 | [Serial3, D14/D15](../Wiring/MEGA_ACTUATORS.md#sen0599-front-sonar) | A forward object report. Range starts at the sensor face and bearing follows the beam. |
 | Propulsion RPM | Computed from applied PWM | An estimate. The profile does not sample an encoder. |
 | Depth | No ADC configured | Unavailable until a [depth source](../../firmware/vehicle/README.md#telemetry-and-command-boundary) is selected. |

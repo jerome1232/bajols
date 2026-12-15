@@ -28,6 +28,8 @@ class MonitoringRuntime {
   // Starts the asynchronous boot scan exactly once; never provisions blank
   // media.
   bool Begin();
+  // Install before Begin so the first capability response is authoritative.
+  void AttachCamera(PhotoSource& camera) { camera_ = &camera; }
   // Advances one startup byte or bounded serial/persistence work after startup.
   void Step(BytePort& port, MillisecondClock& clock);
   // Applies physical inputs before servicing serial. Returns false until a
@@ -77,6 +79,7 @@ class MonitoringRuntime {
     ~ContextStorage();
   };
 
+  PhotoSource* camera_ = nullptr;
   // Startup/persistence owner, outliving this runtime.
   IdentityJournal& journal_;
   // Fixed backing storage for the deferred runtime context.

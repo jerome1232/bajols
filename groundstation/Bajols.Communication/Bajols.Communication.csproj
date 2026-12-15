@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Bajols.Desktop.Tests" />
     <PackageReference Include="System.IO.Ports" Version="10.0.0" />
     <ProjectReference Include="../Bajols.Simulator/Bajols.Simulator.csproj" />
     <ProjectReference Include="../Bajols.Protocol/Bajols.Protocol.csproj" />

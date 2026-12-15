@@ -91,6 +91,11 @@ public sealed class VehicleClient(IByteTransport transport, OpaqueId128 expected
     /// </summary>
     private Task? pumpTask;
 
+    private Task? cameraTask;
+
+    /// <summary>Camera controls and recording belong to this connection only.</summary>
+    public DiveCamera Camera { get; } = new(timeProvider ?? TimeProvider.System);
+
     /// <summary>
     /// Completion signal for successful session establishment or connection failure.
     /// </summary>
@@ -311,6 +316,7 @@ public sealed class VehicleClient(IByteTransport transport, OpaqueId128 expected
             objectReports.Clear();
         }
 
+        _ = Camera.Close();
         ready?.TrySetException(e);
         lifetime?.Cancel();
     }
@@ -433,6 +439,15 @@ public sealed class VehicleClient(IByteTransport transport, OpaqueId128 expected
                         }
 
                         capabilities = c;
+                        if ((c.SupportedSystems & PhotoRequest.Capability) != 0 && cameraTask == null)
+                        {
+                            Camera.Enable();
+                            cameraTask = Task.Run(() => CameraLoop(token));
+                        }
+
+                        break;
+                    case PhotoChunk chunk:
+                        Camera.Accept(chunk);
                         break;
                     case Telemetry telemetry:
                         foreach (var sample in telemetry.Records)
@@ -463,6 +478,52 @@ public sealed class VehicleClient(IByteTransport transport, OpaqueId128 expected
         if (confirm)
         {
             await Send(new SessionConfirm(nonce), token);
+        }
+    }
+
+    // Only pull an image fragment when the writer is idle. Commands never wait
+    // for an image response, a retry timer, decoding or a disk write.
+    private async Task CameraLoop(CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(35), clock);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                if (!writer.Wait(0))
+                {
+                    continue;
+                }
+                try
+                {
+                    BcpPacket packet;
+                    lock (sync)
+                    {
+                        if (!FreshStatus() || Camera.Next() is not { } request)
+                        {
+                            continue;
+                        }
+                        if (outgoing == uint.MaxValue)
+                        {
+                            throw new IOException("Packet sequence exhausted.");
+                        }
+                        packet = new(session, ++outgoing, request);
+                    }
+
+                    await Write(packet, token);
+                }
+                finally
+                {
+                    writer.Release();
+                }
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception e)
+        {
+            Fail(e);
         }
     }
 
@@ -765,6 +826,13 @@ public sealed class VehicleClient(IByteTransport transport, OpaqueId128 expected
         {
             await pumpTask;
         }
+
+        if (cameraTask != null)
+        {
+            await cameraTask;
+        }
+
+        await Camera.Close();
     }
 
     /// <summary>

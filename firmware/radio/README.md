@@ -73,6 +73,12 @@ that port. For a tethered Mega, build its vehicle firmware with
 and connect Serial1 to the vehicle-side line transceiver. If starting from
 the USB bench flags, remove `BAJOLS_MPU_USB_CALIBRATION` when selecting Serial1.
 
+## Still photos
+
+The [camera option](../../Documentation/DIVE_CAMERA.md) uses the same BCP
+link. A request fits one RF slot and a full reply uses two. A nonempty queue
+rejects arriving photo traffic. The station retries missing replies.
+
 ## RF transport
 
 Use a matched pair with the built-in 915 MHz FSK profile, 250 kbit/s nominal

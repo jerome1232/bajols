@@ -196,3 +196,17 @@ public sealed record Fault(FaultCode FaultCode, FaultSeverity Severity, bool Act
 /// <param name="Sequence">The transmission sequence within this session.</param>
 /// <param name="Message">The typed message carried by the packet.</param>
 public sealed record BcpPacket(SessionId Session, uint Sequence, BcpMessage Message);
+
+/// <summary>Offset zero starts a shot. Resolutions 0, 1 and 2 select QQVGA, QVGA and VGA.</summary>
+public sealed record PhotoRequest(uint Id, ushort Offset, byte Resolution) : BcpMessage(MessageType.PhotoRequest)
+{
+    /// <summary>SupportedSystems bit for a pull-based JPEG source.</summary>
+    public const ushort Capability = 1 << 5;
+}
+
+/// <summary>JPEG bytes at a requested offset. State 0 continues, 1 finishes and 2 reports failure.</summary>
+public sealed record PhotoChunk(uint Id, ushort Offset, byte State, ReadOnlyMemory<byte> Data) : BcpMessage(MessageType.PhotoChunk)
+{
+    /// <summary>Fits the entire encoded reply in two RF slots.</summary>
+    public const int MaxBytes = 84;
+}

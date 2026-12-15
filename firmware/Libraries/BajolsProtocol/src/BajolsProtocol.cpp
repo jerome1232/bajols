@@ -123,6 +123,7 @@ bool ValidateDirection(MessageType type, Direction direction, Error& error) {
         return true;
       }
       return Fail(Error::kInvalidDirection, error);
+    case MessageType::kPhotoRequest:
     case MessageType::kGetCapabilities:
       if (direction == Direction::kPcToVehicle) {
         return true;
@@ -138,6 +139,7 @@ bool ValidateDirection(MessageType type, Direction direction, Error& error) {
         return true;
       }
       return Fail(Error::kInvalidDirection, error);
+    case MessageType::kPhotoChunk:
     case MessageType::kObjectReport:
     case MessageType::kFault:
       if (direction == Direction::kVehicleToPc) {
@@ -236,6 +238,18 @@ bool ValidatePayload(MessageType type, const uint8_t* bytes, size_t length,
     case MessageType::kHeartbeat:
     case MessageType::kGetCapabilities:
       break;
+    case MessageType::kPhotoRequest:
+    case MessageType::kPhotoChunk: {
+      const bool request = type == MessageType::kPhotoRequest;
+      if (length < 7 || length > 7 + kPhotoBytes || (request && length != 7))
+        return Fail(Error::kInvalidPayloadLength, error);
+      const uint32_t end = ReadUnsigned(bytes + 4, 2) + length - 7;
+      if (!ReadUnsigned(bytes, 4) || bytes[6] > 2 || end > 65535UL ||
+          (!request && ((bytes[6] == 2) != (length == 7) ||
+                        (bytes[6] == 0 && end == 65535UL))))
+        return Fail(Error::kInvalidPayload, error);
+      return true;
+    }
     case MessageType::kObjectReport:
       return ValidateObjects(bytes, length, error);
     case MessageType::kTelemetry:
@@ -290,12 +304,14 @@ bool ValidSenderValues(const Packet& packet) {
     case MessageType::kCapabilities:
       return (p.capabilities.supported_modes & ~1U) == 0 &&
              (p.capabilities.supported_axes & ~7U) == 0 &&
-             (p.capabilities.supported_systems & ~31U) == 0 &&
+             (p.capabilities.supported_systems & ~63U) == 0 &&
              (p.capabilities.supported_telemetry & ~kSupportedMeasurementBits) == 0;
     case MessageType::kFault:
       return static_cast<uint16_t>(p.fault.fault_code) >= 1 &&
              static_cast<uint16_t>(p.fault.fault_code) <= 7 &&
              static_cast<uint8_t>(p.fault.severity) <= 3;
+    case MessageType::kPhotoChunk:
+      return p.photo_chunk.count <= kPhotoBytes;
     case MessageType::kObjectReport:
       return p.object_report.count <= 4;
     case MessageType::kTelemetry:
@@ -631,6 +647,23 @@ bool Encode(const Packet& packet, Direction direction, uint8_t* destination,
       frame.payload_length = 34;
       break;
     }
+    case MessageType::kPhotoRequest: {
+      const PhotoRequest& r = packet.message.photo_request;
+      WriteUnsigned(bytes, r.id, 4);
+      WriteUnsigned(bytes + 4, r.offset, 2);
+      bytes[6] = r.resolution;
+      frame.payload_length = 7;
+      break;
+    }
+    case MessageType::kPhotoChunk: {
+      const PhotoChunk& r = packet.message.photo_chunk;
+      WriteUnsigned(bytes, r.id, 4);
+      WriteUnsigned(bytes + 4, r.offset, 2);
+      bytes[6] = r.state;
+      memcpy(bytes + 7, r.data, r.count);
+      frame.payload_length = 7 + r.count;
+      break;
+    }
     case MessageType::kObjectReport: {
       const ObjectReport& value = packet.message.object_report;
       WriteUnsigned(bytes + 0, value.format_revision, 1);
@@ -875,6 +908,19 @@ bool Decode(const uint8_t* wire, size_t length, Direction direction,
       value.active_restrictions =
           static_cast<uint16_t>(ReadUnsigned(bytes + 32, 2));
       candidate.message.status = value;
+      break;
+    }
+    case MessageType::kPhotoRequest:
+      candidate.message.photo_request = {
+          ReadUnsigned(bytes, 4), static_cast<uint16_t>(ReadUnsigned(bytes + 4, 2)), bytes[6]};
+      break;
+    case MessageType::kPhotoChunk: {
+      PhotoChunk& r = candidate.message.photo_chunk;
+      r.id = ReadUnsigned(bytes, 4);
+      r.offset = static_cast<uint16_t>(ReadUnsigned(bytes + 4, 2));
+      r.state = bytes[6];
+      r.count = frame.payload_length - 7;
+      memcpy(r.data, bytes + 7, r.count);
       break;
     }
     case MessageType::kObjectReport: {

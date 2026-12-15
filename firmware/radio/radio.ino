@@ -57,7 +57,8 @@ HardwareSerial& serial_link = kBuoy ? Serial1 : Serial;
 
 bool IsReplaceable(bcp::MessageType type) {
   using Type = bcp::MessageType;
-  return type == Type::kMovementCommand || type == Type::kBuoyancyCommand ||
+  return type == Type::kPhotoChunk || type == Type::kPhotoRequest ||
+         type == Type::kMovementCommand || type == Type::kBuoyancyCommand ||
          type == Type::kTelemetry || type == Type::kObjectReport ||
          type == Type::kVehicleStatus || type == Type::kControlTicket;
 }
@@ -80,6 +81,8 @@ class FrameQueue {
 
     const bool can_replace = IsReplaceable(decoded.header.type);
     expire(millis());
+    if (count_ && (decoded.header.type == bcp::MessageType::kPhotoChunk ||
+                   decoded.header.type == bcp::MessageType::kPhotoRequest)) return;
     // Stop commands discard queued movement and status traffic, then join the
     // remaining FIFO. A full queue can evict only replaceable traffic.
     if (decoded.header.type == bcp::MessageType::kDisarm ||

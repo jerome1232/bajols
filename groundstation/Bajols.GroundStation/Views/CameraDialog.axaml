@@ -1,0 +1,37 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Bajols.GroundStation.Views.CameraDialog" x:ClassModifier="internal"
+        Title="Dive camera" Width="680" Height="650" MinWidth="480" MinHeight="460"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource StationBackground}"
+        FontFamily="{DynamicResource StationFont}">
+  <Grid Margin="20" RowDefinitions="Auto,*,Auto,Auto,Auto" RowSpacing="12">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock x:Name="SourceLabel" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <Button Grid.Column="1" x:Name="RecordButton" Click="ToggleRecording" Content="Record dive" />
+    </Grid>
+    <Border Grid.Row="1" Background="#10171D" CornerRadius="6" ClipToBounds="True">
+      <Grid>
+        <Image x:Name="Preview" Stretch="Uniform" />
+        <TextBlock x:Name="Placeholder" Foreground="White" HorizontalAlignment="Center"
+                   VerticalAlignment="Center" TextWrapping="Wrap" Margin="16" />
+      </Grid>
+    </Border>
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+      <TextBlock x:Name="Progress" TextWrapping="Wrap" />
+      <TextBlock Grid.Column="1" x:Name="Age" Foreground="{DynamicResource StationHighlight}" />
+    </Grid>
+    <Grid Grid.Row="3" ColumnDefinitions="*,*,Auto" ColumnSpacing="12">
+      <StackPanel Spacing="4">
+        <TextBlock Text="Resolution" />
+        <ComboBox x:Name="SizePicker" HorizontalAlignment="Stretch" AutomationProperties.Name="Photo resolution" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Spacing="4">
+        <TextBlock Text="Interval (seconds)" />
+        <NumericUpDown x:Name="Interval" Minimum="1" Maximum="300" Increment="1" FormatString="0"
+                       AutomationProperties.Name="Capture interval in seconds" />
+      </StackPanel>
+      <Button Grid.Column="2" VerticalAlignment="Bottom" Content="Apply" Click="ApplySettings" />
+    </Grid>
+    <TextBlock Grid.Row="4" x:Name="Archive" TextWrapping="Wrap" Foreground="{DynamicResource StationNotice}" />
+  </Grid>
+</Window>

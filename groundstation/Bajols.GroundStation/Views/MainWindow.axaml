@@ -32,6 +32,7 @@
         <StackPanel Orientation="Horizontal" Spacing="12">
           <TextBlock Text="Theme" VerticalAlignment="Center" />
           <ComboBox x:Name="ThemePicker" MinWidth="164" AutomationProperties.Name="Theme" />
+          <Button x:Name="CameraButton" Content="{Binding CameraButtonLabel}" Click="ShowCamera" ToolTip.Tip="Preview photos and record a dive" />
           <TextBlock Text="{Binding Connection}" Foreground="{DynamicResource StationNotice}" VerticalAlignment="Center" />
           <Menu VerticalAlignment="Center">
             <MenuItem x:Name="StationMenu" AutomationProperties.Name="Station menu" ToolTip.Tip="Station menu">
@@ -44,6 +45,7 @@
               <MenuItem Header="Provision Mega…" IsEnabled="{Binding CanLoadConfiguration}" Click="ProvisionMega" />
               <MenuItem Header="Connect" Command="{Binding ConnectCommand}" />
               <MenuItem Header="Disconnect" Command="{Binding DisconnectCommand}" />
+              <MenuItem x:Name="CameraItem" Header="Dive camera…" Click="ShowCamera" />
               <MenuItem x:Name="DiagnosticsItem" Header="Vehicle diagnostics…" Click="ShowDiagnostics" />
               <MenuItem x:Name="SensorsItem" Header="Sensor calibration…" IsEnabled="{Binding CanLoadConfiguration}" Click="CalibrateSensors" />
               <MenuItem Header="Calibrate gamepad…" IsEnabled="{Binding CanLoadConfiguration}" Click="CalibrateGamepad" />

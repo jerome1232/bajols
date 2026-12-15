@@ -9,6 +9,7 @@ Experimental firmware and a desktop ground station for a remotely controlled sub
 | Explore the controls without hardware | [Run the simulator](groundstation/README.md#operate-the-simulator) |
 | Identify a build or provision a board | [Firmware profiles and provisioning](firmware/BUILD_AND_PROVISION.md) |
 | Connect sensors and interpret readings | [Sensor map](Documentation/Sensor_notes/README.md) and [USB calibration](firmware/vehicle/README.md#usb-sensor-calibration-on-the-mega-2560) |
+| Preview photos or record a dive | [Camera setup, builds and recording](Documentation/DIVE_CAMERA.md) |
 | Print the electronics trays | [Frame, fit and print settings](hardware/electronics-frame/README.md) |
 | Trace a command or run tests | [Developer guide](Documentation/README.md) |
 

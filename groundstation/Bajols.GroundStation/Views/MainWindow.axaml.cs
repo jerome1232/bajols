@@ -84,6 +84,28 @@ public partial class MainWindow : Window
     /// </summary>
     private MainWindowViewModel? Model => DataContext as MainWindowViewModel;
 
+    private CameraDialog? camera;
+
+    private void ShowCamera(object? sender, RoutedEventArgs e)
+    {
+        if (Model is not { } model)
+        {
+            return;
+        }
+        model.ReleaseInput();
+        if (camera == null)
+        {
+            camera = new CameraDialog(model);
+            camera.Closed += (_, _) => camera = null;
+            camera.Show(this);
+        }
+        else
+        {
+            camera.WindowState = WindowState.Normal;
+            camera.Activate();
+        }
+    }
+
     private DiagnosticsDialog? diagnostics;
 
     private void ShowDiagnostics(object? sender, RoutedEventArgs e)

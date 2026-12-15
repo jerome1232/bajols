@@ -99,6 +99,8 @@ enum class MessageType : uint8_t {
   kFault = 50,
   /// Per-sensor observation snapshot.
   kObjectReport = 51,
+  kPhotoRequest = 52,
+  kPhotoChunk = 53,
 };
 
 /// Assigned SafetyState values; unknown receive-side reporting values are
@@ -546,11 +548,26 @@ struct BuoyancyCommand {
   BuoyancyTarget target;
 };
 
-/// Host representation of Capabilities; explicit serializers define its wire
-/// layout.
 constexpr uint16_t kBenchBallastSystems = 0x0F;  // Emergency and three normal targets.
 constexpr uint16_t kObjectReportingSystem = 1U << 4;
+constexpr uint16_t kCameraSystem = 1U << 5;
+// 7 header bytes plus 84 JPEG bytes fit in two RF slots with BCP framing.
+constexpr uint8_t kPhotoBytes = 84;
+struct PhotoRequest {
+  uint32_t id;
+  uint16_t offset;
+  uint8_t resolution;  // 0 = QQVGA, 1 = QVGA, 2 = VGA.
+};
+struct PhotoChunk {
+  uint32_t id;
+  uint16_t offset;
+  uint8_t state;  // 0 = more, 1 = last, 2 = capture failed.
+  uint8_t count;
+  uint8_t data[kPhotoBytes];
+};
 
+/// Host representation of Capabilities; explicit serializers define its wire
+/// layout.
 struct Capabilities {
   /// Capability revision.
   uint16_t capability_revision;
@@ -728,6 +745,8 @@ union Payload {
   /// Storage selected for Telemetry.
   Telemetry telemetry;
   /// Object snapshot storage.
+  PhotoRequest photo_request;
+  PhotoChunk photo_chunk;
   ObjectReport object_report;
 };
 

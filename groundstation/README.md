@@ -14,6 +14,13 @@ Load a [serial YAML](../firmware/BUILD_AND_PROVISION.md#connect-the-ground-stati
 with the Mega’s USB port and the provisioned vehicle ID. Press **Connect**, select
 PC ownership on the Mega, then follow the bench arming sequence in the build guide.
 
+### Dive camera
+
+Select **Camera** to preview a JPEG every five seconds at 320 × 240 by default.
+Change resolution or interval and select **Apply**. **Record dive** saves new
+photos until stopped or disconnected. Use the simulator for a numbered test
+card. See [camera setup and recording](../Documentation/DIVE_CAMERA.md).
+
 ### Sensor calibration
 
 For mounting, gyro bias or compass alignment, disconnect actuator power and

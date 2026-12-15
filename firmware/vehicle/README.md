@@ -31,6 +31,7 @@ and connect through the shore ESP32’s USB serial port.
 | `BAJOLS_BCP_ENABLE_BENCH_CONTROL` | Mega-only dry bench control for propulsion and control surfaces. Requires writable identity storage and physical switches. |
 | `BAJOLS_MPU6500_ADDRESS` | Enables MPU attitude. Choose either this driver or demo telemetry. |
 | `BAJOLS_MPU_USB_CALIBRATION` | Enables USB maintenance and stored corrections on a writable Mega with the MPU driver. Incompatible with Serial1. |
+| `BAJOLS_CAMERA_CS` | Mega bench SPI chip-select pin. Use the [camera build helper](../../Documentation/DIVE_CAMERA.md) for the correct driver. |
 | `BAJOLS_BCP_USE_SERIAL1` | Mega-only BCP over Serial1 (D18 TX, D19 RX) for the RS-422 tether. See the [tether build guide](../BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether). |
 
 ### Monitoring builds

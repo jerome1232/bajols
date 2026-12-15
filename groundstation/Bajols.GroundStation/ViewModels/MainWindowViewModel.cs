@@ -47,7 +47,27 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// <summary>
     /// Simulated vehicle retained across link reconnects to preserve its safety state.
     /// </summary>
-    private readonly SimulatedVehicle simulatedVehicle = new();
+    private readonly SimulatedVehicle simulatedVehicle = new() { Camera = CameraTestCard.Create };
+
+    internal DiveCamera? Camera => client?.Camera;
+
+    /// <summary>Keep recording and storage failures visible after closing the preview.</summary>
+    public string CameraButtonLabel => Camera?.View switch
+    {
+        { Recording: true } => "● Recording",
+        { Error: not null } => "Camera · Save failed",
+        _ => "Camera"
+    };
+
+    internal byte CameraSize { get; private set; } = 1;
+    internal int CameraInterval { get; private set; } = 5;
+
+    internal void ConfigureCamera(byte size, int seconds)
+    {
+        Camera?.Configure(size, seconds);
+        CameraSize = size;
+        CameraInterval = seconds;
+    }
 
     /// <summary>
     /// Monotonic origin shared by simulated connections during this application session.
@@ -431,6 +451,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
 
         var connectionInput = input;
         var connectingClient = new VehicleClient(transport, OpaqueId128.FromBytes(Convert.FromHexString(configuration.ExpectedVehicleId)), () => connectionInput.TrySample(out var value) ? value : null, () => buoyancy, clock);
+        connectingClient.Camera.Configure(CameraSize, CameraInterval);
         client = connectingClient;
         Refresh();
         try

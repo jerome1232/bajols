@@ -5,6 +5,21 @@ namespace Bajols.Simulator;
 /// <summary>Deterministic BCP peer and safety model, not firmware or a physical ballast simulation.</summary>
 public sealed class SimulatedVehicle
 {
+    /// <summary>Optional test-card provider. The simulation uses the real request and reply codec.</summary>
+    public Func<byte, uint, byte[]>? Camera { get; init; }
+
+    private uint photoId;
+    private byte[] photo = [];
+
+    private Capabilities AdvertisedCapabilities()
+    {
+        var profile = GetCapabilities();
+        return Camera == null ? profile : profile with
+        {
+            SupportedSystems = (ushort)(profile.SupportedSystems | PhotoRequest.Capability)
+        };
+    }
+
     // Maximum discrete request results retained for replay.
     private const int CachedResultCapacity = 16;
     // Maximum issued tickets retained for validation.
@@ -813,6 +828,7 @@ public sealed class SimulatedVehicle
                 return output;
             }
 
+            photoId = 0;
             session = pendingSession;
             nonce = pendingNonce;
             outbound = pendingOutbound;
@@ -830,7 +846,7 @@ public sealed class SimulatedVehicle
             }
 
             output.Add(Emit(new SessionReady(Generation)));
-            output.Add(Emit(GetCapabilities()));
+            output.Add(Emit(AdvertisedCapabilities()));
             output.Add(Emit(Status(now)));
             return output;
         }
@@ -843,6 +859,21 @@ public sealed class SimulatedVehicle
         uint before = revision;
         switch (packet.Message)
         {
+            case PhotoRequest request when Camera != null:
+                if (request.Id > photoId && request.Offset == 0)
+                {
+                    photoId = request.Id;
+                    photo = Camera(request.Resolution, request.Id);
+                }
+
+                if (request.Id == photoId && request.Offset < photo.Length)
+                {
+                    int count = Math.Min(PhotoChunk.MaxBytes, photo.Length - request.Offset);
+                    byte state = request.Offset + count == photo.Length ? (byte)1 : (byte)0;
+                    output.Add(Emit(new PhotoChunk(photoId, request.Offset, state, photo.AsMemory(request.Offset, count))));
+                }
+
+                break;
             case MovementCommand m when !DropIncomingMovement:
                 if (Owner != MovementOwner.Pc || packet.Sequence <= movementSequence || State == SafetyState.EmergencyStopLatched || restricted && m.Dive > 0 || !TryTicket(m.TicketId, m.ControlGeneration, now, out uint issued, out _))
                 {
@@ -882,7 +913,7 @@ public sealed class SimulatedVehicle
                 output.Add(Emit(Discrete(packet.Message, now)));
                 break;
             case Bajols.Protocol.GetCapabilities:
-                output.Add(Emit(GetCapabilities()));
+                output.Add(Emit(AdvertisedCapabilities()));
                 break;
         }
 

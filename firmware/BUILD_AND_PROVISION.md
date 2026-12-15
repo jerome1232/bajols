@@ -69,6 +69,12 @@ arduino-cli upload --fqbn "$FQBN" --port "$PORT" --input-dir "$UPLOAD_DIR" "$SKE
    bridges, followed by the [Mega Serial1 tether build](#mega-use-the-rf-buoy-and-rs-422-tether)
    when testing a tethered vehicle.
 
+### Optional Mega camera
+
+The [camera build helper](../Documentation/DIVE_CAMERA.md#build-from-the-bundled-driver)
+compiles USB or Serial1 bench firmware from the bundled ArduCAM source ZIP.
+The standard tagged builds omit the camera.
+
 ## Storage and safety boundary
 
 | Item | Mega 2560 | ESP32 Dev Module |
