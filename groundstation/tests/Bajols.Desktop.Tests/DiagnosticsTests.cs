@@ -35,6 +35,17 @@ public sealed class DiagnosticsTests
         Assert.Equal(expected, DiagnosticsDialog.Change(end, start));
     }
 
+    /// <summary>Missing RF data never appears as zero dBm or fabricated simulator readings.</summary>
+    [Fact]
+    public void DirectionalSignalLabels()
+    {
+        var direct = Snapshot(0);
+        Assert.Empty(MainWindowViewModel.FormatRadioStrength(direct));
+        var rf = direct with { HasRadio = true, RadioRxDbm = -57, RadioTxDbm = -75 };
+        Assert.Equal("RF   RX -57 dBm   TX -75 dBm", MainWindowViewModel.FormatRadioStrength(rf));
+        Assert.Equal("RF   RX —   TX —", MainWindowViewModel.FormatRadioStrength(direct with { HasRadio = true }));
+    }
+
     private static ClientSnapshot Snapshot(int flags, ushort age = 0)
     {
         var status = new VehicleStatus(1, 100, SafetyState.EmergencyStopLatched, MovementOwner.Pc,

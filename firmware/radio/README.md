@@ -73,6 +73,23 @@ that port. For a tethered Mega, build its vehicle firmware with
 and connect Serial1 to the vehicle-side line transceiver. If starting from
 the USB bench flags, remove `BAJOLS_MPU_USB_CALIBRATION` when selecting Serial1.
 
+## Signal strength
+
+Rebuild and upload **both bridges** and run the updated ground station.
+Vehicle firmware and the tether pinout stay the same. The dashboard shows
+the latest received signal strength for each direction in dBm.
+
+| Label | RF path | Receiver |
+| --- | --- | --- |
+| RX | Buoy → shore | Shore measures the accepted reply |
+| TX | Shore → buoy | Buoy measures the accepted poll and returns the reading |
+
+A value closer to zero is stronger. TX measures what reached the buoy.
+The configured transmitter output remains 0 dBm. TX also depends on a
+successful return trip. A dash means there has been no fresh reading for
+that direction in the past second. Busy slots can delay TX feedback.
+RSSI alone cannot establish packet delivery or vehicle connectivity.
+
 ## RF transport
 
 Use a matched pair with the built-in 915 MHz FSK profile, 250 kbit/s nominal
@@ -84,11 +101,22 @@ The application header has one version/flags byte (0x10, plus start bit 0
 and end bit 1) and a little-endian 32-bit slot counter. The shore increments
 the counter per poll from a random startup value. The buoy echoes it. A
 payload carries up to 56 bytes of one BCP frame, allowing a 116-byte frame
-to span three consecutive slots. Empty polls and replies carry only a header.
+to span three consecutive slots. Empty polls carry only a header. An idle buoy
+reply can add a single byte containing the magnitude of its poll RSSI
+(1–128 for −1 to −128 dBm). It has neither fragment flag. A single byte
+cannot be a valid unflagged continuation, which must fill all 56 bytes.
+Feedback takes no additional slot and never displaces a queued fragment.
 Lost slots break reassembly. There are no RF retransmissions. A poll reply
 indicates RF activity. Command acceptance comes from the vehicle's BCP results.
 
-Both bridges forward only complete, CRC-valid BCP frames, byte for byte.
+The shore reports fresh samples to USB at most four times per second
+between frames, when the serial queue is empty. Its local diagnostic uses
+the BCP envelope with type `0xF0`, session and sequence zero and two bytes
+in RX, TX order. Zero means no new sample in that direction. Both bridges
+filter this type out of forwarded traffic. The ground station processes it
+independently of vehicle sequence numbers and status freshness.
+
+Both bridges forward only complete, CRC-valid vehicle frames, byte for byte.
 Each direction has bounded queues and a 50 ms local frame lifetime through
 admission and scheduling. Disarm and emergency-stop frames clear queued
 replaceable traffic and join the remaining FIFO. Keep bench tests

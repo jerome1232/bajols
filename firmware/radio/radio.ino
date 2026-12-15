@@ -44,6 +44,15 @@ constexpr uint32_t kReplyWindowMs = 10;
 constexpr uint32_t kReplyGuardMs = 2;
 constexpr uint32_t kLatestReplyStartMs = 4;
 constexpr uint8_t kProtocolTag = 0x10;
+// Local USB diagnostic only. Never relay it over RF or to the tether.
+constexpr bcp::MessageType kRadioSignal = static_cast<bcp::MessageType>(0xf0);
+constexpr uint32_t kSignalIntervalMs = 250;
+
+// Encode negative dBm as a magnitude. Zero means no valid sample.
+uint8_t signalMagnitude(int16_t dbm) {
+  return dbm >= -128 && dbm < 0 ? static_cast<uint8_t>(-dbm) : 0;
+}
+
 constexpr uint8_t kStart = 1;
 constexpr uint8_t kEnd = 2;
 constexpr size_t kHeaderSize = 5;
@@ -74,7 +83,8 @@ class FrameQueue {
   void push(const WireFrame& wire) {
     bcp::Frame decoded;
     bcp::Error error;
-    if (!bcp::DecodeFrame(wire.bytes, wire.size, decoded, error)) {
+    if (!bcp::DecodeFrame(wire.bytes, wire.size, decoded, error) ||
+        decoded.header.type == kRadioSignal) {
       return;
     }
 
@@ -278,6 +288,26 @@ class Bridge {
   }
 
  private:
+  // Report only new measurements, between complete frames, and only if
+  // the entire diagnostic fits immediately in the shore USB TX buffer.
+  void writeSignal(uint32_t now, size_t space) {
+    if (kBuoy || space < 22 || now - reported_at_ < kSignalIntervalMs ||
+        (!shore_rx_ && !buoy_rx_)) return;
+    bcp::Frame signal = {};
+    signal.header.type = kRadioSignal;
+    signal.payload_length = 2;
+    signal.payload[0] = shore_rx_;
+    signal.payload[1] = buoy_rx_;
+    bcp::Error error;
+    size_t length;
+    if (bcp::EncodeFrame(signal, serial_output_.bytes, sizeof(serial_output_.bytes),
+                         length, error)) {
+      serial_link.write(serial_output_.bytes, length);
+      reported_at_ = now;
+      shore_rx_ = buoy_rx_ = 0;
+    }
+  }
+
   void writeSerial(uint32_t now) {
     const size_t space = serial_link.availableForWrite();
     if (!space) {
@@ -287,6 +317,7 @@ class Bridge {
     if (!serial_offset_) {
       const WireFrame* frame = to_serial_.front();
       if (!frame) {
+        writeSignal(now, space);
         return;
       }
       serial_output_ = *frame;
@@ -340,6 +371,12 @@ class Bridge {
         send_offset_ = 0;
       }
     }
+    // An unflagged one-byte body cannot be a BCP fragment. Use otherwise
+    // empty replies for poll RSSI without reducing the 56-byte data budget.
+    if (kBuoy && !length && buoy_rx_) {
+      packet[kHeaderSize] = buoy_rx_;
+      length = 1;
+    }
     radio_.transmit(packet, kHeaderSize + length);
   }
 
@@ -369,12 +406,19 @@ class Bridge {
       slot_started_at_ = now;
       slot_pending_ = true;
       has_received_poll_ = true;
+      buoy_rx_ = signalMagnitude(radio_.RSSI);
     } else {
       if (!slot_pending_ || slot != slot_ ||
           now - slot_started_at_ >= kReplyWindowMs) {
         return;
       }
       slot_pending_ = false;
+      shore_rx_ = signalMagnitude(radio_.RSSI);
+      if (!flags && radio_.DATALEN == kHeaderSize + 1) {
+        if (packet[kHeaderSize] <= 128) buoy_rx_ = packet[kHeaderSize];
+        incoming_.size = 0;
+        return;
+      }
     }
     acceptFragment(packet + kHeaderSize, radio_.DATALEN - kHeaderSize, flags, now);
   }
@@ -414,6 +458,9 @@ class Bridge {
   WireFrame incoming_{};
   size_t send_offset_ = 0;
   size_t serial_offset_ = 0;
+  uint8_t shore_rx_ = 0;
+  uint8_t buoy_rx_ = 0;
+  uint32_t reported_at_ = 0;
   uint32_t slot_ = 0;
   uint32_t slot_started_at_ = 0;
   uint32_t last_sent_fragment_slot_ = 0;

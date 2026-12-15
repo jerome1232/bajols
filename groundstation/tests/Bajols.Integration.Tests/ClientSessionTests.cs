@@ -24,6 +24,51 @@ public sealed class ClientSessionTests
         }
     }
 
+    private sealed class RadioTransport : IByteTransport
+    {
+        public readonly SimulatorTransport Link = new();
+        public volatile RadioSignal? Sample;
+        public ConnectionState State => Link.State;
+        public ValueTask OpenAsync(CancellationToken token) => Link.OpenAsync(token);
+        public ValueTask CloseAsync(CancellationToken token) => Link.CloseAsync(token);
+        public ValueTask DisposeAsync() => Link.DisposeAsync();
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken token) => Link.WriteAsync(data, token);
+
+        public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token)
+        {
+            int count = await Link.ReadAsync(buffer, token);
+            if (count > 0 && buffer.Span[count - 1] == 0 && Sample is { } signal)
+            {
+                Assert.True(BcpCodec.TryEncode(new(default, 0, signal), WireDirection.VehicleToPc,
+                    buffer.Span[count..], out int written, out _));
+                count += written;
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>Local RF activity can outlive vehicle status and each direction ages independently.</summary>
+    [Fact]
+    public async Task RadioSamplesDoNotRefreshStatus()
+    {
+        var link = new RadioTransport { Sample = new(62, 79) };
+        await using var client = new VehicleClient(link, SimulatedVehicle.DefaultVehicleId, () => null, () => BuoyancyTarget.Neutral);
+        await client.ConnectAsync(TestContext.Current.CancellationToken);
+        await Until(() => client.Snapshot is { StatusFresh: true, RadioRxDbm: -62, RadioTxDbm: -79 });
+        lock (link.Link.Vehicle)
+        {
+            link.Link.Vehicle.SuppressStatus = true;
+        }
+
+        link.Sample = new(65, 0);
+        await Until(() => client.Snapshot is { StatusFresh: false, RadioRxDbm: -65, RadioTxDbm: null });
+        link.Sample = null;
+        await Until(() => client.Snapshot is { HasRadio: true, RadioRxDbm: null, RadioTxDbm: null });
+        await client.DisconnectAsync();
+        Assert.False(client.Snapshot.HasRadio);
+    }
+
     /// <summary>
     /// Verifies simulator handshake requires identity and does not arm automatically.
     /// </summary>

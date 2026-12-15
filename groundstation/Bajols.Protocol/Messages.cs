@@ -196,3 +196,6 @@ public sealed record Fault(FaultCode FaultCode, FaultSeverity Severity, bool Act
 /// <param name="Sequence">The transmission sequence within this session.</param>
 /// <param name="Message">The typed message carried by the packet.</param>
 public sealed record BcpPacket(SessionId Session, uint Sequence, BcpMessage Message);
+
+/// <summary>Shore-local RSSI magnitudes in dBm. Zero means no new measurement for that receiver.</summary>
+public sealed record RadioSignal(byte Shore, byte Buoy) : BcpMessage(MessageType.RadioSignal);

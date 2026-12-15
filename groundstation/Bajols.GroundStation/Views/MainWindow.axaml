@@ -25,7 +25,12 @@
   <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="8">
     <Grid ColumnDefinitions="*,Auto">
       <StackPanel Spacing="4">
-        <TextBlock Text="BAJOLS" FontSize="30" FontWeight="Bold" />
+        <StackPanel Orientation="Horizontal" Spacing="18">
+          <TextBlock Text="BAJOLS" FontSize="30" FontWeight="Bold" />
+          <TextBlock x:Name="RadioStrength" Text="{Binding RadioStrength}" VerticalAlignment="Center"
+                     FontWeight="SemiBold" Foreground="{DynamicResource StationHighlight}"
+                     ToolTip.Tip="RX is measured at shore. TX is measured at the buoy. Closer to zero is stronger. A dash means no recent sample." />
+        </StackPanel>
         <TextBlock Text="GROUND STATION / VEHICLE OPERATIONS" Classes="label" />
       </StackPanel>
       <Border Grid.Column="1" Classes="panel" VerticalAlignment="Center">

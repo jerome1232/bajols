@@ -114,7 +114,9 @@ public enum MessageType : byte
     Fault = 0x32,
 
     /// <summary>Per-sensor object observation snapshot.</summary>
-    ObjectReport = 0x33
+    ObjectReport = 0x33,
+    /// <summary>Shore adapter to desktop only. Outside vehicle session sequencing.</summary>
+    RadioSignal = 0xf0
 }
 
 /// <summary>

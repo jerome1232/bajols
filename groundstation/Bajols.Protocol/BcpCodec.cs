@@ -19,7 +19,8 @@ public static class BcpCodec
             return false;
         }
 
-        if (!ValidSenderValues(packet.Message))
+        if (!ValidSenderValues(packet.Message) ||
+            (packet.Message is RadioSignal && (packet.Session != default || packet.Sequence != 0)))
         {
             error = CodecError.InvalidPayload;
             return false;
@@ -133,6 +134,10 @@ public static class BcpCodec
                     w.I32(record.Value);
                 }
 
+                break;
+            case RadioSignal m:
+                w.U8(m.Shore);
+                w.U8(m.Buoy);
                 break;
             case ObjectReport m:
                 w.U8(m.FormatRevision);
@@ -268,6 +273,15 @@ public static class BcpCodec
 
                 message = new Telemetry(records.AsReadOnly());
                 break;
+            case MessageType.RadioSignal:
+                if (frame.Session != default || frame.Sequence != 0)
+                {
+                    error = CodecError.InvalidPayload;
+                    return false;
+                }
+
+                message = new RadioSignal(r.U8(), r.U8());
+                break;
             case MessageType.ObjectReport:
                 byte revision = r.U8();
                 byte sensor = r.U8();
@@ -309,7 +323,7 @@ public static class BcpCodec
         }
 
         bool pc = type is MessageType.Hello or MessageType.SessionConfirm or MessageType.Heartbeat or MessageType.MovementCommand or MessageType.Arm or MessageType.Disarm or MessageType.ClearFailsafe or MessageType.EmergencyStop or MessageType.BuoyancyCommand or MessageType.GetCapabilities;
-        bool vehicle = type is MessageType.HelloReply or MessageType.SessionReady or MessageType.ControlTicket or MessageType.Heartbeat or MessageType.CommandResult or MessageType.Capabilities or MessageType.VehicleStatus or MessageType.Telemetry or MessageType.Fault or MessageType.ObjectReport;
+        bool vehicle = type is MessageType.HelloReply or MessageType.SessionReady or MessageType.ControlTicket or MessageType.Heartbeat or MessageType.CommandResult or MessageType.Capabilities or MessageType.VehicleStatus or MessageType.Telemetry or MessageType.Fault or MessageType.ObjectReport or MessageType.RadioSignal;
         bool valid = direction switch
         {
             WireDirection.PcToVehicle => pc,
@@ -357,6 +371,7 @@ public static class BcpCodec
             MessageType.GetCapabilities => 0,
             MessageType.VehicleStatus => 34,
             MessageType.Fault => 8,
+            MessageType.RadioSignal => 2,
             MessageType.Telemetry or MessageType.ObjectReport => -1,
             _ => -2
         };
@@ -369,6 +384,12 @@ public static class BcpCodec
         if (length >= 0 && p.Length != length)
         {
             error = CodecError.InvalidPayloadLength;
+            return false;
+        }
+
+        if (type == MessageType.RadioSignal && (p[0] > 128 || p[1] > 128 || (p[0] | p[1]) == 0))
+        {
+            error = CodecError.InvalidPayload;
             return false;
         }
 

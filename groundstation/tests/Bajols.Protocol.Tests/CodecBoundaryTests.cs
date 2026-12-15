@@ -8,6 +8,22 @@ namespace Bajols.Protocol.Tests;
 /// </summary>
 public sealed class CodecBoundaryTests
 {
+    /// <summary>Only the local adapter may report RSSI, with no session or vehicle sequence.</summary>
+    [Fact]
+    public void RadioSignalRequiresLocalEnvelope()
+    {
+        var frame = new BcpFrame(0xf0, default, 0, new byte[] { 77, 80 });
+        Assert.True(BcpCodec.TryDecode(frame, WireDirection.VehicleToPc, out var packet, out _));
+        Assert.Equal(new RadioSignal(77, 80), packet!.Message);
+        Assert.False(BcpCodec.TryDecode(frame, WireDirection.PcToVehicle, out _, out _));
+        Assert.False(BcpCodec.TryDecode(frame with { Sequence = 1 }, WireDirection.VehicleToPc, out _, out _));
+        Assert.False(BcpCodec.TryDecode(frame with { Session = new(1, 1) }, WireDirection.VehicleToPc, out _, out _));
+        foreach (byte[] data in new byte[][] { [0, 0], [129, 0], [74, 255], [80], [80, 80, 80] })
+        {
+            Assert.False(BcpCodec.TryDecode(frame with { Payload = data }, WireDirection.VehicleToPc, out _, out _));
+        }
+    }
+
     /// <summary>
     /// Verifies crc reference check.
     /// </summary>

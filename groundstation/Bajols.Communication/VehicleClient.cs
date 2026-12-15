@@ -27,6 +27,15 @@ public sealed record ReceivedMeasurement(TelemetryRecord Record, long ReceivedAt
 /// <param name="Error">Latest connection or cleanup error retained for display.</param>
 public sealed record ClientSnapshot(ConnectionState Connection, bool SessionEstablished, bool StatusFresh, VehicleStatus? Status, Capabilities? Capabilities, bool CompatibleCapabilities, IReadOnlyDictionary<MeasurementId, ReceivedMeasurement> Measurements, CommandResult? LastResult, Fault? LastFault, string? Error)
 {
+    /// <summary>Buoy-to-shore RSSI in dBm, absent if stale or unavailable.</summary>
+    public int? RadioRxDbm { get; init; }
+
+    /// <summary>Shore-to-buoy RSSI reported by the remote receiver, in dBm.</summary>
+    public int? RadioTxDbm { get; init; }
+
+    /// <summary>Whether this connection has ever seen a local RF diagnostic.</summary>
+    public bool HasRadio { get; init; }
+
     /// <summary>Whether a current-generation ticket is still valid.</summary>
     public bool TicketFresh { get; init; }
 
@@ -46,6 +55,12 @@ public sealed record ClientSnapshot(ConnectionState Connection, bool SessionEsta
 /// <param name="timeProvider">Optional monotonic clock for receipt ages and periodic scheduling.</param>
 public sealed class VehicleClient(IByteTransport transport, OpaqueId128 expectedVehicleId, Func<MovementIntent?> sampleInput, Func<BuoyancyTarget> sampleBuoyancy, TimeProvider? timeProvider = null) : IAsyncDisposable
 {
+    private (int Dbm, long At)? radioRx;
+    private (int Dbm, long At)? radioTx;
+
+    private int? FreshSignal((int Dbm, long At)? sample) =>
+        sample is { } reading && clock.GetElapsedTime(reading.At).TotalSeconds < 1 ? reading.Dbm : null;
+
     // Maximum age of status usable for sending control input.
     private const int StatusFreshnessMs = 1000;
     // Retry interval for hello or session confirmation.
@@ -217,6 +232,9 @@ public sealed class VehicleClient(IByteTransport transport, OpaqueId128 expected
             {
                 return new(connection, established, FreshStatus(), status, capabilities, Compatible(), new ReadOnlyDictionary<MeasurementId, ReceivedMeasurement>(new Dictionary<MeasurementId, ReceivedMeasurement>(measurements)), result, lastFault, error)
                 {
+                    HasRadio = radioRx != null || radioTx != null,
+                    RadioRxDbm = FreshSignal(radioRx),
+                    RadioTxDbm = FreshSignal(radioTx),
                     ObjectReports = objectReports.Snapshot,
                     TicketFresh = FreshTicket()
                 };
@@ -309,6 +327,7 @@ public sealed class VehicleClient(IByteTransport transport, OpaqueId128 expected
             ticket = null;
             measurements.Clear();
             objectReports.Clear();
+            radioRx = radioTx = null;
         }
 
         ready?.TrySetException(e);
@@ -362,6 +381,24 @@ public sealed class VehicleClient(IByteTransport transport, OpaqueId128 expected
         bool confirm = false;
         lock (sync)
         {
+            // The shore bridge has no vehicle session. Its local frames must
+            // never advance sequence numbers or renew status and control leases.
+            if (packet.Message is RadioSignal signal)
+            {
+                long now = clock.GetTimestamp();
+                if (signal.Shore != 0)
+                {
+                    radioRx = (-signal.Shore, now);
+                }
+
+                if (signal.Buoy != 0)
+                {
+                    radioTx = (-signal.Buoy, now);
+                }
+
+                return;
+            }
+
             if (!established && packet.Message is HelloReply reply)
             {
                 if (reply.Nonce != nonce || reply.SelectedVersion != 1 || packet.Session == default || packet.Sequence == 0)
@@ -729,6 +766,7 @@ public sealed class VehicleClient(IByteTransport transport, OpaqueId128 expected
             ticket = null;
             measurements.Clear();
             objectReports.Clear();
+            radioRx = radioTx = null;
         }
     }
 

@@ -14,6 +14,15 @@ Load a [serial YAML](../firmware/BUILD_AND_PROVISION.md#connect-the-ground-stati
 with the Mega’s USB port and the provisioned vehicle ID. Press **Connect**, select
 PC ownership on the Mega, then follow the bench arming sequence in the build guide.
 
+### RF signal strength
+
+With [updated radio bridges](../firmware/radio/README.md#signal-strength),
+the dashboard header shows **RX** (buoy signal at shore) and **TX** (shore
+signal at the buoy). A reading of −60 dBm is stronger than −85 dBm.
+Each reading changes to a dash after one second without a sample. The
+readout appears after the first radio report and clears on disconnect.
+Direct USB and simulator sessions have no RF readings.
+
 ### Sensor calibration
 
 For mounting, gyro bias or compass alignment, disconnect actuator power and
