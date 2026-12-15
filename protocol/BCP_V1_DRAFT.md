@@ -333,6 +333,8 @@ Envelope parameters were accepted in the completion package (section 9).
 | `0x31` | `TELEMETRY` | Vehicle → PC | See section 8.4 |
 | `0x32` | `FAULT` | Vehicle → PC | See section 8.5 |
 | `0x33` | `OBJECT_REPORT` | Vehicle → PC | Bounded source snapshot; see section 16 |
+| `0x34` | `PHOTO_REQUEST` | PC → vehicle | Pull a JPEG fragment, section 17 |
+| `0x35` | `PHOTO_CHUNK` | Vehicle → PC | JPEG bytes or capture failure, section 17 |
 
 The ground station's **Clear emergency latch** action sends `CLEAR_FAILSAFE`
 with a current ticket while the vehicle is in `ESTOP_LATCHED`. Acceptance starts
@@ -385,7 +387,7 @@ Reserved unsupported bits are zero.
 | Capability revision | `u16` | Capability-set identifier for this session |
 | Supported modes | `u16` bitmask | Bit 0: effort control |
 | Supported axes | `u8` bitmask | Bits 0–2: forward, yaw, dive |
-| Supported systems | `u16` bitmask | Bits 0–4: emergency evacuation, neutral seeking, positive seeking, negative seeking, object reporting |
+| Supported systems | `u16` bitmask | Bits 0–5: emergency evacuation, neutral seeking, positive seeking, negative seeking, object reporting, still camera |
 | Supported telemetry | `u32` bitmask | Measurements in section 8.4; bit mapping in section 12 |
 | Movement interval | `u16`, ms | 50 |
 | Command timeout | `u16`, ms | 500 |
@@ -629,7 +631,7 @@ Agreed bit assignments (unlisted bits reserved):
 | Field | Bits |
 |---|---|
 | Arming blockers | 0 no owner; 1 stale/unavailable owner; 2 non-neutral input; 3 neutral hold incomplete; 4 command-loss latch; 5 emergency latch; 6 blocking fault; 7 required subsystem unavailable; 8 arm action must reset; 9 fault-failsafe latch |
-| Supported systems | 0 emergency evacuation; 1 neutral seeking; 2 positive seeking; 3 negative seeking; 4 object reporting |
+| Supported systems | 0 emergency evacuation; 1 neutral seeking; 2 positive seeking; 3 negative seeking; 4 object reporting, 5 still camera |
 | Supported telemetry | Bit `measurement_id - 1` for IDs 1 through 13 |
 | Active restrictions | 0 depth limit active; 1 depth unavailable; 2 downward control inhibited |
 | Telemetry quality | 0 valid; 1 simulated; 2 estimated; 3 sensor fault |
@@ -891,3 +893,28 @@ C++ and C# codecs and shared vectors implement this extension. The simulated pee
 publishes synthetic acquisitions over BCP. The Mega bench profile also
 publishes [SEN0599 observations](BCP_OBJECT_REPORTING_PROPOSAL.md#mega-bench-source).
 Mounting calibration, measured link budgets and powered validation remain open.
+
+## 17. Still photographs
+
+This optional bench extension assigns SupportedSystems bit 5 to a camera.
+Use the existing v1 session, packet sequence, CRC and little-endian framing.
+The two messages carry no movement authority and cannot refresh a control lease.
+
+| Message | Payload |
+| --- | --- |
+| `PHOTO_REQUEST` | Nonzero photo ID u32, offset u16, size u8 (0 = 160 × 120, 1 = 320 × 240, 2 = 640 × 480) |
+| `PHOTO_CHUNK` | Same ID and offset, state u8, then 1–84 bytes for more (0) or final (1), zero bytes for failure (2) |
+
+The station initiates a shot with a strictly increasing ID and offset zero.
+The camera can defer its first response during setup and capture. The station
+repeats the same request with a fresh packet sequence after 200 ms, up to
+20 attempts for offset zero and six at later offsets. A repeat of the last
+offset returns cached bytes without advancing the FIFO. Each accepted reply
+must match the outstanding ID and offset. The next offset advances by the
+received data length. No transfer can exceed 65,535 bytes. Wrong sessions,
+stale sequences, duplicate chunks and out-of-order offsets cannot advance
+assembly. A new session resets the capture and reply cache.
+
+The station checks the JPEG markers and baseline dimensions before publishing.
+Integrity uses each BCP frame's CRC. There is no whole-image checksum.
+[Operation and hardware](../Documentation/DIVE_CAMERA.md)

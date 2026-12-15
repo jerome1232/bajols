@@ -32,6 +32,14 @@ struct VerifiedBootState {
   bool emergency_storage_healthy;
 };
 
+// A source never waits for a capture. Returning false leaves the PC free
+// to retry the same offset. A new session must invalidate any cached chunk.
+class PhotoSource {
+ public:
+  virtual bool Read(const PhotoRequest& request, uint32_t now, PhotoChunk& chunk) = 0;
+  virtual void Reset() = 0;
+};
+
 // Immutable controller support and calibrated limits supplied before startup.
 // There is deliberately no production default profile or actuator calibration.
 struct ControllerProfile {
@@ -116,6 +124,11 @@ class SessionManager {
   // Advances safety and emits at most one ticket, status, heartbeat and seven
   // fault reports. No catch-up loops or internal outgoing queue are used.
   void Poll(uint32_t now, PacketSink& sink);
+  // Attach a long-lived source before accepting the first handshake.
+  void AttachCamera(PhotoSource& camera) {
+    camera_ = &camera;
+    profile_.capabilities.supported_systems |= kCameraSystem;
+  }
   // Validates a trusted driver snapshot and assigns the established session and
   // next packet sequence. Requires advertised support; grants no control.
   // Drivers own acquisition counters, calibrated geometry and publication rate.
@@ -292,6 +305,8 @@ class SessionManager {
   void Changed();
 
   // Immutable capabilities, engineering profile and source provisioning.
+  PhotoSource* camera_ = nullptr;
+  uint32_t photo_sequence_ = 0;
   ControllerProfile profile_;
   // Verified startup evidence retained for handshake identity.
   VerifiedBootState boot_;

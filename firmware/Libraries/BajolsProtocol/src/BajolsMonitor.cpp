@@ -104,6 +104,7 @@ void MonitoringRuntime::Step(BytePort& port, MillisecondClock& clock) {
     }
     new (static_cast<void*>(&storage_.active))
         Context(journal_, boot, telemetry_mask_, bench_control_, object_reporting_);
+    if (camera_) storage_.active.manager.AttachCamera(*camera_);
     ready_ = true;
     return;  // Keep the final startup read separate from runtime storage work.
   }

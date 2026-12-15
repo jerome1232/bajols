@@ -8,6 +8,27 @@ namespace Bajols.Protocol.Tests;
 /// </summary>
 public sealed class CodecBoundaryTests
 {
+    /// <summary>Check camera field order, maximum RF size and rejection of invalid requests.</summary>
+    [Fact]
+    public void CameraFrames()
+    {
+        byte[] wire = new byte[FrameCodec.MaxWireSize];
+        var request = new BcpPacket(new(1, 2), 3, new PhotoRequest(0x12345678, 0x0102, 1));
+        Assert.True(BcpCodec.TryEncode(request, WireDirection.PcToVehicle, wire, out int n, out _));
+        Assert.True(FrameCodec.TryDecode(wire.AsSpan(0, n), out var frame, out _));
+        Assert.Equal("78563412020101", Convert.ToHexString(frame!.Payload.Span));
+        Assert.False(BcpCodec.TryDecode(wire.AsSpan(0, n), WireDirection.VehicleToPc, out _, out _));
+        Assert.False(BcpCodec.TryEncode(request with { Message = new PhotoRequest(1, 0, 3) }, WireDirection.PcToVehicle, wire, out _, out _));
+        var chunk = new PhotoChunk(1, 0, 0, new byte[84]);
+        Assert.True(BcpCodec.TryEncode(request with { Message = chunk }, WireDirection.VehicleToPc, wire, out n, out _));
+        Assert.Equal(111, n);
+        foreach (var invalid in new[] { chunk with { Id = 0 }, chunk with { Offset = 65500 },
+            chunk with { Data = new byte[85] }, chunk with { State = 2 }, chunk with { Data = default } })
+        {
+            Assert.False(BcpCodec.TryEncode(request with { Message = invalid }, WireDirection.VehicleToPc, wire, out _, out _));
+        }
+    }
+
     /// <summary>
     /// Verifies crc reference check.
     /// </summary>

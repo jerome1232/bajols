@@ -114,7 +114,11 @@ public enum MessageType : byte
     Fault = 0x32,
 
     /// <summary>Per-sensor object observation snapshot.</summary>
-    ObjectReport = 0x33
+    ObjectReport = 0x33,
+    /// <summary>Pull the next JPEG fragment or repeat the previous request.</summary>
+    PhotoRequest = 0x34,
+    /// <summary>One bounded response from the camera FIFO.</summary>
+    PhotoChunk = 0x35
 }
 
 /// <summary>

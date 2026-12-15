@@ -48,6 +48,8 @@ void SerialEndpoint::Remove(uint8_t slot) {
 
 void SerialEndpoint::Send(const Packet& packet) {
   const MessageType type = packet.header.type;
+  // A missed image reply is retried. Never consume a slot behind control traffic.
+  if (type == MessageType::kPhotoChunk && queued_) return;
   const uint16_t key =
       type == MessageType::kFault
           ? static_cast<uint16_t>(packet.message.fault.fault_code)

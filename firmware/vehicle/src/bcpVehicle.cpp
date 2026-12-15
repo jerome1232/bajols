@@ -3,6 +3,7 @@
 #include <BajolsArduinoSerial.h>
 #include <BajolsBoardStorage.h>
 #include <BajolsMonitor.h>
+#include "telemetry/benchCamera.h"
 
 #include "telemetry/telemetrySensors.h"
 
@@ -241,6 +242,9 @@ void Begin() {
   front_sonar.Begin(clock_source.Now());
 #endif
   BeginTelemetrySensors();
+#if defined(BAJOLS_CAMERA_CS)
+  BeginCamera(runtime);
+#endif
   bcp_serial.begin(bcp::kSerialBaudRate, SERIAL_8N1);
   if (bcp::InitializeBoardStorage(storage)) {
     runtime.Begin();
@@ -298,6 +302,9 @@ void Step() {
   if (front_sonar.Step(sonar_now, report)) {
     runtime.PublishObjects(report, sonar_now);
   }
+#endif
+#if defined(BAJOLS_CAMERA_CS)
+  StepCamera(clock_source.Now());
 #endif
 }
 }  // namespace vehicle

@@ -1056,6 +1056,40 @@ void TestBenchControl() {
         "physical stop cancels a remote pump-out without restarting on release");
 }
 
+void TestCamera() {
+  struct TestSource : bcp::PhotoSource {
+    unsigned reads = 0, resets = 0;
+    void Reset() override { ++resets; }
+    bool Read(const bcp::PhotoRequest& request, uint32_t, bcp::PhotoChunk& out) override {
+      ++reads;
+      out.id = request.id;
+      out.offset = request.offset;
+      out.count = bcp::kPhotoBytes;
+      out.data[0] = request.resolution;
+      return true;
+    }
+  } source;
+  Peer peer;
+  peer.manager.AttachCamera(source);
+  peer.Connect(2);
+  Check(source.resets == 1, "new camera session clears FIFO cache");
+  Check(peer.sink.Last(bcp::MessageType::kCapabilities).message.capabilities.supported_systems &
+            bcp::kCameraSystem, "camera advertised");
+  bcp::Packet request = {};
+  request.header = {bcp::MessageType::kPhotoRequest, peer.session, ++peer.sequence};
+  request.message.photo_request = {1234, 84, 2};
+  peer.Send(request);
+  peer.Send(request);
+  Check(source.reads == 1, "replay cannot consume FIFO bytes");
+  auto chunk = peer.sink.Last(bcp::MessageType::kPhotoChunk).message.photo_chunk;
+  Check(chunk.id == 1234 && chunk.offset == 84 && chunk.data[0] == 2,
+        "camera request fields survive decoding");
+  peer.Connect(3);
+  request.header.sequence++;
+  peer.Send(request);
+  Check(source.resets == 2 && source.reads == 1, "old camera session rejected");
+}
+
 }  // namespace
 
 // Runs portable stateful scenarios independently of the stateless codec suite.
@@ -1073,6 +1107,7 @@ int main() {
   TestStateMatrix();
   TestMonitorCapabilities();
   TestBenchControl();
+  TestCamera();
   printf(
       "PASS: portable session/authorization scenario groups (T01-T30, "
       "T35-T40)\n");

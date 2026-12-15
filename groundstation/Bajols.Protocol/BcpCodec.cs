@@ -134,6 +134,21 @@ public static class BcpCodec
                 }
 
                 break;
+            case PhotoRequest m:
+                w.U32(m.Id);
+                w.U16(m.Offset);
+                w.U8(m.Resolution);
+                break;
+            case PhotoChunk m:
+                w.U32(m.Id);
+                w.U16(m.Offset);
+                w.U8(m.State);
+                foreach (byte value in m.Data.Span)
+                {
+                    w.U8(value);
+                }
+
+                break;
             case ObjectReport m:
                 w.U8(m.FormatRevision);
                 w.U8(m.SensorId);
@@ -268,6 +283,12 @@ public static class BcpCodec
 
                 message = new Telemetry(records.AsReadOnly());
                 break;
+            case MessageType.PhotoRequest:
+                message = new PhotoRequest(r.U32(), r.U16(), r.U8());
+                break;
+            case MessageType.PhotoChunk:
+                message = new PhotoChunk(r.U32(), r.U16(), r.U8(), frame.Payload[7..]);
+                break;
             case MessageType.ObjectReport:
                 byte revision = r.U8();
                 byte sensor = r.U8();
@@ -308,8 +329,8 @@ public static class BcpCodec
             return false;
         }
 
-        bool pc = type is MessageType.Hello or MessageType.SessionConfirm or MessageType.Heartbeat or MessageType.MovementCommand or MessageType.Arm or MessageType.Disarm or MessageType.ClearFailsafe or MessageType.EmergencyStop or MessageType.BuoyancyCommand or MessageType.GetCapabilities;
-        bool vehicle = type is MessageType.HelloReply or MessageType.SessionReady or MessageType.ControlTicket or MessageType.Heartbeat or MessageType.CommandResult or MessageType.Capabilities or MessageType.VehicleStatus or MessageType.Telemetry or MessageType.Fault or MessageType.ObjectReport;
+        bool pc = type is MessageType.Hello or MessageType.SessionConfirm or MessageType.Heartbeat or MessageType.MovementCommand or MessageType.Arm or MessageType.Disarm or MessageType.ClearFailsafe or MessageType.EmergencyStop or MessageType.BuoyancyCommand or MessageType.GetCapabilities or MessageType.PhotoRequest;
+        bool vehicle = type is MessageType.HelloReply or MessageType.SessionReady or MessageType.ControlTicket or MessageType.Heartbeat or MessageType.CommandResult or MessageType.Capabilities or MessageType.VehicleStatus or MessageType.Telemetry or MessageType.Fault or MessageType.ObjectReport or MessageType.PhotoChunk;
         bool valid = direction switch
         {
             WireDirection.PcToVehicle => pc,
@@ -328,8 +349,9 @@ public static class BcpCodec
         BuoyancyCommand m => Enum.IsDefined(m.Target),
         VehicleStatus m => !m.HasUnknownControlValues,
         CommandResult m => Enum.IsDefined(m.Result) && m.OriginalMessageType is MessageType.Arm or MessageType.Disarm or MessageType.ClearFailsafe or MessageType.EmergencyStop,
-        Capabilities m => (m.SupportedModes & ~1) == 0 && (m.SupportedAxes & ~7) == 0 && (m.SupportedSystems & ~31) == 0 && (m.SupportedTelemetry & ~((1u << (int)MeasurementId.BenchDiagnostics) - 1u)) == 0,
+        Capabilities m => (m.SupportedModes & ~1) == 0 && (m.SupportedAxes & ~7) == 0 && (m.SupportedSystems & ~63) == 0 && (m.SupportedTelemetry & ~((1u << (int)MeasurementId.BenchDiagnostics) - 1u)) == 0,
         Telemetry m => m.Records is not null && m.Records.Count <= 11 && m.Records.All(r => Enum.IsDefined(r.MeasurementId) && r.HasKnownQualityFlags),
+        PhotoChunk m => m.Data.Length <= PhotoChunk.MaxBytes,
         ObjectReport m => m.Observations is not null && m.Observations.Count <= 4 && m.Observations.All(o => o is not null),
         Fault m => Enum.IsDefined(m.FaultCode) && Enum.IsDefined(m.Severity),
         _ => true
@@ -357,6 +379,8 @@ public static class BcpCodec
             MessageType.GetCapabilities => 0,
             MessageType.VehicleStatus => 34,
             MessageType.Fault => 8,
+            MessageType.PhotoRequest => 7,
+            MessageType.PhotoChunk => -1,
             MessageType.Telemetry or MessageType.ObjectReport => -1,
             _ => -2
         };
@@ -370,6 +394,27 @@ public static class BcpCodec
         {
             error = CodecError.InvalidPayloadLength;
             return false;
+        }
+
+        if (type is MessageType.PhotoRequest or MessageType.PhotoChunk)
+        {
+            if (p.Length is < 7 or > 7 + PhotoChunk.MaxBytes)
+            {
+                error = CodecError.InvalidPayloadLength;
+                return false;
+            }
+
+            var header = new PayloadReader(p);
+            uint id = header.U32();
+            int end = header.U16() + p.Length - 7;
+            byte code = header.U8();
+            if (id == 0 || code > 2 || end > ushort.MaxValue ||
+                (type == MessageType.PhotoChunk &&
+                    ((code == 2) != (p.Length == 7) || (code == 0 && end == ushort.MaxValue))))
+            {
+                error = CodecError.InvalidPayload;
+                return false;
+            }
         }
 
         if (type == MessageType.ObjectReport)

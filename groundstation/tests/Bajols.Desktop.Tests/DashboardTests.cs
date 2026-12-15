@@ -176,6 +176,13 @@ public sealed class DashboardTests
             window.Height = defaultHeight;
             Wait(vm.ConnectAsync(), vm);
             Until(() => vm.LinkFreshness == "CONFIRMED", vm);
+            var preview = new CameraDialog(vm);
+            preview.Show(window);
+            Until(() => preview.FindControl<Image>("Preview")!.Source != null, vm);
+            Assert.Equal(1, preview.FindControl<ComboBox>("SizePicker")!.SelectedIndex);
+            Assert.Equal(5m, preview.FindControl<NumericUpDown>("Interval")!.Value);
+            Assert.True(preview.FindControl<Button>("RecordButton")!.IsEnabled);
+            preview.Close();
             Assert.False(window.FindControl<MenuItem>("LoadConfigItem")!.IsEnabled);
             Assert.Equal("Disarmed", vm.VehicleState);
             AssertDashboardFits(window);

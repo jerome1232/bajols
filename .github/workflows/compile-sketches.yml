@@ -31,6 +31,10 @@ jobs:
           read -r bench_flags < firmware/mega-bench.flags
           arduino-cli compile --fqbn arduino:avr:mega --libraries firmware/Libraries \
             --build-property "compiler.cpp.extra_flags=$bench_flags" firmware/vehicle
+      - name: Compile camera bench builds from the bundled driver
+        run: |
+          python3 firmware/tools/build_camera.py --output "$RUNNER_TEMP/camera-usb"
+          python3 firmware/tools/build_camera.py --serial1 --output "$RUNNER_TEMP/camera-serial1"
 
   build:
     name: ${{ matrix.board.fqbn }}
