@@ -51,6 +51,9 @@ Vector RotateToHull(Vector v) {
           v.z + w * t.z + x * t.y - y * t.x};
 }
 
+// Match the sensor type before comparing sequence numbers. The signed
+// difference handles wraparound between consecutive saves in the two slots.
+// An older record retains its original CRC coverage until a new save.
 void SelectCalibration(uint8_t id) {
   sensor = id;
   active_slot = -1;

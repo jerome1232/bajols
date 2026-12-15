@@ -1,17 +1,24 @@
 # BCP v1 object-observation extension
 
-Status: authorized for implementation, 2026-11-19; part of draft 0.9.
-The v1 envelope and existing message layouts remain unchanged. C++/C# codecs and
-shared vectors now cover this extension. Simulation observations travel through
-encoded BCP frames and remain explicitly synthetic; no physical sensor is claimed.
-The historical filename is retained to preserve links.
+Draft 0.9 adds object reports without changing the v1 envelope or earlier
+messages. Both codecs use [shared vectors](test-vectors/wire-v1.json).
+Simulator observations carry synthetic provenance.
 
-## Verified checkout and user requirements
+## Mega bench source
 
-The original object-reporting design had no sonar, range or bearing acquisition.
-Distance-sensor choice and its driver were deferred at that stage.
+The [SEN0599 driver](../firmware/vehicle/src/telemetry/frontSonar.cpp) uses
+sensor ID 1 on [Serial3](../Documentation/Wiring/MEGA_ACTUATORS.md#sen0599-front-sonar).
+It waits 500 ms at startup and polls every 200 ms. A valid response in
+50–6000 mm produces one estimated forward return. Sensor and datum ranges
+both use the transducer face. Bearing is fixed at zero along the beam.
 
-The user requested distance **and bearing**, with a six-metre display range,
+A valid response outside that range produces an unavailable snapshot.
+A checksum failure or 75 ms timeout produces a fault with unknown age.
+Both replace the last scan. Neither establishes a clear path.
+
+## Display requirements
+
+The display requires distance **and bearing**, with a six-metre display range,
 flashing current detections and greater visual prominence at shorter range.
 Firmware should know each sensor's location and approximate body-relative object
 position. These requirements do not establish sensor model, actual field of view,
@@ -173,7 +180,7 @@ return. Source reports still pass through both codecs and session handling.
 A return within the six-metre sensor-range window flashes bright/dim at 1.5 Hz.
 Its base marker stays visible while size, opacity, stroke and amber-to-red color
 increase toward zero range. No audible alarm or automatic control action is added.
-Physical sensor driver integration and calibration remain deferred.
+The [Mega source](#mega-bench-source) uses a separate physical driver. Mounting calibration remains open.
 
 ## Conformance coverage and remaining hardware work
 

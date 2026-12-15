@@ -5,6 +5,11 @@ bench documentation. Board guides, schematics and drawings are labeled by
 document type. For generic breakout boards, the IC datasheet covers the chip.
 Use the actual breakout revision to identify its supply, pinout and fitted components.
 
+For installed settings, see the [Mega sensor map](../Documentation/Sensor_notes/README.md),
+[actuator assignments](../Documentation/Wiring/MEGA_ACTUATORS.md) and
+[radio and tether wiring](../Documentation/Wiring/RF_BUOY_TETHER.md).
+For mechanical fit, see the [printable trays](../hardware/electronics-frame/README.md).
+
 | Hardware | Local PDF | Source |
 | --- | --- | --- |
 | Arduino Mega 2560 Rev3 | [Board datasheet](arduino-mega-2560-rev3.pdf) | [Arduino](https://docs.arduino.cc/resources/datasheets/A000067-datasheet.pdf) |

@@ -97,8 +97,9 @@ your vehicle records. Use the existing identity when recovering a connection.
 
 Initial emergency records are **latched**, so a newly provisioned board can
 report an emergency stop on first connection. The standard runtime on both
-platforms keeps Arm unavailable. The Mega bench build provides a physical
-latch reset and limited actuator control.
+platforms keeps Arm unavailable. On the Mega bench build, restore the D29 stop loop,
+select PC ownership with D28 and use **Clear emergency latch** once evacuation
+ends. Wait for the verified transition to **Disarmed** before qualifying neutral.
 
 ## Toolchains
 
@@ -279,7 +280,10 @@ GitHub and GitLab build the same [Mega bench profile](mega-bench.flags).
 It enables MPU-9250/6500 attitude at `0x68` (AD0 low), AK8963 detection
 and [USB calibration](vehicle/README.md#usb-sensor-calibration-on-the-mega-2560).
 For custom builds, adjust a local copy of the flags file and use its path above.
-Replace the example EEPROM base of `0` if the manifest records a different base.
+Match the EEPROM base to the manifest. USB calibration reserves bytes
+2048–4095, so the 192-byte identity journal must start at or below 1856.
+If an existing journal overlaps that range, omit the calibration flag and
+keep the provisioned base. The tagged bench build assumes base zero.
 The INA228 example assumes a 1 mΩ onboard shunt and a monitor strapped to `0x41`.
 Set `BAJOLS_INA228_SHUNT_UOHM` to the module’s actual onboard shunt resistance in microohms.
 Omit both INA228 flags to use simulated battery telemetry on the bench. See the
@@ -311,10 +315,26 @@ exercises the ballast pump from the ground-station controls.
 
 ### Mega: use the RF buoy and RS-422 tether
 
-Append `-DBAJOLS_BCP_USE_SERIAL1` inside the quoted
-`compiler.cpp.extra_flags` value of the writable Mega build command. Use the
-standard writable runtime for monitoring or the actuator bench build for
-dry-bench control. Keep the provisioned EEPROM base and vehicle ID.
+Choose the vehicle profile first. The radio firmware runs on separate boards.
+
+- **Monitoring only.** Add `-DBAJOLS_BCP_USE_SERIAL1` to the writable runtime
+  flags. The tagged `firmware-mega-sub-tether-monitor` already selects Serial1.
+- **Dry bench with actuators.** In a local copy of [mega-bench.flags](mega-bench.flags),
+  **replace** `-DBAJOLS_MPU_USB_CALIBRATION` with `-DBAJOLS_BCP_USE_SERIAL1`.
+  Keep the MPU address for live attitude. This build omits EEPROM calibration
+  corrections and USB maintenance. USB calibration and Serial1 cannot be combined.
+
+Use the existing vehicle ID and journal base. This Bash example compiles the
+bench variant from the shared flags with the example base of zero. Substitute
+your local flags file if the board uses different settings.
+
+```sh
+flags=$(cat firmware/mega-bench.flags)
+flags=${flags/-DBAJOLS_MPU_USB_CALIBRATION/-DBAJOLS_BCP_USE_SERIAL1}
+arduino-cli compile --fqbn arduino:avr:mega --libraries firmware/Libraries \
+  --build-property "compiler.cpp.extra_flags=$flags" \
+  --output-dir build/mega-bench-serial1 firmware/vehicle
+```
 
 Upload over the Mega's USB port using the matching build output directory.
 The flag moves BCP to **Serial1 at 115200 baud, 8N1**. Connect **D18/TX1** to the
@@ -444,9 +464,10 @@ disconnected. To supply the file at startup from a source checkout, run:
 dotnet run --project groundstation/Bajols.GroundStation -- --config /absolute/path/to/vehicle.yaml
 ```
 
-Close other serial applications and press **Connect**. Supported telemetry types can
-be reported unavailable until drivers exist; add `-DBAJOLS_BCP_DEMO_TELEMETRY` to
-the writable build flags only for explicitly simulated instrument testing. The
+Close other serial applications and press **Connect**. Check the
+[sensor map](../Documentation/Sensor_notes/README.md) for available readings.
+For simulated depth and attitude, replace both MPU definitions with
+`-DBAJOLS_BCP_DEMO_TELEMETRY` on the USB bench profile. The
 standard writable runtime keeps Arm unavailable and retains an initially latched
 emergency. For the Mega bench build, follow the arming sequence above. Board reset logs are not BCP telemetry.
 
@@ -460,8 +481,9 @@ emergency. For the Mega bench build, follow the arming sequence above. Board res
 - **Connected but Arm unavailable:** the standard runtime has actuator output
   disabled. On the Mega bench build, check PC ownership, the stop loop and
   emergency latch, then qualify neutral input before arming.
-- **No instrument values:** default sources report unavailable. Explicit demo
-  telemetry is simulated; actual sensors still need drivers and calibration.
+- **No instrument values:** check the compiled profile and open **Vehicle diagnostics**
+  on the bench build. A configured but missing monitor reports unavailable.
+  The shared bench flags do not enable a depth sensor.
 - **Dump/image rejected:** verify exact sizes and use the matching platform tool.
   An occupied target requires service review, not erase-all or a force option.
 - **NVS encoder import fails:** run preparation and verification in the same pinned

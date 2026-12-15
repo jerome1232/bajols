@@ -49,8 +49,9 @@ diagnostics, never interpreted as acceptance. The lower raw frame layer delibera
 does not enforce these typed payload rules.
 
 Successful decoding says nothing about session identity, command freshness, ticket
-validity, sequence replay, ownership, depth or safety state. These are future stateful
-handler responsibilities. Telemetry validity, provenance, age and physical ranges
+validity, sequence replay, ownership, depth or safety state. The [desktop client](../Bajols.Communication/VehicleClient.cs)
+tracks peer state and the [onboard session manager](../../firmware/Libraries/BajolsProtocol/src/BajolsSession.cpp)
+decides whether a command may execute. Telemetry validity, provenance, age and physical ranges
 also need application/controller policy; receiving bytes never refreshes a sample.
 
 ## Verification
@@ -58,7 +59,7 @@ also need application/controller policy; receiving bytes never refreshes a sampl
 The xUnit v3 test project links the shared JSON fixtures. It independently constructs
 messages from fixture fields for encoding, verifies decoded fields, exercises every
 rejection vector and tests malformed frames and stream recovery. See
-`../tests/README.md` for commands. No third-party packages are required by this library.
+[test guide](../tests/README.md) for commands. No third-party packages are required by this library.
 
 Object reporting uses vehicle-to-PC `0x33` and SupportedSystems bit 4. The bounded
 snapshot carries up to four observations with distance, body-relative bearing and

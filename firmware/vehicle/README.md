@@ -3,8 +3,8 @@
 ## 1. USB serial actuator bench build
 
 Use the Mega 2560 BCP bench profile on a dry bench with the propeller removed.
-It requires provisioned writable EEPROM and physical ownership, stop and reset
-switches. BCP runs on the Mega’s USB serial port at 115200 baud, 8N1.
+It requires provisioned writable EEPROM and the D28 ownership selector and D29
+stop loop. BCP runs on the Mega’s USB serial port at 115200 baud, 8N1.
 [Compile, upload and test](../BUILD_AND_PROVISION.md#mega-compile-and-upload-with-actuator-writes) · [Actuator and switch wiring](../../Documentation/Wiring/MEGA_ACTUATORS.md#mega-bcp-bench-control-profile)
 
 ## 2. Two-Mega random dive bench
@@ -15,7 +15,8 @@ See the [controller sketch and wiring](../tests/sketches/BcpRandomDive/README.md
 ## 3. RF bench build
 
 Build the two ESP32 radio bridges and check the RF transport with an actuator-disabled
-peer. For a tethered Mega, add `BAJOLS_BCP_USE_SERIAL1` to the writable vehicle build
+peer. For a tethered Mega, replace `BAJOLS_MPU_USB_CALIBRATION`
+with `BAJOLS_BCP_USE_SERIAL1` in the USB bench profile
 and connect through the shore ESP32’s USB serial port.
 [Radio bridge builds](../radio/README.md#build) · [Mega tether setup](../BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether)
 
@@ -28,6 +29,8 @@ and connect through the shore ESP32’s USB serial port.
 | `BAJOLS_BCP_DEMO_DEPTH_MM` | Fixed simulated depth in millimetres. Requires the demo flag and defaults to `2000` (2 m) |
 | `BAJOLS_BCP_ENABLE_EEPROM_WRITES` | Permits verified EEPROM/NVS boot/latch journal writes; requires explicit `BAJOLS_BCP_EEPROM_BASE` and `BAJOLS_BCP_WRITE_TIMEOUT_MS` |
 | `BAJOLS_BCP_ENABLE_BENCH_CONTROL` | Mega-only dry bench control for propulsion and control surfaces. Requires writable identity storage and physical switches. |
+| `BAJOLS_MPU6500_ADDRESS` | Enables MPU attitude. Choose either this driver or demo telemetry. |
+| `BAJOLS_MPU_USB_CALIBRATION` | Enables USB maintenance and stored corrections on a writable Mega with the MPU driver. Incompatible with Serial1. |
 | `BAJOLS_BCP_USE_SERIAL1` | Mega-only BCP over Serial1 (D18 TX, D19 RX) for the RS-422 tether. See the [tether build guide](../BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether). |
 
 ### Monitoring builds
@@ -94,8 +97,8 @@ hull level and pitched, and check for changes when the motor and pump run.
 
 ### USB sensor calibration on the Mega 2560
 
-Add `-DBAJOLS_MPU6500_ADDRESS=0x68 -DBAJOLS_MPU_USB_CALIBRATION` to the
-[writable USB bench profile](../BUILD_AND_PROVISION.md). Reserve EEPROM
+The [shared USB bench profile](../mega-bench.flags) already includes
+`-DBAJOLS_MPU6500_ADDRESS=0x68 -DBAJOLS_MPU_USB_CALIBRATION`. Reserve EEPROM
 bytes 2048–3967 for the latest standalone compass recording and 3968–4095
 for two versioned, CRC-checked calibration slots. The build
 rejects overlap with the identity journal. The MPU type is stored with the
@@ -247,7 +250,7 @@ readings carry `SensorFault` and unknown age.
   forward beam. Dry or out-of-range readings show as unavailable. See the
   [wiring and submerged test](../../Documentation/Wiring/MEGA_ACTUATORS.md#sen0599-front-sonar).
 
-For a demo at 4.5 m, add `-DBAJOLS_BCP_DEMO_TELEMETRY
+For a demo at 4.5 m, remove both MPU flags and add `-DBAJOLS_BCP_DEMO_TELEMETRY
 -DBAJOLS_BCP_DEMO_DEPTH_MM=4500` to the compile flags. The depth safety
 interlock remains independent of telemetry.
 
@@ -262,9 +265,10 @@ A verified monitor-only session supports handshake, capabilities, status, heartb
 results, Disarm and Emergency stop. Movement modes, axes, ballast systems and
 movement ownership remain unavailable. Arm is rejected; the ground station must
 not treat a successful connection or telemetry decode as movement authorization.
-Emergency stop still follows the existing durable-latch rules. No vehicle-local
-reset pin/procedure, sensor calibration or ballast completion feedback is invented.
+Emergency stop still follows the existing durable-latch rules. A monitor cannot verify ballast completion.
 
 The [Mega BCP bench build](../../Documentation/Wiring/MEGA_ACTUATORS.md#mega-bcp-bench-control-profile)
-uses the shared BCP session manager with physical owner, stop and reset inputs.
+uses the shared BCP session manager with D28 ownership and D29 stop inputs.
+D30 is unused. Restore the stop loop, select PC ownership and request **Clear
+emergency latch** from the ground station. Wait for confirmed disarmed status.
 The in-water profile still requires calibrated depth and ballast feedback.

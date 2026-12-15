@@ -14,6 +14,11 @@ directory. It is not a service-recovery tool: erasing a used journal and startin
 its boot counter over can reuse prior session identities. Maintain the provisioned
 ID in the vehicle registry; supplied IDs must be unique and never recycled.
 
+For Mega USB calibration, reserve EEPROM bytes 2048–4095. A new 192-byte
+journal fits below this area at bases 0–1856. Check the manifest against the
+[build flags](../mega-bench.flags) before uploading a runtime. Keep an existing
+journal at its original base.
+
 ## Prepare for review
 
 Obtain a fresh, complete 4096-byte raw EEPROM dump using a separately authorized
@@ -91,7 +96,8 @@ and verify its boot counter before constructing a manager, endpoint and persiste
 coordinator in fixed storage. It advertises no movement modes, axes, ballast
 systems or telemetry sensors, assigns no movement owner and cannot arm. It can
 report BCP status and process explicit stop requests after a verified handshake.
-It starts emergency latched after initial provisioning. No remote reset exists.
+It starts emergency latched after initial provisioning. Without a PC owner,
+this monitor cannot accept a remote clear.
 
 The default build is read-only and therefore **cannot complete a live handshake**.
 A deliberate write-enabled build requires all of:

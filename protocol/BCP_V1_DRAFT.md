@@ -1,13 +1,14 @@
 # BCP v1 — Discussion draft 0.9
 
-Status: approved design baseline, updated 2026-11-19. Numeric registry and bounded
-handshake rules approved. The user subsequently authorized the C# codec and its
-conformance tests, followed by desktop session handling and a simulated peer.
-Firmware integration and powered tests remain outside that implementation scope. Draft 0.8 clarified codec validation without changing wire bytes. Draft 0.9 adds the user-authorized object-reporting extension (section 16).
+The approved design baseline is draft 0.9 (2026-11-19). Draft 0.8 clarified
+codec validation without changing wire bytes. Draft 0.9 adds object reporting
+in section 16. Agreed timing values remain targets for hardware validation.
 
-Sections distinguish agreed behavior from proposals. Agreed timing values are
-design targets pending simulation and hardware validation. Existing experimental
-firmware does not implement this contract.
+The [firmware library](../firmware/Libraries/BajolsProtocol/README.md) and
+[desktop codec](../groundstation/Bajols.Protocol/README.md) implement the wire
+format. See [conformance](CONFORMANCE.md) for tested behavior and
+[vehicle profiles](../firmware/vehicle/README.md) for available controls.
+The dry bench profile does not establish in-water performance.
 
 ## 1. Scope
 
@@ -598,14 +599,10 @@ be decided before their expected test outcomes can be fixed.
 
 - Validate ballast mechanism, neutral states, buoyancy adjustment limits and completion criteria.
 - Select/calibrate sensors and stale thresholds; validate depth intervention margin and release hysteresis.
-- Design persistent boot-counter and emergency-latch storage, torn-write recovery and wear handling.
+- Validate the [journal](FIRMWARE_STORAGE_PROPOSAL.md) on physical media under power loss and repeated writes.
 - Verify reversal behavior and source-transition safety.
 - Measure parser, safety-loop and output latency budgets; verify serial throughput and AVR RAM use.
-- Finalize outstanding wire semantics below before producing authoritative golden vectors.
-
-The user separately authorized the C# codec, desktop session handling, simulated
-peer, serial transport, UI integration, input and YAML configuration. Actual actuator
-implementation and powered tests are outside that scope.
+- Keep the [shared vectors](test-vectors/wire-v1.json) aligned with any approved registry changes.
 
 ## 12. Approved numeric registry
 
@@ -891,5 +888,6 @@ replayed scans and heartbeats cannot renew their freshness. Clear the cache when
 the session ends. The initial desktop limit is sixteen sources.
 
 C++ and C# codecs and shared vectors implement this extension. The simulated peer
-publishes synthetic acquisitions over BCP. Sensor hardware, driver integration,
-mounting calibration, measured link budgets and powered validation remain deferred.
+publishes synthetic acquisitions over BCP. The Mega bench profile also
+publishes [SEN0599 observations](BCP_OBJECT_REPORTING_PROPOSAL.md#mega-bench-source).
+Mounting calibration, measured link budgets and powered validation remain open.

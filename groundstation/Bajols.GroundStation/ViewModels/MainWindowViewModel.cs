@@ -1164,22 +1164,39 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
 
     private double? Angle(MeasurementId id, ClientSnapshot? snapshot)
     {
-        if (snapshot?.StatusFresh != true || !snapshot.Measurements.TryGetValue(id, out var sample) || sample.Record.SampleAgeMs == ushort.MaxValue || !sample.Record.HasKnownQualityFlags || (sample.Record.QualityFlags & (TelemetryQuality.Valid | TelemetryQuality.SensorFault)) != TelemetryQuality.Valid || clock.GetElapsedTime(sample.ReceivedAt).TotalMilliseconds + sample.Record.SampleAgeMs >= (configuration?.TelemetryFreshnessMs ?? 1000))
+        if (snapshot?.StatusFresh != true ||
+            !snapshot.Measurements.TryGetValue(id, out var sample))
         {
             return null;
         }
 
-        if ((id is MeasurementId.Heading or MeasurementId.RelativeYaw) && sample.Record.Value is < 0 or >= 36000 || (id is MeasurementId.Pitch or MeasurementId.Roll) && sample.Record.Value is < -18000 or > 18000)
+        var record = sample.Record;
+        const TelemetryQuality validity = TelemetryQuality.Valid | TelemetryQuality.SensorFault;
+        if (record.SampleAgeMs == ushort.MaxValue || !record.HasKnownQualityFlags ||
+            (record.QualityFlags & validity) != TelemetryQuality.Valid)
         {
             return null;
         }
 
-        return sample.Record.Value / 100d;
+        // Onboard acquisition age and time since receipt both count toward expiry.
+        double ageMs = record.SampleAgeMs + clock.GetElapsedTime(sample.ReceivedAt).TotalMilliseconds;
+        if (ageMs >= (configuration?.TelemetryFreshnessMs ?? 1000))
+        {
+            return null;
+        }
+
+        return AngleDegrees(id, record.Value);
     }
 
-    /// <summary>
-    /// Whether fresh confirmed heading and pitch are available for the 3D pose.
-    /// </summary>
+    /// <summary>Validate wire centidegrees before converting them for the display.</summary>
+    internal static double? AngleDegrees(MeasurementId id, int value) => id switch
+    {
+        MeasurementId.Heading or MeasurementId.RelativeYaw when value is < 0 or >= 36000 => null,
+        MeasurementId.Pitch or MeasurementId.Roll when value is < -18000 or > 18000 => null,
+        _ => value / 100d
+    };
+
+    /// <summary>Pitch and either magnetic heading or startup-relative yaw suffice for the pose.</summary>
     public bool HasAttitude => Angle(MeasurementId.Pitch) != null && DisplayYaw != null;
 
     /// <summary>Whether the model uses startup-relative yaw from the onboard gyro.</summary>

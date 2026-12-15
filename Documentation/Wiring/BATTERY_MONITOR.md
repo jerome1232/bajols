@@ -4,6 +4,11 @@ Use the INA228 for pack voltage, current, and accumulated charge used. The
 firmware's INA219 option reports voltage and current only. For the planned
 3S pack, the nominal voltage is 11.1 V and the full-charge voltage is 12.6 V.
 
+The [shared Mega bench flags](../../firmware/mega-bench.flags) select an INA228
+at `0x41` with a 1 mΩ shunt. Match both settings to the module. To use an
+[INA219](MEGA_ACTUATORS.md#ina219-battery-monitor), remove both INA228 flags
+before selecting the INA219 driver.
+
 ## High-side wiring
 
 Use the battery-monitor module's onboard shunt. The INA228 IC measures the

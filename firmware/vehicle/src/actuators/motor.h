@@ -1,5 +1,5 @@
 /*
- * The TelemetryStreamTest application.
+ * Legacy motor driver interface.
  *
  * Copyright (C) 2024 Jeremy D. Jones <j.jones1232@gmail.com>
  *

@@ -5,9 +5,9 @@ using the draft 0.9 [shared wire vectors](../../../protocol/test-vectors/wire-v1
 The stateless codec handles syntax only. The separate `BajolsSession.h` manager
 implements session and authorization policy; neither component drives actuators.
 Successful decoding never authorizes a command.
-The default [vehicle sketch](../../vehicle/README.md)
-now composes this library for actuator-disabled BCP startup, serial and telemetry;
-its legacy direct-control path is an explicit build option.
+The [vehicle sketch](../../vehicle/README.md) defaults to actuator-disabled
+monitoring. The opt-in Mega bench build uses the same session manager with
+a hardware adapter. See the [profile flags](../../mega-bench.flags).
 
 The `bajols::bcp` namespace provides raw `Frame` and typed `Packet` encode/decode
 functions, CRC-16/CCITT-FALSE, and a byte-at-a-time `StreamDecoder`. Include
@@ -378,8 +378,9 @@ an old sample fresh. No sensor values are inferred from movement commands.
 
 The monitoring sketch keeps its zero-sensor default. The vehicle sketch advertises
 depth/supply/heading/pitch report paths with unavailable quality until a trusted
-driver or explicitly simulated demo supplies readings. Both retain verified boot,
-fixed storage and disabled actuator support.
+driver or explicitly simulated demo supplies readings. Both default builds disable actuator support. The
+[Mega bench profile](../../vehicle/README.md#telemetry-and-command-boundary)
+adds diagnostics, estimated RPM and separate forward sonar reports.
 
 ## Board storage portability
 

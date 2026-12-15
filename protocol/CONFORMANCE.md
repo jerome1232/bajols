@@ -119,8 +119,8 @@ The matrix exposed these details; draft 0.8 section 15 records their disposition
   applying forward/yaw or renewing freshness. Negative-buoyancy packets are also
   rejected while inhibited. T36–T40 capture these decisions; no clamping is allowed.
 - The depth-release hold requires both input streams fresh and continuous eligible
-  sensor/input conditions; expiry or an excursion resets it. This is a future stateful
-  test, not part of the wire decoder.
+  sensor/input conditions; expiry or an excursion resets it. Test this in the session manager, where both
+  streams and the hold timer are available.
 - Handshake nonce is an opaque 16-byte value, not a particular UUID representation.
   Vehicle ID byte representation is likewise opaque; textual display must preserve
   bytes consistently. No UUID field byte-swapping should be inferred.
@@ -255,7 +255,7 @@ an endurance/wear policy before operational control.
 
 ### Object-reporting extension (draft 0.9)
 
-The user authorized protocol implementation on 2026-11-19. See
+See
 [the object-reporting extension](BCP_OBJECT_REPORTING_PROPOSAL.md) for the assigned
 `0x33` message, SupportedSystems bit 4, bounded 95-byte maximum snapshot, body
 coordinates, provenance and acquisition age. Both codecs now cover these fields.
@@ -270,7 +270,9 @@ The simulated peer publishes the nearest four returns from at most 32 stationary
 world points plus an optional body-relative test return. All reports are synthetic
 and traverse BCP; the desktop no longer fabricates received observations locally.
 
-Hardware sensor choice, mounting transforms/calibration, source-specific stale
+The [Mega bench source](BCP_OBJECT_REPORTING_PROPOSAL.md#mega-bench-source)
+supplies physical reports separately from these simulation tests.
+Mounting transforms and calibration, source-specific stale
 profiles, measured bandwidth/fairness across physical sources and physical safety
 remain deferred. The schematic display currently uses sensor range and bearing;
 it does not render reported elevation/uncertainty or establish hull clearance.
@@ -319,9 +321,11 @@ provisioning, EEPROM mutation or powered hardware testing was performed.
 
 Default EEPROM writes remain disabled, so verified boot cannot complete until an
 explicit writable build uses reviewed mapping/timeout and provisioned identity.
-A connection does not enable movement: no modes, axes, ballast systems or owner
-are advertised. Physical input arbitration/reset, real sensor drivers, actuator
-adapters, ballast feedback and operational storage endurance remain open work.
+These monitoring profiles advertise no movement modes, axes, ballast systems
+or owner. The separate [Mega bench profile](../firmware/vehicle/README.md)
+includes actuator and sensor drivers. Verify it separately with the
+[bench checks](../firmware/BUILD_AND_PROVISION.md#mega-compile-and-upload-with-actuator-writes).
+Ballast feedback and operational storage endurance still need physical testing.
 
 ### ESP32 portability and persistence
 

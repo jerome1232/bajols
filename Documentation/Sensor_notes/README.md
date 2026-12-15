@@ -1,47 +1,30 @@
-# Sensor Addresses
+# Mega bench sensors
 
-|Address|Sensor Name|Width|Scale|Affects|Units|
-|-----:|:---------:|:---:|:---:|:-----:|:--|
-|0x00|IntV6|2|1E2|-|Volts|
-|0x01|Tem6|2|1E2 + 400|-|Celsius|
-|0x02|Mot2|2|-|-|RPM|
-|0x03|ExtV4|2|1E2|-|Volts|
-|0x04|Indexed|2|-|-|
-|0x05|
-|0x06|
-|0x07|
-|0x08|
-|0x09|
-|0x0A|
-|0x16|
-|0x41|PRES3|4|1E2|ALT3|hPa|
-|0x7C|Odo12|2|?|-|Km|
-|0x7D|Odo22|2|?|-|Km|
-|0x7E|Spe2|2|1E2|-|Km/h
-|0xF9|ALT3|4|1E2*|-|Meters
+Use the [USB bench flags](../../firmware/mega-bench.flags) to identify the
+compiled drivers. The addresses below select devices on the Mega I²C bus.
+BCP assigns its own [measurement IDs and units](../../protocol/BCP_V1_DRAFT.md).
+For example, the compass at I²C address `0x0C` supplies heading in BCP
+record `0x05`. BCP record `0x0C` carries relative yaw from the gyro.
 
+| Instrument | Connection in the shared profile | What to expect |
+| --- | --- | --- |
+| PCA9685 output shield | I²C `0x40` | Reserves this address. Check shield status in Vehicle diagnostics. |
+| INA228 | I²C `0x41`, 1 mΩ shunt | Voltage, current, charge and energy. Verify [address and shunt](../Wiring/BATTERY_MONITOR.md) against the module. |
+| MPU-9250 or MPU-6500 | I²C `0x68` | Pitch, roll and startup-relative yaw. Keep the unit still during initialization. |
+| AK8963 | I²C `0x0C` via MPU bypass | Magnetic heading when available. Relative yaw can drift or re-zero after interruption. |
+| SEN0599 | [Serial3, D14/D15](../Wiring/MEGA_ACTUATORS.md#sen0599-front-sonar) | A forward object report. Range starts at the sensor face and bearing follows the beam. |
+| Propulsion RPM | Computed from applied PWM | An estimate. The profile does not sample an encoder. |
+| Depth | No ADC configured | Unavailable until a [depth source](../../firmware/vehicle/README.md#telemetry-and-command-boundary) is selected. |
 
-*0xF9 goes haywire when written to, I think it's meant to be calculated from pressure and not directly written to
+## When a reading is missing
 
-I believe the number after each sensor is actually the index of the sensor.
-
-All addresses between 0x03 and 0x41 exclusive appear to be unamed, unscaled sensors
-
----
-
-- Critical sensors
-    - Depth
-        - pressure sensor
-    - Heading
-        - 3 axis magnetometer
-        - Bonus points if it has an accelerometer built in
-            - An accelerometer may help make speed calculations more accurate (if we are accelerating we haven't reached full speed at current rpm)
-    - Speed
-        - Encoder sensor
-        - Calculated based on rpm, and possible incorporating an accelerometer to increase acuracy
-    - Voltage
-        - We will want to know our voltage
-            - The only way I know to do this is voltage divder into analog input. Is there a better way?
-        - Maybe incorporate automated actions when voltage dips low (blow ballast, atempt return to 'home' position)
-- Nice-to-have
-    - Distance from home (will be error prone calculating)
+1. Check the loaded firmware profile. The tagged Serial1 monitor and USB
+   actuator bench builds enable different features.
+2. Open [Vehicle diagnostics](../../groundstation/README.md#vehicle-diagnostics)
+   during a connected bench session. Check sample health separately from the
+   displayed orientation. The gyro needs time to initialize.
+3. For mounting or heading errors, disconnect the session and follow
+   [Mega USB calibration](../../firmware/vehicle/README.md#usb-sensor-calibration-on-the-mega-2560).
+4. Check the reported source. A bench build without either battery driver
+   generates fixed simulated values. A missing configured device produces
+   unavailable readings. An unavailable sonar report gives no clearance information.

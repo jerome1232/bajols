@@ -8,7 +8,8 @@ and propulsion without sending ballast commands.
 
 Remove the propeller and keep actuator power off for the initial checks. On the
 sub Mega use the [provisioned actuator bench build](../../../BUILD_AND_PROVISION.md#mega-compile-and-upload-with-actuator-writes)
-with `-DBAJOLS_BCP_USE_SERIAL1` appended to its build flags. Use the EEPROM base
+with the [Serial1 bench flags](../../../BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether).
+Replace the USB calibration flag with `-DBAJOLS_BCP_USE_SERIAL1`. Use the EEPROM base
 from that board's manifest and wire its
 [bench switches](../../../../Documentation/Wiring/MEGA_ACTUATORS.md#mega-bcp-bench-control-profile).
 Select PC ownership (D28 closed) and verify the emergency-stop loop (D29) is

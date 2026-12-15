@@ -3,7 +3,7 @@
 
 namespace bajols {
 namespace vehicle {
-// Starts actuator-disabled BCP integration without provisioning or blocking.
+// Initializes the selected peripherals and opens existing identity storage.
 void Begin();
 // Services bounded transport and persistence, publishing explicit instrument
 // health.

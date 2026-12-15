@@ -14,6 +14,13 @@ Load a [serial YAML](../firmware/BUILD_AND_PROVISION.md#connect-the-ground-stati
 with the Mega’s USB port and the provisioned vehicle ID. Press **Connect**, select
 PC ownership on the Mega, then follow the bench arming sequence in the build guide.
 
+### Sensor calibration
+
+For mounting, gyro bias or compass alignment, disconnect actuator power and
+the normal session. Use **Sensor calibration…** with the Mega directly over
+USB. Follow the [capture and save procedure](../firmware/vehicle/README.md#usb-sensor-calibration-on-the-mega-2560).
+The Serial1 vehicle build omits this maintenance interface and stored corrections.
+
 ### Vehicle diagnostics
 
 Open **☰ → Vehicle diagnostics…** to view the Mega's live bench readings
@@ -162,7 +169,8 @@ of sensor cards or standalone status panel. Supply voltage and propulsion RPM ar
 compact values with units, above and to either side of the submarine. The heading
 readout sits below-left: a prominent 16-point compass direction (including NNW),
 with smaller degrees and simulation/estimate provenance underneath. Pitch remains
-below the view. Missing or stale heading displays a dash, not a compass direction.
+below the view. When magnetic heading is missing or stale, the readout shows
+**YAW** if relative yaw is fresh. Otherwise it shows a dash.
 
 The depth gauge is to the right of the submarine, with surface at 0 m and the
 bottom of the display scale at 4.5 m. A marker shows current depth, with a small
@@ -180,18 +188,20 @@ The default and minimum window layouts are checked without scrollbars.
 
 ## Visual attitude
 
-One perspective-rendered 3D submarine combines received heading and pitch. Its
-rounded hull, sail, periscope, fins and propeller rotate together, with shaded
-surfaces drawn in depth order. The camera stays south of the fixed compass plane:
-north points into the screen, south toward the viewer, east right and west left.
-Positive measured pitch raises the nose; the input controls do not directly rotate
-the display. When heading or pitch is missing, invalid or stale, the display shows a
-dimmed, side-on model labeled "ATTITUDE UNAVAILABLE · STATIC MODEL". Heading wraps
-continuously across north. Roll is not shown.
-The renderer uses existing Avalonia drawing APIs and .NET geometry math; no new
-3D package or hardware control behavior is introduced.
+The 3D model needs fresh pitch and a yaw reference. Positive pitch raises
+the bow. Positive roll lowers starboard. If roll is unavailable, the model
+uses zero roll and the label says **Roll unavailable**.
 
-Simulation now includes deliberately simple kinematics: yaw changes heading only
+| Fresh readings | What the model shows |
+| --- | --- |
+| Pitch and magnetic heading | Compass orientation, with north into the screen and east to the right |
+| Pitch and only relative yaw | **RELATIVE YAW · STARTUP REFERENCE**. The gyro reference can drift or restart. |
+| Missing pitch or both yaw sources unavailable | **ATTITUDE UNAVAILABLE · STATIC MODEL** |
+
+Turns follow the shortest path across zero degrees. The pose comes from
+telemetry. Control input alone cannot change it.
+
+In the simulator, yaw changes heading only
 while thrust is applied, with turn rate proportional to thrust magnitude. Dive
 effort approaches a pitch angle, forward effort and pitch affect depth, and buoyancy
 actions add illustrative ascent/descent. Hold Space, arm, then use W/S, A/D and R/F
@@ -263,8 +273,9 @@ capabilities keep Arm unavailable even when the serial link is confirmed.
 
 Unknown/duplicate YAML keys, oversized files, unsupported schemas, missing/invalid
 identity, nonfinite input settings and out-of-range timeouts/buffers are rejected.
-Configuration errors disable connection and appear in the dashboard. There is no
-silent fallback to simulation after a malformed configuration. Restart to reload.
+If a replacement file fails validation, the station keeps the previous
+configuration. Without a valid configuration, Connect stays disabled. Correct
+the file and select **Load YAML…** again while disconnected.
 Desktop configuration does not override onboard safety thresholds or the depth limit.
 
 ## Project boundaries
@@ -357,8 +368,9 @@ return** checkbox injects a return that follows the vehicle for display testing.
 Object acquisitions travel through encoded BCP object reports and the client's
 session/freshness checks. Expired acquisitions are marked stale; heartbeats cannot
 make them current. Fresh markers flash and become more prominent closer to the
-sensor. This is a schematic simulation, with no selected physical sensor,
-calibrated hull clearance, automatic avoidance or rendered uncertainty volume.
+sensor. The [Mega bench sonar](../protocol/BCP_OBJECT_REPORTING_PROPOSAL.md#mega-bench-source)
+also uses this display. Its forward bearing is estimated. The view does not
+measure hull clearance, render uncertainty or trigger avoidance.
 
 The object display retains the latest source snapshot within six metres when its
 acquisition expires. Historical markers stop flashing and fade to grey/white over

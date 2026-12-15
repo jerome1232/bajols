@@ -15,11 +15,19 @@ From `groundstation/`, run `dotnet test Bajols.GroundStation.slnx --configuratio
   It also checks runtime YAML loading, validation failures preserving the active
   configuration, and the load button's availability before and after connection.
   Dashboard coverage includes theme switching and restoration, the live 16-point
-  heading labels, neutral-check progress binding,
+  heading labels, signed pitch and roll limits, heading and yaw wrap boundaries,
+  neutral-check progress binding,
   depth marker/limit colour and invalid-depth handling, simulated object placement,
   expanded object projection, and visible control layout at default/minimum sizes.
   Integration tests exercise exact object expiry/fading, source snapshot replacement,
   bounded placement and world points moving relative to the vehicle under thrust.
+
+For changes to sensor calibration or diagnostics, run the focused tests from
+`groundstation/` with
+
+```sh
+dotnet test tests/Bajols.Desktop.Tests --filter 'FullyQualifiedName~ImuCalibrationTests|FullyQualifiedName~DiagnosticsTests'
+```
 
 These tests do not validate ballast physics, durable emergency/identity storage,
 physical control inputs or powered actuator behavior. See [protocol conformance](../../protocol/CONFORMANCE.md) and

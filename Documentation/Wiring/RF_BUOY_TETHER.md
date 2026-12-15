@@ -2,7 +2,7 @@
 
 The shore and buoy radios use **Adafruit RFM69HCW breakouts at 915 MHz**
 for initial trials. The buoy connects to the submarine over **full-duplex
-RS-422**. The classic ESP32 Dev Module is the bridge platform. Carrier
+RS-422**. Each bridge can use a classic ESP32 Dev Module or Mega 2560. Carrier
 revisions, connector pin assignments, electrical protection and RF settings
 are still open.
 
@@ -183,10 +183,9 @@ open the shore adapter as a normal BCP port. The
 binds vehicle BCP to Serial1 (D18 TX, D19 RX). Physical tether and RF
 performance validation remain open.
 
-Before wiring/implementation, settle the intended shore–buoy distance, tether
-length, exact carrier/module revisions, SPI/interrupt/UART pins, 3.3 V power budget,
-isolation/reference arrangement, cable/connector/termination and radio transport
-contract. Use the selected RS-422 topology when validating the tether.
+Check the [bridge pin tables](../../firmware/radio/README.md) against the carrier
+revision. Record the intended range, tether length, power budget, reference
+or isolation scheme, termination and connector pinout for each test.
 
 Related documentation:
 

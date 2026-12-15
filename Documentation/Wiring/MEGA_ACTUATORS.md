@@ -3,6 +3,13 @@
 The Mega BCP bench build uses the PCA9685 shield for the rudder, dive planes,
 and the propulsion and ballast H-bridge enable inputs.
 
+## Shared connections
+
+Check the [bench sensor map](../Sensor_notes/README.md) before adding modules.
+The PWM shield and battery monitor share D20/D21 with the MPU. Serial1 carries
+BCP only in the [tether profile](../../firmware/BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether).
+Serial3 remains dedicated to the front sonar in either actuator build.
+
 ## Output assignments
 
 | Source | Destination | Signal |

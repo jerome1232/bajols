@@ -2,6 +2,16 @@
 
 Experimental firmware and a desktop ground station for a remotely controlled submarine.
 
+## Choose a starting point
+
+| Goal | Start here |
+| --- | --- |
+| Explore the controls without hardware | [Run the simulator](groundstation/README.md#operate-the-simulator) |
+| Identify a build or provision a board | [Firmware profiles and provisioning](firmware/BUILD_AND_PROVISION.md) |
+| Connect sensors and interpret readings | [Sensor map](Documentation/Sensor_notes/README.md) and [USB calibration](firmware/vehicle/README.md#usb-sensor-calibration-on-the-mega-2560) |
+| Print the electronics trays | [Frame, fit and print settings](hardware/electronics-frame/README.md) |
+| Trace a command or run tests | [Developer guide](Documentation/README.md) |
+
 ## 1. Bench test actuators over USB serial
 
 Start with a **Mega 2560** connected directly to the ground station by USB. Use a dry
@@ -27,15 +37,15 @@ Build a shore adapter and a buoy bridge using two classic ESP32 Dev Modules and 
 Adafruit RFM69HCW breakouts at 915 MHz. Start with the transport checks using an
 actuator-disabled BCP peer. [Bridge builds and bench setup](firmware/radio/README.md#build)
 
-For a tethered Mega bench test, rebuild the vehicle firmware with
-`BAJOLS_BCP_USE_SERIAL1` and connect the Mega’s Serial1 to the buoy through the
+For a tethered Mega bench test, replace `BAJOLS_MPU_USB_CALIBRATION` with
+`BAJOLS_BCP_USE_SERIAL1` in a local copy of the USB bench flags and connect the Mega’s Serial1 to the buoy through the
 full-duplex RS-422 tether. In the ground-station YAML, change the port to the
 **shore ESP32’s USB serial port** and keep the Mega’s provisioned vehicle ID.
 [Mega tether build](firmware/BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether) · [RF and tether wiring](Documentation/Wiring/RF_BUOY_TETHER.md)
 
 ## Other builds and references
 
-- [Hardware datasheets](datasheets/README.md) collects local PDF references for
+- [Hardware datasheets](datasheets/README.md) include local PDF references for
   the boards, sensors, radio, tether interfaces and bench actuators.
 - [Vehicle firmware build modes](firmware/vehicle/README.md#build-modes)
   cover actuator-disabled Mega/ESP32 monitoring, synthetic telemetry and Mega

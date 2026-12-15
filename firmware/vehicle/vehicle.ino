@@ -1,5 +1,5 @@
 /*
- * The TelemetryStreamTest application.
+ * Vehicle entry point for the BCP monitoring and Mega bench profiles.
  *
  * Copyright (C) 2024 Jeremy D. Jones <j.jones1232@gmail.com>
  *
@@ -19,13 +19,12 @@
 
 #include "src/bcpVehicle.h"
 
-// Default integration path: BCP only, with no actuator or receiver setup.
+// The selected profile determines whether Begin initializes bench outputs.
 void setup() {
   bajols::vehicle::Begin();
 }
 
-// Bounded serial, persistence and instrument publication; no blocking LED
-// startup.
+// Give transport, storage and sensor acquisition a turn on every pass.
 void loop() {
   bajols::vehicle::Step();
 }

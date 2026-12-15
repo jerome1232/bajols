@@ -52,6 +52,9 @@ bool FrontSonar::Step(uint32_t now, bcp::ObjectReport& report) {
     return false;
   }
 
+  // A finished poll replaces the previous observation even on timeout.
+  // A broken frame is a fault. A valid frame outside the usable range has
+  // known age but cannot establish that the path is clear.
   waiting_ = false;
   report = {};
   report.format_revision = 1;

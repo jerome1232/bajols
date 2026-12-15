@@ -10,6 +10,21 @@ namespace Bajols.Desktop.Tests;
 /// <summary>Checks the bench diagnostics display against the wire bit assignments.</summary>
 public sealed class DiagnosticsTests
 {
+    /// <summary>Yaw excludes 360 degrees while pitch and roll include both signed endpoints.</summary>
+    [Theory]
+    [InlineData(MeasurementId.Heading, 0, 0.0)]
+    [InlineData(MeasurementId.Heading, 36000, null)]
+    [InlineData(MeasurementId.RelativeYaw, -1, null)]
+    [InlineData(MeasurementId.RelativeYaw, 35999, 359.99)]
+    [InlineData(MeasurementId.Pitch, -18000, -180.0)]
+    [InlineData(MeasurementId.Pitch, 18001, null)]
+    [InlineData(MeasurementId.Roll, 18000, 180.0)]
+    [InlineData(MeasurementId.Roll, -18001, null)]
+    public void DisplayAngleBounds(MeasurementId id, int raw, double? expected)
+    {
+        Assert.Equal(expected, MainWindowViewModel.AngleDegrees(id, raw));
+    }
+
     /// <summary>Crossing north preserves the direction of each independent turn.</summary>
     [Theory]
     [InlineData(350, 80, 90)]

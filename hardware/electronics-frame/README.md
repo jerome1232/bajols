@@ -1,6 +1,10 @@
 # Stacked electronics frame
 
-The three trays share a **128 × 70 mm** footprint and four M3 stack holes on a **118 × 60 mm** rectangle. Print the Mega base and power deck for the shortest assembly. Add the accessory deck between them when more module space is needed. The two holes halfway along the base rails provide chassis attachment on 60 mm centers. The vehicle mounting surface and hull clearance still need to be measured.
+[Download all three tray STLs](electronics-framing.zip). The
+[servo frame](servo-3001hb-bench-frame.stl), [motor frame](pololu-37d-bench-frame.stl)
+and [display propeller](bench-propeller.stl) are separate prints.
+
+The three trays share a **128 × 70 mm** footprint, 4 mm thickness and four M3 stack holes on a **118 × 60 mm** rectangle. Print the Mega base and power deck for the shortest assembly. Add the accessory deck between them when more module space is needed. The two holes halfway along the base rails provide chassis attachment on 60 mm centers. The vehicle mounting surface and hull clearance still need to be measured.
 
 | Print | What mounts there |
 | --- | --- |

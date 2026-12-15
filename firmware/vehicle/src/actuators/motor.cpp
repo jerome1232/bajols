@@ -1,6 +1,6 @@
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
 /*
- * The TelemetryStreamTest application.
+ * Legacy motor driver implementation.
  *
  * Copyright (C) 2024 Jeremy D. Jones <j.jones1232@gmail.com>
  *

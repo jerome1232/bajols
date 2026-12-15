@@ -1,5 +1,5 @@
 /*
- * The TelemetryStreamTest application.
+ * Legacy actuator data helpers.
  *
  * Copyright (C) 2024 Jeremy D. Jones <j.jones1232@gmail.com>
  *

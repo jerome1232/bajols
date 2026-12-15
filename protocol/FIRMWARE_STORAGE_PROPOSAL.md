@@ -8,6 +8,14 @@ BCP draft 0.9's identity and emergency behavior remains authoritative; this adds
 no wire fields. Default builds refuse persistent writes; explicitly enabled
 runtime builds advance the boot journal and may persist emergency state.
 
+## Mega EEPROM placement
+
+The [USB calibration build](../firmware/vehicle/README.md#usb-sensor-calibration-on-the-mega-2560)
+reserves 2048–3967 for compass recording and 3968–4095 for calibration.
+The 192-byte journal must end by byte 2047 inclusive in this profile.
+The calibration slots have their own format and CRC. Journal verification
+does not verify sensor settings.
+
 ## Proposed recovery policy
 
 Use a caller-supplied exclusive 192-byte storage window with six 32-byte records:
@@ -34,10 +42,11 @@ again. Counter gaps are allowed. Counter reuse is not.
 
 Missing/corrupt/conflicting emergency records recover as ambiguous/latched and
 storage unhealthy, requiring service. A valid identity may still advance so that
-monitoring remains possible. Valid matching clear records mean a completed local
-clear; valid matching latch records mean emergency remains latched. The manager
-still requires observed procedure end, physical input release and local reset
-before requesting a clear. Runtime does not automatically repair ambiguous storage. Identity/boot failure
+monitoring remains possible. Matching valid records establish whether the latch
+was successfully cleared or set. After evacuation ends and the physical stop
+is released, the session manager can authorize a local reset or a ticketed
+clear from the PC owner. Both paths require verified durable completion.
+Runtime does not automatically repair ambiguous storage. Identity/boot failure
 alone does not invent an emergency latch when the separate emergency pair was
 fully recovered as cleared; arming remains blocked by the identity fault. If the
 emergency pair could not be verified, its state remains ambiguous/latched.
@@ -78,8 +87,8 @@ Emergency write tokens belong to the current runtime manager and are not persist
 as journal counters. A newer latch request can supersede an in-flight clear. The
 old in-flight byte must finish/read back; no further old-clear writes are started.
 The newer latch rewrites both records with a new journal counter. Only the newest
-transaction receives an acknowledgement. No remote request can initialize or clear
-the journal. Writes and readback failures require service and never produce a
+transaction receives an acknowledgement. A remote clear updates only the emergency pair
+through the session manager. It cannot provision an identity or erase the journal. Writes and readback failures require service and never produce a
 successful boot or emergency acknowledgement.
 
 Apply emergency intent independently before servicing storage. A power failure

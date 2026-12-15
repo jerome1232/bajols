@@ -232,8 +232,9 @@ bcp::TelemetryRecord AngleRecord(bcp::MeasurementId id, uint32_t now,
 
 }  // namespace
 #ifdef BAJOLS_MPU_USB_CALIBRATION
-// Only the first USB request after reset can select maintenance mode.
-// BCP never receives control traffic in this mode. Reset to resume normal use.
+// A planned compass recording can start without a USB host. Otherwise the
+// first request selects maintenance during the startup window. EXIT resets
+// the attitude reference and returns the serial port to BCP.
 bool CalibrationMode(uint32_t now) {
   static char line[80];
   static byte length = 0;

@@ -70,7 +70,8 @@ For a USB-to-USB transport check with actuators disabled, wire the buoy's UART t
 adapter with matching logic levels, TX/RX crossed and common ground, then attach a BCP test peer to
 that port. For a tethered Mega, build its vehicle firmware with
 [`BAJOLS_BCP_USE_SERIAL1`](../BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether)
-and connect Serial1 to the vehicle-side line transceiver.
+and connect Serial1 to the vehicle-side line transceiver. If starting from
+the USB bench flags, remove `BAJOLS_MPU_USB_CALIBRATION` when selecting Serial1.
 
 ## RF transport
 

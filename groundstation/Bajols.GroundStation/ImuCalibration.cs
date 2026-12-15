@@ -3,8 +3,15 @@ using System.Numerics;
 
 namespace Bajols.GroundStation;
 
+/// <summary>
+/// Stages the Mega USB calibration locally. Command builds the save request.
+/// The firmware confirms persistence separately after EEPROM readback.
+/// </summary>
 internal sealed class ImuCalibration
 {
+    // Keep the v3 word order in sync with telemetry/imuCalibration.h.
+    // Four XYZ triples (offset, scale delta, gyro bias, magnetic bias),
+    // then the XYZW mounting quaternion, reversal flag and bow offset.
     private readonly short[] values = new short[18];
     public const int PayloadBytes = 36;
     public bool Reverse => values[16] == 1;

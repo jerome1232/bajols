@@ -165,7 +165,9 @@ bcp::ArduinoMillisecondClock clock_source;
 // Last new instrument acquisition, independent of serial transmission times.
 uint32_t last_sample_at = 0;
 
-// Start each acquisition with unavailable instruments and fill in fresh readings.
+// The sensor adapters replace depth and supply in slots 0 and 1. Keep the
+// first four slots stable and append optional reports after them. A missing
+// configured monitor must never silently switch to simulated battery data.
 bcp::Telemetry Acquire(uint32_t now) {
   bcp::Telemetry telemetry = {};
   telemetry.count = 4;
@@ -252,6 +254,8 @@ void Begin() {
 
 void Step() {
 #if defined(BAJOLS_MPU_USB_CALIBRATION)
+  // Maintenance owns USB exclusively. Do not pass its text to the BCP decoder.
+  // A normal frame or an expired startup window selects BCP for this boot.
   if (!port.selected) {
     if (CalibrationMode(millis())) return;
     if ((Serial.available() && Serial.peek() != 0xff) || millis() >= 8000) port.selected = true;
