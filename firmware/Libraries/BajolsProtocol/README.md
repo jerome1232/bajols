@@ -105,6 +105,15 @@ transaction boundary, not a validated durable-storage implementation. EEPROM alo
 cannot guarantee latching when power vanishes before any write; the independent
 hardware latch remains a prerequisite for powered operation.
 
+### Optional still camera
+
+Attach a `PhotoSource` with `AttachCamera` to advertise SupportedSystems
+bit 5. On session confirmation the manager resets the source and its photo
+request sequence. If `Read` returns false while capture is pending, the
+manager sends no chunk. The station retries with a new packet sequence and
+the same photo ID and offset. See the [fragment contract](../../../protocol/BCP_V1_DRAFT.md#17-still-photographs)
+and [Mega implementation](../../vehicle/src/telemetry/benchCamera.cpp).
+
 ## Bounded serial endpoint
 
 `BajolsEndpoint.h` adds `SerialEndpoint` around the independent session manager.

@@ -336,6 +336,9 @@ Envelope parameters were accepted in the completion package (section 9).
 | `0x34` | `PHOTO_REQUEST` | PC → vehicle | Pull a JPEG fragment, section 17 |
 | `0x35` | `PHOTO_CHUNK` | Vehicle → PC | JPEG bytes or capture failure, section 17 |
 
+The [shore radio diagnostic](#18-shore-radio-diagnostics) shares the USB
+stream with these messages and stays outside the vehicle session.
+
 The ground station's **Clear emergency latch** action sends `CLEAR_FAILSAFE`
 with a current ticket while the vehicle is in `ESTOP_LATCHED`. Acceptance starts
 the persistent clear. The vehicle remains latched until the write is verified
@@ -918,3 +921,23 @@ assembly. A new session resets the capture and reply cache.
 The station checks the JPEG markers and baseline dimensions before publishing.
 Integrity uses each BCP frame's CRC. There is no whole-image checksum.
 [Operation and hardware](../Documentation/DIVE_CAMERA.md)
+
+## 18. Shore radio diagnostics
+
+The shore bridge sends `RadioSignal` (`0xF0`) to the PC over USB using the
+v1 envelope and CRC. Session and sequence must both be zero. Both bridges
+exclude this type from forwarding. The payload contains exactly two bytes.
+
+| Offset | Dashboard | Measurement |
+| --- | --- | --- |
+| 0 | RX | Buoy reply received at shore |
+| 1 | TX | Shore poll received at the buoy |
+
+Each unsigned byte encodes the magnitude of a negative dBm reading from
+1 to 128. Zero means no new sample for that direction. Reject values above
+128 and reports with both bytes zero. For example, payload `3C 00` updates
+RX to −60 dBm and leaves TX and its timestamp unchanged.
+
+Process the report independently of the vehicle handshake and sequence
+checks. It cannot refresh vehicle status or renew a control lease. See
+[bridge timing and sample expiry](../firmware/radio/README.md#signal-strength).

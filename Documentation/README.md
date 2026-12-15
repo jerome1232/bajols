@@ -34,6 +34,19 @@ Forward sonar follows a separate path through [FrontSonar](../firmware/vehicle/s
 [ObjectReportCache](../groundstation/Bajols.Communication/ObjectReportCache.cs).
 Check the source and scan sequence when diagnosing a disappearing marker.
 
+## Trace a photo or a radio reading
+
+- **Photos** travel in the vehicle session. When the Mega advertises camera
+  support, the station requests JPEG fragments even with the preview closed.
+  Follow [benchCamera.cpp](../firmware/vehicle/src/telemetry/benchCamera.cpp)
+  for FIFO reads and [DiveCamera.cs](../groundstation/Bajols.Communication/DiveCamera.cs)
+  for retries, assembly and saving. Try the [simulator test card](DIVE_CAMERA.md#try-it-without-a-camera)
+  to check recording without a board.
+- **RF readings** originate at the [radio bridges](../firmware/radio/README.md#signal-strength).
+  The shore bridge inserts a [local report](../protocol/BCP_V1_DRAFT.md#18-shore-radio-diagnostics)
+  on USB. If RX and TX update while vehicle status is stale, check the
+  buoy-to-Mega tether and the vehicle session separately.
+
 ## Verify a change
 
 From the repository root with the native toolchain and .NET 10 SDK installed, run

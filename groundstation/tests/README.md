@@ -22,6 +22,17 @@ From `groundstation/`, run `dotnet test Bajols.GroundStation.slnx --configuratio
   Integration tests exercise exact object expiry/fading, source snapshot replacement,
   bounded placement and world points moving relative to the vehicle under thrust.
 
+To check camera framing, retries, resizing, recording failures, radio report
+validation, dashboard labels and status expiry, run from `groundstation/`
+
+```sh
+dotnet test Bajols.GroundStation.slnx --configuration Release --filter 'FullyQualifiedName~Camera|FullyQualifiedName~Radio|FullyQualifiedName~DirectionalSignalLabels'
+```
+
+For a manual check, [record simulator photos](../../Documentation/DIVE_CAMERA.md#try-it-without-a-camera).
+Checking [RX and TX](../../firmware/radio/README.md#signal-strength) on the
+dashboard requires the shore and buoy bridges.
+
 For changes to sensor calibration or diagnostics, run the focused tests from
 `groundstation/` with
 
