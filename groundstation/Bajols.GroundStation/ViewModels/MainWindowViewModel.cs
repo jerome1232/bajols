@@ -907,6 +907,21 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// Latest immutable client snapshot, or null when no client exists.
     /// </summary>
     private ClientSnapshot? Snapshot => client?.Snapshot;
+
+    /// <summary>Radio readings are independent of vehicle status and appear only on a reporting bridge.</summary>
+    public string RadioStrength => FormatRadioStrength(Snapshot);
+
+    internal static string FormatRadioStrength(ClientSnapshot? snapshot)
+    {
+        if (snapshot is not { HasRadio: true })
+        {
+            return "";
+        }
+
+        static string Reading(int? value) => value is int dbm ? $"{dbm} dBm" : "—";
+        return $"RF   RX {Reading(snapshot.RadioRxDbm)}   TX {Reading(snapshot.RadioTxDbm)}";
+    }
+
     internal BenchDiagnostics Diagnostics => BenchDiagnostics.Read(Snapshot, clock, configuration?.TelemetryFreshnessMs ?? 1000);
 
     /// <summary>

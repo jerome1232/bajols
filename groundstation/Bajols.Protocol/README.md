@@ -8,7 +8,7 @@ The contract is in [the BCP draft](../../protocol/BCP_V1_DRAFT.md), with shared
 
 - `FrameCodec`: raw envelope serialization, little-endian fields, COBS and
   CRC-16/CCITT-FALSE. Accepts unknown message types as raw frames, never actions.
-- `BcpCodec`: typed payloads for all 21 assigned messages; checks direction, exact
+- `BcpCodec`: typed payloads for 21 vehicle messages and the [shore RSSI report](../../firmware/radio/README.md#signal-strength); checks direction, exact
   lengths, effort ranges, buoyancy targets, boolean representation and telemetry
   count/duplicates. Unknown message types are rejected here.
 - `BcpStreamDecoder`: feed receive bytes through `Push`, consume each result

@@ -210,3 +210,6 @@ public sealed record PhotoChunk(uint Id, ushort Offset, byte State, ReadOnlyMemo
     /// <summary>Fits the entire encoded reply in two RF slots.</summary>
     public const int MaxBytes = 84;
 }
+
+/// <summary>Shore-local RSSI magnitudes in dBm. Zero means no new measurement for that receiver.</summary>
+public sealed record RadioSignal(byte Shore, byte Buoy) : BcpMessage(MessageType.RadioSignal);

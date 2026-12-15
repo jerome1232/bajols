@@ -137,6 +137,13 @@ range. Antenna placement above water and buoy motion matter more than a vendor's
 best-case range figure. Operating region and permitted RF configuration remain
 to be confirmed before deployment.
 
+## Check both radio directions
+
+Use the [RX and TX readings](../../firmware/radio/README.md#signal-strength)
+in the dashboard header. Record both readings alongside packet loss and
+latency during range checks. A strong signal in one direction gives no
+guarantee about the other direction or the wired segment.
+
 ## Radio packet size and bridge firmware
 
 The module has a **66-byte FIFO**. The common

@@ -118,7 +118,9 @@ public enum MessageType : byte
     /// <summary>Pull the next JPEG fragment or repeat the previous request.</summary>
     PhotoRequest = 0x34,
     /// <summary>One bounded response from the camera FIFO.</summary>
-    PhotoChunk = 0x35
+    PhotoChunk = 0x35,
+    /// <summary>Shore adapter to desktop only. Outside vehicle session sequencing.</summary>
+    RadioSignal = 0xf0
 }
 
 /// <summary>
