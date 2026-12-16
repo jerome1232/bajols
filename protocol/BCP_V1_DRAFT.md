@@ -490,6 +490,11 @@ estimated and sensor-fault conditions; bit positions are defined in section 12.
 | `0x0C` | Clockwise yaw from onboard IMU initialization | centidegrees |
 | `0x0D` | Bench diagnostics (optional, read-only) | bitmask |
 
+The table defines the wire vocabulary. A vehicle advertises its implemented
+subset in the telemetry mask. For example, the [Mega bench profile](../Documentation/Sensor_notes/README.md#mega-bench-telemetry-slots)
+sends charge used and water temperature while omitting energy used and
+absolute pressure. Consumers identify records by ID regardless of order.
+
 Bench diagnostics uses the following bit indices. Set bits indicate the named
 conditions. An absent, invalid or stale record means unknown. Sensor flags
 describe samples already acquired by the vehicle. The record grants no control

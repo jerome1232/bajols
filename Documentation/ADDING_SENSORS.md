@@ -73,7 +73,7 @@ Trace `Step(now)` through these stages.
 2. Start a D2 conversion with `0x5A`. Return to the vehicle scheduler while
    it runs. After at least 20 ms, read the three ADC bytes.
 3. Apply first and second order compensation from the
-   [30BA datasheet](https://discuss.bluerobotics.com/uploads/short-url/m8bADFTsQQTkJml6GdMJyKCBkT7.pdf).
+   [30BA datasheet](../datasheets/ms5837-30ba.pdf).
    Use 64-bit intermediates for the squared temperature difference. Convert
    hundredths of a degree to millidegrees by multiplying by ten.
 4. Save the conversion start time as a conservative timestamp. A failed

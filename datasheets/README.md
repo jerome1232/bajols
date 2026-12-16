@@ -25,6 +25,23 @@ For mechanical fit, see the [printable trays](../hardware/electronics-frame/READ
 | L298N motor driver module | [L298 family datasheet](l298.pdf) | [STMicroelectronics](https://www.st.com/resource/en/datasheet/l298.pdf) |
 | GY-9250 attitude breakout | [MPU-9250 product specification](mpu-9250.pdf) · [MPU-6500 product specification](mpu-6500.pdf) · [AK8963 magnetometer datasheet](ak8963.pdf) | [SparkFun TDK mirror](https://cdn.sparkfun.com/assets/2/b/f/4/d/PS-MPU-9250A-01-v1.1.pdf) · [SnapEDA TDK mirror](https://s3.amazonaws.com/snapeda/datasheet/MPU-6500_TDK_InvenSense.pdf) · [DigiKey AKM mirror](https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/4444/AK8963.pdf) |
 
+## Water sensor and cameras
+
+| Hardware | Local PDF | Source |
+| --- | --- | --- |
+| GY-MS5837-30BA | [TE MS5837-30BA sensor datasheet](ms5837-30ba.pdf) | [TE product page](https://www.te.com/en/product-CAT-BLPS0017.html) · [Blue Robotics forum PDF mirror](https://discuss.bluerobotics.com/uploads/short-url/m8bADFTsQQTkJml6GdMJyKCBkT7.pdf) |
+| Adafruit #397 | [TTL Serial Camera guide](adafruit-ttl-serial-camera.pdf) · [VC0706 UART commands](vc0706-protocol.pdf) | [Adafruit guide](https://learn.adafruit.com/ttl-serial-camera.pdf) · [Adafruit-hosted protocol](https://cdn-shop.adafruit.com/datasheets/VC0706protocol.pdf) |
+| ArduCAM Mini 2MP Plus (B0067) | [OV2640 module pinout and dimensions, rev. 2.1](arducam-b0067.pdf) | [ArduCAM module](https://www.arducam.com/arducam-2mp-spi-camera-b0067-arduino.html) · [UCTRONICS PDF](https://www.uctronics.com/download/B0067.pdf) |
+
+- **MS5837-30BA** — See pages 7–8 for compensation, page 9 for D2
+  commands and page 12 for CRC-4. The sensor datasheet does not establish
+  the GY board’s regulator or level shifting. Check the
+  [breakout wiring notes](../Documentation/Sensor_notes/README.md#depth-and-pressure).
+- **Cameras** — See page 11 of the Adafruit guide for its voltage divider
+  and pages 7–9 of the protocol for frame-buffer commands. The vendor
+  examples use different boards. Follow the [Mega camera pin tables](../Documentation/DIVE_CAMERA.md#connect-one-vehicle-camera)
+  for Serial2 or SPI and I²C.
+
 ## FlatSub wiring drawing
 
 Additional hardware identified in the [FlatSub wiring drawing](../Documentation/Wiring/FlatSub-Wiring_bb.png).
@@ -39,9 +56,6 @@ The Mega, L298N and servo references are listed above.
 
 - **DFRobot SEN0599 sonar.** DFRobot publishes the specifications, pinout
   and UART reference on its [SEN0599 wiki](https://wiki.dfrobot.com/sen0599/).
-- **GY-MS5837-30BA selected depth module.** See the [TE sensor specifications](https://www.te.com/en/product-CAT-BLPS0017.html)
-  and [integration notes](../Documentation/Sensor_notes/README.md#depth-and-pressure).
-  The breakout schematic remains unverified.
 - **XGZP040 analog alternative.** The firmware documentation gives the module
   marking and pressure range. The exact sensor and amplifier revision are
   unconfirmed. See the [module listing](https://domoticx.net/webshop/lucht-waterdruk-sensor-tot-04-bar-40-kpa-6-psi-module-xgzp040/).

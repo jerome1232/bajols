@@ -40,7 +40,9 @@ default to ArduCAM, so include `--camera vc0706` for Adafruit #397.
 
 Use Serial2 at the factory 38400 baud, 8N1. Serial1 remains available for
 the tether and Serial3 for the sonar. With power disconnected, wire by
-signal using [Adafruit’s guide](https://learn.adafruit.com/ttl-serial-camera).
+signal using [Adafruit’s guide](../datasheets/adafruit-ttl-serial-camera.pdf).
+The [VC0706 command reference](../datasheets/vc0706-protocol.pdf) describes
+the serial transactions used by the [driver](../firmware/vehicle/src/telemetry/vc0706.h).
 
 | Camera signal | Mega 2560 |
 | --- | --- |
@@ -67,7 +69,9 @@ the JPEG interface on the [Adafruit #397](https://www.adafruit.com/product/397).
 
 ### ArduCAM Mini 2MP Plus (default)
 
-Use the **ArduCAM Mini 2MP Plus with OV2640 and onboard FIFO**. A bare
+Use the **ArduCAM Mini 2MP Plus with OV2640 and onboard FIFO**.
+Check the [B0067 pin definitions and dimensions](../datasheets/arducam-b0067.pdf)
+against your board. A bare
 parallel OV2640 module lacks the SPI controller used here. Connect to the
 vehicle Mega, separate from the shore and buoy radios.
 

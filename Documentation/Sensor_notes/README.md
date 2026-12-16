@@ -20,12 +20,38 @@ record `0x05`. BCP record `0x0C` carries relative yaw from the gyro.
 
 To extend this map, follow the [water temperature example](../ADDING_SENSORS.md).
 
+## Mega bench telemetry slots
+
+The [shared profile](../../firmware/mega-bench.flags) builds a snapshot every
+200 ms. The table follows the order in [Acquire](../../firmware/vehicle/src/bcpVehicle.cpp)
+when all 11 records are present. Match readings by **BCP ID** in client code.
+Removing an optional driver can shift later records.
+
+| Slot | ID | Reading | Source | Wire unit |
+| ---: | --- | --- | --- | --- |
+| 0 | `0x01` | Depth | Reserved, unavailable in this profile | mm |
+| 1 | `0x03` | Supply voltage | INA228 | mV |
+| 2 | `0x05` | Magnetic heading | AK8963 when detected | 0.01° |
+| 3 | `0x06` | Pitch | MPU | 0.01° |
+| 4 | `0x0C` | Relative yaw | MPU gyro | 0.01° |
+| 5 | `0x07` | Roll | MPU | 0.01° |
+| 6 | `0x09` | Battery current | INA228, positive on discharge | mA |
+| 7 | `0x0A` | Net charge used | INA228 | mAh |
+| 8 | `0x08` | Water temperature | MS5837-30BA | 0.001 °C |
+| 9 | `0x04` | Propulsion speed | Estimated from applied PWM | RPM |
+| 10 | `0x0D` | Bench diagnostics | Runtime, when available | Bitmask |
+
+The [BCP measurement table](../../protocol/BCP_V1_DRAFT.md#84-telemetry)
+also defines absolute pressure and battery energy. This build sends neither.
+Temperature occupies the former energy slot. Sonar and camera traffic use
+separate messages.
+
 ## Depth and pressure
 
 The selected module is the [Teyleten Robot GY-MS5837-30BA](https://www.amazon.com/dp/B0CYLJQPMJ)
 ([ASIN cross-reference](https://www.ubuy.com.jm/product/LUCNCPUA0-gy-ms5837-30ba-high-precision-gas-liquid-waterproof-pressure-sensor-module-i2c)).
 Confirm the 30BA marking on arrival. The [TE sensor](https://www.te.com/en/product-CAT-BLPS0017.html)
-measures absolute pressure and temperature. The [sensor datasheet](https://discuss.bluerobotics.com/uploads/short-url/m8bADFTsQQTkJml6GdMJyKCBkT7.pdf)
+measures absolute pressure and temperature. The [sensor datasheet](../../datasheets/ms5837-30ba.pdf)
 specifies the seven-bit I²C address `0x76`.
 
 **Before wiring**, verify the actual breakout pinout, regulator, pull-ups
@@ -45,7 +71,22 @@ Check the dashboard against a reference thermometer in the installed housing
 after thermal settling. A missing sensor or invalid conversion shows `— °C`.
 Physical operation remains unverified.
 
-Depth integration is pending. To add it later,
+### Check temperature on the bench
+
+1. Leave actuator power disconnected. Verify the breakout wiring above
+   with power off, then connect the [USB bench build](../../firmware/BUILD_AND_PROVISION.md#mega-compile-and-upload-with-actuator-writes).
+2. Check **Water** in the dashboard. A live hardware reading has no
+   `SIM` suffix. Compare it with a reference thermometer after both
+   stabilize. Record the difference and the test conditions.
+3. To check the missing-device path, power down before disconnecting the
+   module. Restart and reconnect. Expect **Water — °C** while other
+   instruments continue reporting. Restore the module with power off
+   and check that readings return after restart.
+4. If temperature stays unavailable, check the compiled flag, address
+   `0x76`, common ground and logic levels. The driver retries initialization
+   after a one-second pause on communication or calibration failure.
+
+### Remaining depth work
 
 - Interleave pressure and temperature conversions in the same driver.
   Apply the 30BA pressure compensation equations.

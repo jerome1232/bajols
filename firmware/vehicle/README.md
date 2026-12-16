@@ -31,6 +31,7 @@ and connect through the shore ESP32’s USB serial port.
 | `BAJOLS_BCP_ENABLE_BENCH_CONTROL` | Mega-only dry bench control for propulsion and control surfaces. Requires writable identity storage and physical switches. |
 | `BAJOLS_MPU6500_ADDRESS` | Enables MPU attitude. Choose either this driver or demo telemetry. |
 | `BAJOLS_MPU_USB_CALIBRATION` | Enables USB maintenance and stored corrections on a writable Mega with the MPU driver. Incompatible with Serial1. |
+| `BAJOLS_MS5837_30BA` | Read compensated temperature over I²C at `0x76`. Enabled in the shared Mega bench profile. [Sensor checks](../../Documentation/Sensor_notes/README.md#depth-and-pressure) |
 | `BAJOLS_CAMERA_CS` | Mega bench SPI chip-select pin. Use the [camera build helper](../../Documentation/DIVE_CAMERA.md) for the correct driver. |
 | `BAJOLS_CAMERA_VC0706` | Adafruit #397 on Mega Serial2 at 38400 baud. Select with `--camera vc0706` instead of defining a camera CS pin. |
 | `BAJOLS_BCP_USE_SERIAL1` | Mega-only BCP over Serial1 (D18 TX, D19 RX) for the RS-422 tether. See the [tether build guide](../BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether). |
@@ -223,7 +224,7 @@ readings carry `SensorFault` and unknown age.
   address `0x41` and publishes signed battery current in mA and load-side
   voltage in mV. A missing sensor or saturated shunt reports unavailable
   current. [INA219 bench wiring](../../Documentation/Wiring/MEGA_ACTUATORS.md#ina219-battery-monitor)
-- **INA228 alternative.** Set `BAJOLS_INA228_SHUNT_UOHM` to the module’s onboard
+- **INA228 (shared bench profile).** Set `BAJOLS_INA228_SHUNT_UOHM` to the module’s onboard
   shunt resistance in microohms (1–2499). Use the board's default I²C pins and set
   `BAJOLS_INA228_ADDRESS` if the strapped address differs from `0x40`. Wire
   the module’s IN+ terminal to the switched pack side and IN− to the load

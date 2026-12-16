@@ -299,7 +299,14 @@ Match the EEPROM base to the manifest. USB calibration reserves bytes
 2048–4095, so the 192-byte identity journal must start at or below 1856.
 If an existing journal overlaps that range, omit the calibration flag and
 keep the provisioned base. The tagged bench build assumes base zero.
-The INA228 example assumes a 1 mΩ onboard shunt and a monitor strapped to `0x41`.
+
+The shared profile enables `BAJOLS_MS5837_30BA` for [water temperature](../Documentation/Sensor_notes/README.md#depth-and-pressure)
+at `0x76`. The USB and Serial1 camera builds inherit this flag. Remove it
+from a local flags file to omit the sensor. Leaving the flag enabled with
+the module disconnected produces an unavailable temperature reading.
+USB MPU calibration does not calibrate the MS5837.
+
+The INA228 configuration assumes a 1 mΩ onboard shunt and a monitor strapped to `0x41`.
 Set `BAJOLS_INA228_SHUNT_UOHM` to the module’s actual onboard shunt resistance in microohms.
 Omit both INA228 flags to use simulated battery telemetry on the bench. See the
 [INA228 wiring guide](../Documentation/Wiring/BATTERY_MONITOR.md).
@@ -498,7 +505,8 @@ emergency. For the Mega bench build, follow the arming sequence above. Board res
   emergency latch, then qualify neutral input before arming.
 - **No instrument values:** check the compiled profile and open **Vehicle diagnostics**
   on the bench build. A configured but missing monitor reports unavailable.
-  The shared bench flags do not enable a depth sensor.
+  The shared bench profile reads MS5837 temperature only. A blank depth
+  gauge is expected even when the temperature reading is valid.
 - **Dump/image rejected:** verify exact sizes and use the matching platform tool.
   An occupied target requires service review, not erase-all or a force option.
 - **NVS encoder import fails:** run preparation and verification in the same pinned

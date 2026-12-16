@@ -23,6 +23,20 @@ Each reading changes to a dash after one second without a sample. The
 readout appears after the first radio report and clears on disconnect.
 Direct USB and simulator sessions have no RF readings.
 
+### Water temperature and battery usage
+
+The [Mega bench profile](../Documentation/Sensor_notes/README.md#mega-bench-telemetry-slots)
+shows **Water** in °C above estimated RPM. A dash means the sample is
+missing, stale or invalid. Check the [MS5837 wiring and build flag](../Documentation/Sensor_notes/README.md#depth-and-pressure).
+The temperature reading works independently of the depth gauge. This
+profile does not yet derive depth from pressure.
+
+The opposite side shows voltage, current and **mAh used** since the INA228
+counter started. The display omits Wh. See the [battery guide](../Documentation/Wiring/BATTERY_MONITOR.md#charge-used-and-estimated-remaining)
+to estimate remaining charge. In the simulator, expect **Water 18.25 °C SIM**
+and dashes for current and charge. The simulator provides voltage only for
+the battery.
+
 ### Dive camera
 
 Select **Camera** to preview still photos. The default is 320 × 240 with
@@ -184,9 +198,8 @@ themes use system monospace text, square panels, and a pixelated attitude
 display with scanlines. The app restores your selected theme on startup and
 defaults to **Modern**.
 
-Telemetry and vehicle status overlay the 3D scene; there is no separate top row
-of sensor cards or standalone status panel. Supply voltage and propulsion RPM are
-compact values with units, above and to either side of the submarine. The heading
+Telemetry and vehicle status overlay the 3D scene. Battery readings appear
+on the left, and water temperature and propulsion RPM on the right. The heading
 readout sits below-left: a prominent 16-point compass direction (including NNW),
 with smaller degrees and simulation/estimate provenance underneath. Pitch remains
 below the view. When magnetic heading is missing or stale, the readout shows
