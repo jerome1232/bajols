@@ -38,8 +38,11 @@ Check the source and scan sequence when diagnosing a disappearing marker.
 
 - **Photos** travel in the vehicle session. When the Mega advertises camera
   support, the station requests JPEG fragments even with the preview closed.
-  Follow [benchCamera.cpp](../firmware/vehicle/src/telemetry/benchCamera.cpp)
-  for FIFO reads and [DiveCamera.cs](../groundstation/Bajols.Communication/DiveCamera.cs)
+  For Adafruit #397, [serialCamera.cpp](../firmware/vehicle/src/telemetry/serialCamera.cpp)
+  opens Serial2 and [vc0706.h](../firmware/vehicle/src/telemetry/vc0706.h)
+  advances the capture one command at a time. For ArduCAM,
+  [benchCamera.cpp](../firmware/vehicle/src/telemetry/benchCamera.cpp) reads the FIFO.
+  Both feed [DiveCamera.cs](../groundstation/Bajols.Communication/DiveCamera.cs)
   for retries, assembly and saving. Try the [simulator test card](DIVE_CAMERA.md#try-it-without-a-camera)
   to check recording without a board.
 - **RF readings** originate at the [radio bridges](../firmware/radio/README.md#signal-strength).

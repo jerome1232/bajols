@@ -71,9 +71,18 @@ arduino-cli upload --fqbn "$FQBN" --port "$PORT" --input-dir "$UPLOAD_DIR" "$SKE
 
 ### Optional Mega camera
 
-The [camera build helper](../Documentation/DIVE_CAMERA.md#build-from-the-bundled-driver)
-compiles USB or Serial1 bench firmware from the bundled ArduCAM source ZIP.
-The standard tagged builds omit the camera.
+The standard tagged builds omit the camera. Use the
+[camera build helper](../Documentation/DIVE_CAMERA.md#build-the-camera-firmware)
+to select one driver for the Mega bench profile.
+
+| Camera | Helper option | Driver source |
+| --- | --- | --- |
+| Adafruit #397 on Serial2 | `--camera vc0706` | Built into the vehicle firmware |
+| ArduCAM Mini 2MP Plus on SPI and I²C | `--camera arducam` (default) | Bundled ZIP |
+
+Add `--serial1` for the tether. This changes the BCP connection and disables
+USB calibration. The camera stays on its own pins. Use the helper’s output
+directory when uploading so the standard build does not replace your selection.
 
 ## Storage and safety boundary
 

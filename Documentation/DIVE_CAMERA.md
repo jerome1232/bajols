@@ -31,6 +31,11 @@ receipt. Transmission adds delay before a picture appears.
 
 ## Connect one vehicle camera
 
+Choose one driver when building the Mega firmware. Both use the same
+ground station controls and BCP messages. The standard Mega build omits
+both drivers. The [build commands](#build-the-camera-firmware) below
+default to ArduCAM, so include `--camera vc0706` for Adafruit #397.
+
 ### Adafruit #397 (VC0706)
 
 Use Serial2 at the factory 38400 baud, 8N1. Serial1 remains available for
@@ -48,11 +53,17 @@ signal using [Adafruit’s guide](https://learn.adafruit.com/ttl-serial-camera).
 Connect D16 through 10 kΩ to camera RX and another 10 kΩ from camera RX
 to ground. Never drive camera RX directly from the Mega’s 5 V output.
 
-This build advertises the camera even when unplugged. The first request
-starts communication. If capture fails, check power, TX/RX direction and
-baud rate. Start with 320 × 240 every five seconds over USB, verify that
-successive images change, then try the other sizes and the tether.
-The driver leaves the captured frame frozen until the next request.
+```text
+Mega D16 (TX2) ── 10 kΩ ──┬── Camera RX
+                          └── 10 kΩ ── GND
+Mega D17 (RX2) ────────────── Camera TX
+```
+
+The VC0706 build advertises camera support even when unplugged.
+Communication starts with the first photo request. The driver resumes
+capture, sets the size, waits 250 ms and freezes a frame for reading.
+It leaves the frame frozen until the next request. BAJOLS uses only
+the JPEG interface on the [Adafruit #397](https://www.adafruit.com/product/397).
 
 ### ArduCAM Mini 2MP Plus (default)
 
@@ -99,10 +110,50 @@ to your hardware using `--flags path/to/local-usb.flags` if the
 into a temporary directory. Serial1 omits USB calibration and stored corrections.
 The normal builds remain camera-free.
 
-Follow the [Mega bench procedure](../firmware/BUILD_AND_PROVISION.md#mega-compile-and-upload-with-actuator-writes)
-using the chosen output directory. For RF tests, rebuild [both bridges](../firmware/radio/README.md#build).
+### Upload the selected build
+
+Follow the [Mega bench prerequisites](../firmware/BUILD_AND_PROVISION.md#mega-compile-and-upload-with-actuator-writes).
+Use a provisioned Mega with the propeller removed and actuator power
+disconnected. Set `MEGA_PORT` to its USB serial port. Skip the standard
+compile command because the helper already compiled the camera firmware.
+
+For the Adafruit USB build, run the following from the repository root.
+For any other build, replace `build/vc0706-usb` with the directory you
+passed to `--output`.
+
+```sh
+arduino-cli upload --fqbn arduino:avr:mega --port "$MEGA_PORT" \
+  --input-dir build/vc0706-usb firmware/vehicle
+```
+
+For RF tests, use [bridges with photo support](../firmware/radio/README.md#still-photos).
+Switching camera drivers requires no changes to those bridges.
 Leave actuator power disconnected during initial link checks. Verify picture
 age and status freshness under load before increasing resolution or frequency.
+
+## Verify the Adafruit camera on the bench
+
+1. Start with the VC0706 USB build and actuator power disconnected.
+   Connect the ground station to the Mega at **115200 baud**. The separate
+   camera connection stays at **38400 baud**.
+2. Open **Camera** and use 320 × 240 at five seconds. Move an object in
+   front of the lens. Check that the photo number advances, the image
+   changes and the receipt age resets with each completed frame.
+3. Try 160 × 120 and 640 × 480. Select **Apply** after each change.
+   Record two photos, stop recording and open the saved JPEGs.
+4. For tether testing, upload the VC0706 build with `--serial1`.
+   Leave the camera on Serial2 and repeat the checks over the link.
+
+| Symptom | What to check |
+| --- | --- |
+| No camera capability | Confirm the uploaded build came from the VC0706 output directory. Reconnect after uploading. |
+| Capture failed over USB | Check 5 V, common ground, TX/RX direction, the divider and the camera’s factory baud rate. Try 160 × 120 to rule out an oversized frame. |
+| Old photo remains visible | Check the receipt age and status. The preview retains the last completed JPEG after a failure. |
+| USB works but tether times out | Check the Serial1 build, vehicle status freshness and bridge traffic. Try smaller photos. |
+
+The [native tests](../firmware/tests/bcp/vc0706_tests.cpp) use a simulated
+serial port. Run `python3 firmware/tests/bcp/run_native_tests.py` from the
+repository root. Physical VC0706 capture and timing remain unverified.
 
 ## Throughput and failure handling
 

@@ -8,5 +8,6 @@ The archive retains the library's LGPL 2.1 text as `LICENSE.txt` and the
 repository's MIT notice as `LICENSE-repository`. See `BAJOLS.txt` inside
 the ZIP for the revision and configuration change.
 
-[Camera build instructions](../../Documentation/DIVE_CAMERA.md#build-from-the-bundled-driver)
-use an isolated temporary copy. No global Arduino library configuration is needed.
+The [camera build helper](../../Documentation/DIVE_CAMERA.md#build-the-camera-firmware)
+extracts a temporary copy for ArduCAM builds. The Adafruit #397 build
+(`--camera vc0706`) skips this archive. Neither requires a global camera library.

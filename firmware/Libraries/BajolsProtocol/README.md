@@ -112,7 +112,9 @@ bit 5. On session confirmation the manager resets the source and its photo
 request sequence. If `Read` returns false while capture is pending, the
 manager sends no chunk. The station retries with a new packet sequence and
 the same photo ID and offset. See the [fragment contract](../../../protocol/BCP_V1_DRAFT.md#17-still-photographs)
-and [Mega implementation](../../vehicle/src/telemetry/benchCamera.cpp).
+and the Mega implementations for [ArduCAM](../../vehicle/src/telemetry/benchCamera.cpp)
+and [VC0706](../../vehicle/src/telemetry/vc0706.h). The VC0706 can prefetch
+the next fragment while retaining the previous reply for retries.
 
 ## Bounded serial endpoint
 

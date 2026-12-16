@@ -909,10 +909,10 @@ The two messages carry no movement authority and cannot refresh a control lease.
 | `PHOTO_CHUNK` | Same ID and offset, state u8, then 1–84 bytes for more (0) or final (1), zero bytes for failure (2) |
 
 The station initiates a shot with a strictly increasing ID and offset zero.
-The camera can defer its first response during setup and capture. The station
+The camera can defer a response during capture or a fragment read. The station
 repeats the same request with a fresh packet sequence after 200 ms, up to
 20 attempts for offset zero and six at later offsets. A repeat of the last
-offset returns cached bytes without advancing the FIFO. Each accepted reply
+offset returns cached bytes without consuming another fragment. Each accepted reply
 must match the outstanding ID and offset. The next offset advances by the
 received data length. No transfer can exceed 65,535 bytes. Wrong sessions,
 stale sequences, duplicate chunks and out-of-order offsets cannot advance

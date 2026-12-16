@@ -25,7 +25,11 @@ Direct USB and simulator sessions have no RF readings.
 
 ### Dive camera
 
-Select **Camera** to preview a JPEG every five seconds at 320 × 240 by default.
+Select **Camera** to preview still photos. The default is 320 × 240 with
+a five-second target interval. Both Adafruit #397 and ArduCAM use the
+same controls. Select the driver when building the Mega firmware.
+With the Adafruit build, check that the photo number advances to confirm
+the camera is responding.
 Change resolution or interval and select **Apply**. **Record dive** saves new
 photos until stopped or disconnected. Use the simulator for a numbered test
 card. See [camera setup and recording](../Documentation/DIVE_CAMERA.md).

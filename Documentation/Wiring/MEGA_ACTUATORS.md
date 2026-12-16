@@ -10,6 +10,12 @@ The PWM shield and battery monitor share D20/D21 with the MPU. Serial1 carries
 BCP only in the [tether profile](../../firmware/BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether).
 Serial3 remains dedicated to the front sonar in either actuator build.
 
+The optional [Adafruit #397](../DIVE_CAMERA.md#adafruit-397-vc0706) uses
+Serial2 in both USB and tether builds. Connect camera TX to D17 (RX2).
+Route D16 (TX2) through the documented voltage divider to camera RX.
+The alternative [ArduCAM](../DIVE_CAMERA.md#arducam-mini-2mp-plus-default)
+uses D50–D53 and shares D20/D21 with the sensors.
+
 ## Output assignments
 
 | Source | Destination | Signal |

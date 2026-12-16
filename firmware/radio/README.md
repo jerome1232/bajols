@@ -75,8 +75,11 @@ the USB bench flags, remove `BAJOLS_MPU_USB_CALIBRATION` when selecting Serial1.
 
 ## Still photos
 
-The [camera option](../../Documentation/DIVE_CAMERA.md) uses the same BCP
-link. A request fits one RF slot and a full reply uses two. A nonempty queue
+Both [camera options](../../Documentation/DIVE_CAMERA.md#build-the-camera-firmware)
+send JPEG fragments over the existing BCP link. Switching between ArduCAM
+and Adafruit #397 only changes the Mega build and camera wiring. Keep
+`--serial1` on the Mega for tether operation. The VC0706 uses Serial2 locally.
+A request fits one RF slot and a full reply uses two. A nonempty queue
 rejects arriving photo traffic. The station retries missing replies.
 
 ## Signal strength
