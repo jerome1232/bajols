@@ -6,6 +6,7 @@ struct Calibration {
   int16_t mount[4];
   // Applied only to the tilt-compensated magnetic bearing.
   int16_t reverse, bow_degrees;
+  int16_t magnetic_axes;
 };
 struct Slot {
   uint8_t version, sensor;
@@ -13,7 +14,7 @@ struct Slot {
   Calibration values;
   uint16_t crc;
 };
-static_assert(sizeof(Slot) == 42, "Unexpected AVR calibration layout");
+static_assert(sizeof(Slot) == 44, "Unexpected AVR calibration layout");
 constexpr int kFirstSlot = 3968;
 Calibration correction = {};
 uint8_t sensor = 0;
@@ -35,6 +36,7 @@ bool Plausible(const Calibration& c) {
   }
   if ((c.reverse != 0 && c.reverse != 1) || c.bow_degrees < 0 || c.bow_degrees >= 360)
     return false;
+  if (c.magnetic_axes < 0 || c.magnetic_axes >= 48) return false;
   float length = 0;
   for (int16_t n : c.mount) length += float(n) * n;
   return length == 0 || (length > 1.0735e9f && length < 1.0739e9f);
@@ -51,6 +53,17 @@ Vector RotateToHull(Vector v) {
           v.z + w * t.z + x * t.y - y * t.x};
 }
 
+// Match ImuCalibration.MapField. Bits 0..2 negate the output axes.
+Vector MapField(Vector v) {
+  const byte code = correction.magnetic_axes;
+  const float input[] = {v.x, v.y, v.z};
+  const byte first = code / 16;
+  const byte second = (code & 8) ? (first == 2 ? 1 : 2) : (first == 0 ? 1 : 0);
+  return {(code & 1) ? -input[first] : input[first],
+          (code & 2) ? -input[second] : input[second],
+          (code & 4) ? -input[3 - first - second] : input[3 - first - second]};
+}
+
 // Match the sensor type before comparing sequence numbers. The signed
 // difference handles wraparound between consecutive saves in the two slots.
 // An older record retains its original CRC coverage until a new save.
@@ -64,15 +77,16 @@ void SelectCalibration(uint8_t id) {
     Slot s;
     EEPROM.get(address, s);
     // Older slots have their CRC immediately after the last stored field.
-    if (s.version == 1 || s.version == 2) {
+    if (s.version >= 1 && s.version <= 3) {
       const size_t size = s.version == 1 ? offsetof(Calibration, mount)
-                                         : offsetof(Calibration, reverse);
+                        : s.version == 2 ? offsetof(Calibration, reverse)
+                                         : offsetof(Calibration, magnetic_axes);
       auto bytes = reinterpret_cast<byte*>(&s.values);
       uint16_t stored;
       memcpy(&stored, bytes + size, sizeof(stored));
       if (stored != Checksum(&s, offsetof(Slot, values) + size)) continue;
       memset(bytes + size, 0, sizeof(s.values) - size);
-    } else if (s.version != 3 || s.crc != Checksum(&s, offsetof(Slot, crc))) {
+    } else if (s.version != 4 || s.crc != Checksum(&s, offsetof(Slot, crc))) {
       continue;
     }
     if (s.sensor == sensor && Plausible(s.values) &&
@@ -88,7 +102,7 @@ bool StoreCalibration(const Calibration& values) {
   if (!Plausible(values)) return false;
   if (!memcmp(&values, &correction, sizeof(values))) return true;
   const int address = active_slot == kFirstSlot ? kFirstSlot + 64 : kFirstSlot;
-  Slot s = {3, sensor, uint16_t(sequence + 1), values, 0};
+  Slot s = {4, sensor, uint16_t(sequence + 1), values, 0};
   s.crc = Checksum(&s, offsetof(Slot, crc));
   // Invalidate first and commit last. Keep the previous slot on interrupted writes.
   EEPROM.update(address, 0);

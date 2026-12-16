@@ -220,6 +220,7 @@ def main():
             common += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer",
                        "-fno-pie", "-no-pie"]
         suites = [
+            ("mahony_tests", []),
             ("record_storage_tests", ["BajolsProtocol.cpp", "BajolsStorage.cpp", "BajolsRecordStorage.cpp"]),
             ("codec_tests", ["BajolsProtocol.cpp"]),
             ("session_tests", ["BajolsProtocol.cpp", "BajolsSession.cpp"]),

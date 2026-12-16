@@ -4,7 +4,20 @@ Use an untagged Linux x86-64 Docker runner with outbound access for toolchain
 downloads. Pushes and merge requests select checks by changed paths. Run a
 pipeline manually to check all targets.
 
-To include Windows tests and installers, register a PowerShell runner tagged
+Branch pushes, merge requests and manual branch pipelines produce desktop
+downloads under **Build → Artifacts**. The Linux runner builds all four files.
+
+| Job | Downloads |
+| --- | --- |
+| `package-linux: [linux-x64]` | AMD64 DEB and x86-64 RPM |
+| `package-linux: [linux-arm64]` | ARM64 DEB |
+| `package-portable` | Self-contained Windows x64 EXE |
+
+Branch and merge request builds use `0.0.0-ci.<pipeline IID>` (Linux uses
+`0.0.0~ci.<pipeline IID>`). Only pushed version tags publish releases.
+
+For Windows tests and an additional Inno Setup installer artifact on tags,
+register a PowerShell runner tagged
 `windows` with the .NET 10 SDK and Inno Setup 6 in its default location.
 Set the project CI/CD variable `ENABLE_WINDOWS` to `true` once it is available.
 
@@ -17,8 +30,8 @@ The [check jobs](ci/checks.yml) and [publish jobs](ci/publish.yml) both read
 The tagged Serial1 image is a monitor. See [firmware artifacts](../firmware/BUILD_AND_PROVISION.md#upload-firmware-from-a-tagged-build)
 for the matching sketch and board. Neither job provisions a vehicle identity.
 
-Push a new tag such as `v1.2.3` or `v1.2.3-rc.1` to build installers and firmware.
-Download desktop packages from the package jobs. The firmware ZIP uses the
-Generic Package Registry and a GitLab Release link. Enable the registry and
+Push a new tag such as `v1.2.3` or `v1.2.3-rc.1` to publish all four
+desktop files and the firmware ZIP to the Generic Package Registry with
+download links on the GitLab Release. Enable the registry and
 ensure the tag creator can publish packages and releases. The release job
 expects a new release and fails if a release already exists for the tag.

@@ -7,13 +7,13 @@ namespace Bajols.GroundStation;
 /// Stages the Mega USB calibration locally. Command builds the save request.
 /// The firmware confirms persistence separately after EEPROM readback.
 /// </summary>
-internal sealed class ImuCalibration
+internal sealed partial class ImuCalibration
 {
-    // Keep the v3 word order in sync with telemetry/imuCalibration.h.
-    // Four XYZ triples (offset, scale delta, gyro bias, magnetic bias),
-    // then the XYZW mounting quaternion, reversal flag and bow offset.
-    private readonly short[] values = new short[18];
-    public const int PayloadBytes = 36;
+    // V4 adds magnetic axis mapping after the 18 legacy calibration words.
+    private readonly short[] values = new short[19];
+    public const int PayloadBytes = 38;
+    public int WireBytes { get; private set; } = PayloadBytes;
+    public int MagneticAxes => values[18];
     public bool Reverse => values[16] == 1;
     public int BowOffset => values[17];
 
@@ -28,6 +28,9 @@ internal sealed class ImuCalibration
     public double CorrectHeading(double degrees) =>
         ((Reverse ? -degrees : degrees) + BowOffset + 360) % 360;
 
+    public Vector3 HullField(Vector3 field) =>
+        Vector3.Transform(MapField(field - new Vector3(values[9], values[10], values[11]), MagneticAxes), Mount);
+
     // Mirror the onboard tilt compensation using the current gravity sample
     // and staged corrections. USB calibration samples are in mg and 0.1 µT.
     public double? MagneticHeading(Vector3 accel, Vector3 field)
@@ -38,7 +41,7 @@ internal sealed class ImuCalibration
             return null;
         }
         Vector3 up = Vector3.Normalize(gravity);
-        Vector3 mag = Vector3.Transform(field - new Vector3(values[9], values[10], values[11]), Mount);
+        Vector3 mag = HullField(field);
         float forward = mag.X - up.X * Vector3.Dot(up, mag);
         float left = up.Z * mag.Y - up.Y * mag.Z;
         if (forward * forward + left * left < 100)
@@ -62,20 +65,23 @@ internal sealed class ImuCalibration
     public void Load(string hex)
     {
         byte[] bytes = Convert.FromHexString(hex);
-        if (bytes.Length != PayloadBytes)
+        if (bytes.Length is not (36 or PayloadBytes))
         {
             throw new FormatException("Invalid calibration length.");
         }
 
-        for (int i = 0; i < values.Length; i++)
+        var incoming = new short[values.Length];
+        for (int i = 0; i < bytes.Length / 2; i++)
         {
-            values[i] = BinaryPrimitives.ReadInt16LittleEndian(bytes.AsSpan(i * 2));
+            incoming[i] = BinaryPrimitives.ReadInt16LittleEndian(bytes.AsSpan(i * 2));
         }
 
-        if (values[16] is < 0 or > 1 || BowOffset is < 0 or >= 360)
+        if (incoming[18] is < 0 or >= 48 || incoming[16] is < 0 or > 1 || incoming[17] is < 0 or >= 360)
         {
             throw new FormatException("Invalid compass alignment.");
         }
+        WireBytes = bytes.Length;
+        incoming.CopyTo(values, 0);
         Restart();
     }
 
@@ -87,6 +93,9 @@ internal sealed class ImuCalibration
         CompletedFaces = 0;
         Guidance = "";
         Cloud.Clear();
+        upSamples.Clear();
+        coveredFaces = 0;
+        Mapping = false;
         Level = false;
         Coverage = 0;
         Radius = 0;
@@ -94,13 +103,13 @@ internal sealed class ImuCalibration
 
     public string Command()
     {
-        byte[] bytes = new byte[PayloadBytes + 2];
-        for (int i = 0; i < values.Length; i++)
+        byte[] bytes = new byte[WireBytes + 2];
+        for (int i = 0; i < WireBytes / 2; i++)
         {
             BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(i * 2), values[i]);
         }
 
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(PayloadBytes), Checksum(bytes.AsSpan(0, PayloadBytes)));
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(WireBytes), Checksum(bytes.AsSpan(0, WireBytes)));
         return "S" + Convert.ToHexString(bytes);
     }
 
@@ -337,7 +346,8 @@ internal sealed class ImuCalibration
     public Vector2 CircleCenter { get; private set; }
     public float Radius { get; private set; }
     public bool Level { get; private set; }
-    public bool CanFinish => Level ? Cloud.Count >= MinimumLevelSamples && Coverage == Sectors : Cloud.Count >= 200;
+    public bool CanFinish => Level ? Cloud.Count >= MinimumLevelSamples && Coverage == Sectors :
+        Cloud.Count >= 200 && (!Mapping || coveredFaces == 63);
     public int MinimumSamples => Level ? MinimumLevelSamples : 200;
 
     private Quaternion Mount
@@ -349,7 +359,7 @@ internal sealed class ImuCalibration
         }
     }
 
-    private Vector3 HullAcceleration(Vector3 raw)
+    public Vector3 HullAcceleration(Vector3 raw)
     {
         for (int i = 0; i < 3; i++)
         {
@@ -443,8 +453,8 @@ internal sealed class ImuCalibration
         }
 
         var mount = Mount;
-        var old = Vector3.Transform(new Vector3(values[9], values[10], values[11]), mount);
-        var offset = Vector3.Transform(new Vector3(CircleCenter, old.Z), Quaternion.Conjugate(mount));
+        var old = Vector3.Transform(MapField(new Vector3(values[9], values[10], values[11]), MagneticAxes), mount);
+        var offset = UnmapField(Vector3.Transform(new Vector3(CircleCenter, old.Z), Quaternion.Conjugate(mount)), MagneticAxes);
         if (Vector3.Abs(offset) is { X: > 5000 } or { Y: > 5000 } or { Z: > 5000 })
         {
             return false;
@@ -487,7 +497,7 @@ internal sealed class ImuCalibration
 
         if (Level)
         {
-            field = Vector3.Transform(field, Mount);
+            field = Vector3.Transform(MapField(field, MagneticAxes), Mount);
         }
         minimum = Cloud.Count == 0 ? field : Vector3.Min(minimum, field);
         maximum = Cloud.Count == 0 ? field : Vector3.Max(maximum, field);
@@ -505,6 +515,10 @@ internal sealed class ImuCalibration
         if (Level)
         {
             return FinishLevel();
+        }
+        if (Mapping)
+        {
+            Guidance = "Insufficient 3D field coverage. Include turns about all three axes.";
         }
         Vector3 center = (maximum + minimum) / 2;
         if (Cloud.Count < 200)
@@ -537,6 +551,10 @@ internal sealed class ImuCalibration
             return false;
         }
 
+        if (Mapping && !FitAxes(center))
+        {
+            return false;
+        }
         for (int i = 0; i < 3; i++)
         {
             values[9 + i] = (short)Math.Round(center[i]);

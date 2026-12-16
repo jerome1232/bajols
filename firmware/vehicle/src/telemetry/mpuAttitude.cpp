@@ -7,7 +7,7 @@
 #include <EEPROM.h>
 #include <util/crc16.h>
 #endif
-#include <math.h>
+#include "mahony.h"
 
 namespace bajols {
 namespace vehicle {
@@ -26,15 +26,6 @@ constexpr uint16_t kBiasSamples = 200;
 constexpr float kRadiansPerGyroCount = PI / (180.0f * 131.0f);
 constexpr float kCentidegreesPerRadian = 18000.0f / PI;
 
-struct Vector {
-  float x, y, z;
-  float Length() const { return sqrtf(x * x + y * y + z * z); }
-};
-
-struct Quaternion {
-  float w, x, y, z;
-};
-
 constexpr Vector kMagBias = {BAJOLS_MPU_MAG_BIAS_UT};
 #ifdef BAJOLS_MPU_USB_CALIBRATION
 #include "imuCalibration.h"
@@ -47,7 +38,7 @@ Vector magnetic_field = {};
 uint32_t last_mag_sample = 0;
 bool mag_valid = false;
 
-Quaternion pose = {1, 0, 0, 0};
+Mahony filter;
 Vector bias = {};
 uint16_t bias_count = 0;
 uint32_t last_attempt = 0;
@@ -162,7 +153,7 @@ void StepCompass(uint32_t now) {
         magnetic_field.x -= correction.mag[0] * .1f;
         magnetic_field.y -= correction.mag[1] * .1f;
         magnetic_field.z -= correction.mag[2] * .1f;
-        magnetic_field = RotateToHull(magnetic_field);
+        magnetic_field = RotateToHull(MapField(magnetic_field));
       }
 #endif
       last_mag_sample = now;
@@ -173,50 +164,15 @@ void StepCompass(uint32_t now) {
 
 Vector Up() {
   if (!gyro_ready) return gravity_up;
-  return {2 * (pose.x * pose.z - pose.w * pose.y),
-          2 * (pose.y * pose.z + pose.w * pose.x),
-          1 - 2 * (pose.x * pose.x + pose.y * pose.y)};
+  return filter.Up();
 }
 
 void ResetReference() {
   bias_count = 0;
   bias = {};
+  filter = Mahony{};
   gyro_ready = false;
   gravity_ready = false;
-}
-
-void SetInitialTilt(const Vector& accel) {
-  const float roll = 0.5f * atan2f(accel.y, accel.z);
-  const float pitch = 0.5f * atan2f(-accel.x, hypotf(accel.y, accel.z));
-  pose = {cosf(roll) * cosf(pitch), sinf(roll) * cosf(pitch),
-          cosf(roll) * sinf(pitch), -sinf(roll) * sinf(pitch)};
-}
-
-void UpdatePose(Vector gyro, const Vector& accel, float accel_norm, float dt) {
-  gyro.x -= bias.x;
-  gyro.y -= bias.y;
-  gyro.z -= bias.z;
-  // Correct tilt with the measured up direction while acceleration is near 1 g.
-  if (fabsf(accel_norm - 1.0f) < 0.15f) {
-    const Vector up = Up();
-    const float gain = 2.0f / accel_norm;
-    gyro.x += gain * (accel.y * up.z - accel.z * up.y);
-    gyro.y += gain * (accel.z * up.x - accel.x * up.z);
-    gyro.z += gain * (accel.x * up.y - accel.y * up.x);
-  }
-
-  const Quaternion q = pose;
-  const float half_dt = 0.5f * dt;
-  pose = {q.w - half_dt * (q.x * gyro.x + q.y * gyro.y + q.z * gyro.z),
-          q.x + half_dt * (q.w * gyro.x + q.y * gyro.z - q.z * gyro.y),
-          q.y + half_dt * (q.w * gyro.y + q.z * gyro.x - q.x * gyro.z),
-          q.z + half_dt * (q.w * gyro.z + q.x * gyro.y - q.y * gyro.x)};
-  const float length = sqrtf(pose.w * pose.w + pose.x * pose.x +
-                             pose.y * pose.y + pose.z * pose.z);
-  pose.w /= length;
-  pose.x /= length;
-  pose.y /= length;
-  pose.z /= length;
 }
 
 bcp::TelemetryRecord AngleRecord(bcp::MeasurementId id, uint32_t now,
@@ -236,7 +192,7 @@ bcp::TelemetryRecord AngleRecord(bcp::MeasurementId id, uint32_t now,
 // first request selects maintenance during the startup window. EXIT resets
 // the attitude reference and returns the serial port to BCP.
 bool CalibrationMode(uint32_t now) {
-  static char line[80];
+  static char line[1 + 2 * (sizeof(Calibration) + 2) + 1];
   static byte length = 0;
   static uint8_t announced = 255;
   static bool finished = false;
@@ -410,35 +366,38 @@ void StepImuAttitude(uint32_t now) {
     bias.z += gyro.z;
     if (++bias_count == kBiasSamples) {
       bias = {bias.x / bias_count, bias.y / bias_count, bias.z / bias_count};
-      SetInitialTilt(accel);
+      filter.SetInitialTilt(accel);
+#ifdef BAJOLS_MPU_USB_CALIBRATION
+      filter.reverse = correction.reverse;
+#endif
+      if (mag_valid && last_mag_sample == now) filter.MagneticError(magnetic_field);
       gyro_ready = true;
     }
     return;
   }
-  UpdatePose(gyro, accel, accel_norm, elapsed * 0.001f);
+  const Vector rates = {gyro.x - bias.x, gyro.y - bias.y, gyro.z - bias.z};
+  const Vector* field = mag_valid && last_mag_sample == now ? &magnetic_field : nullptr;
+  filter.Update(rates, accel, accel_norm, field, elapsed * 0.001f);
 }
 
 bcp::TelemetryRecord ReadRelativeYaw(uint32_t now) {
-  const float yaw = -atan2f(2 * (pose.w * pose.z + pose.x * pose.y),
-                            1 - 2 * (pose.y * pose.y + pose.z * pose.z));
+  const float yaw = filter.Yaw();
   const int32_t angle = lroundf(yaw * kCentidegreesPerRadian);
   return AngleRecord(bcp::MeasurementId::kRelativeYaw, now, (angle + 36000L) % 36000L);
 }
 
 bcp::TelemetryRecord ReadMagneticHeading(uint32_t now) {
-  const Vector up = Up();
-  const Vector& mag = magnetic_field;
-  const float along_up = up.x * mag.x + up.y * mag.y + up.z * mag.z;
-  // Both horizontal components have the same projection scale, which
-  // cancels in atan2. Heading is undefined with the bow pointing straight up.
-  const float forward = mag.x - up.x * along_up;
-  const float left = up.z * mag.y - up.y * mag.z;
   const uint32_t mag_age = now - last_mag_sample;
-  if (!mag_valid || mag_age >= kMaxGapMs ||
-      forward * forward + left * left < 1.0f) {
+  float heading_rad;
+  if (!mag_valid || mag_age >= kMaxGapMs || (gyro_ready && !filter.referenced) ||
+      !Mahony::CompassHeading(Up(), magnetic_field, heading_rad)) {
     return {bcp::MeasurementId::kHeading, 8, bcp::kUnknownAgeMs, 0};
   }
-  const int32_t angle = lroundf(atan2f(left, forward) * kCentidegreesPerRadian);
+  if (gyro_ready) {
+    // AlignCompass applies the configured reversal at the telemetry boundary.
+    heading_rad = (filter.reverse ? -1 : 1) * (filter.Yaw() + filter.north);
+  }
+  const int32_t angle = lroundf(heading_rad * kCentidegreesPerRadian) % 36000L;
 #ifdef BAJOLS_MPU_USB_CALIBRATION
   const int32_t heading = AlignCompass(angle);
 #else

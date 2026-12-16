@@ -73,6 +73,25 @@ public sealed class DashboardTests
             sensors.Receive("IMU 113 0 0 1000 0 0 0 210 40 380");
             Assert.True(SensorButton("Full 3D").IsEnabled);
             Assert.False(SensorButton("Save to EEPROM").IsEnabled);
+            var markLevel = SensorButton("Mark level");
+            var clearLevel = SensorButton("Clear reference");
+            sensors.Receive("IMU 113 0 0 -1000 0 0 0 -150 -150 150");
+            Assert.False(markLevel.IsEnabled);
+            sensors.Receive("IMU 113 0 0 1000 0 0 0 -150 -150 150");
+            Assert.True(markLevel.IsEnabled);
+            markLevel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            sensors.Receive("IMU 113 -500 0 866 0 0 0 95 -150 135");
+            Assert.False(markLevel.IsEnabled);
+            Assert.True(clearLevel.IsEnabled);
+            var change = Assert.Single(sensors.GetVisualDescendants().OfType<TextBlock>(),
+                text => text.Text?.Contains("Change +90") == true);
+            Assert.False(SensorButton("Save to EEPROM").IsEnabled);
+            sensors.Receive("IMU 113 -500 0 866 0 0 0");
+            Assert.DoesNotContain("Change", change.Text);
+            sensors.Receive("IMU 113 0 0 1000 0 0 0 210 40 380");
+            clearLevel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(clearLevel.IsEnabled);
+            markLevel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var dial = Assert.Single(sensors.GetVisualDescendants().OfType<BowCompass>());
             sensors.Receive("IMU 113 0 0 1000 0 0 0 0 210 380");
             Assert.Equal(90, dial.Heading);
@@ -81,6 +100,7 @@ public sealed class DashboardTests
             var direction = Assert.Single(sensors.GetVisualDescendants().OfType<CheckBox>());
             var degrees = Assert.Single(sensors.GetVisualDescendants().OfType<NumericUpDown>());
             direction.IsChecked = true;
+            Assert.False(clearLevel.IsEnabled);
             Assert.Equal(270, dial.Heading);
             Assert.Equal(-10, BowCompass.BearingPoint(default, dial.Heading!.Value, 10).X, 6);
             degrees.Value = 90;
@@ -98,6 +118,21 @@ public sealed class DashboardTests
             Assert.Equal(180, dial.Heading);
             Assert.Equal(10, BowCompass.BearingPoint(default, dial.Heading!.Value, 10).Y, 6);
             Assert.Equal(0m, degrees.Value);
+            Assert.False(SensorButton("Save to EEPROM").IsEnabled);
+            sensors.Receive("SET 113 " + new string('0', 72));
+            sensors.Receive("IMU 113 0 0 1000 0 0 0 210 40 380");
+            Assert.False(SensorButton("Map axes").IsEnabled);
+            sensors.Receive("SET 113 " + new string('0', ImuCalibration.PayloadBytes * 2));
+            sensors.Receive("IMU 113 0 0 1000 0 0 0 210 40 380");
+            Assert.True(SensorButton("Map axes").IsEnabled);
+            SensorButton("Map axes").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for (int i = 0; i < 20; i++)
+            {
+                sensors.Receive("IMU 113 0 0 1000 0 0 0 210 40 380");
+            }
+            Assert.Contains(sensors.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("Still needed") == true);
+            Assert.False(SensorButton("Finish compass").IsEnabled);
+            SensorButton("Cancel capture").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.False(SensorButton("Save to EEPROM").IsEnabled);
             SensorButton("Level").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             for (int j = 0; j < 140; j++)

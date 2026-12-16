@@ -22,6 +22,8 @@ internal sealed class SensorCalibrationDialog : Window
     private readonly Button download = new() { Content = "Download recording" };
     private readonly TextBlock coverage = new() { TextWrapping = TextWrapping.Wrap };
     private bool planned;
+    private readonly Button mapAxes = new() { Content = "Map axes" };
+    private readonly TextBlock axisInfo = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button finish = new() { Content = "Finish compass" };
     private readonly Button reset = new() { Content = "Stage defaults" };
     private readonly CheckBox reverse = new() { Content = "Reverse compass direction" };
@@ -34,6 +36,11 @@ internal sealed class SensorCalibrationDialog : Window
     private readonly BowCompass dial = new();
     private readonly TextBlock beforeLabel = new();
     private readonly TextBlock preview = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly Button markLevel = new() { Content = "Mark level" };
+    private readonly Button clearLevel = new() { Content = "Clear reference" };
+    private readonly TextBlock tiltValues = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock tiltChange = new() { TextWrapping = TextWrapping.Wrap };
+    private double? levelHeading;
     private Vector3 lastAccel, lastField;
     private bool syncingAlignment;
     private readonly Button save = new() { Content = "Save to EEPROM" };
@@ -68,6 +75,7 @@ internal sealed class SensorCalibrationDialog : Window
         hint.Bind(TextBlock.ForegroundProperty, hint.GetResourceObservable("StationNotice"));
         beforeLabel.Bind(TextBlock.ForegroundProperty, beforeLabel.GetResourceObservable("StationNotice"));
         preview.Bind(TextBlock.ForegroundProperty, preview.GetResourceObservable("StationAccent"));
+        tiltChange.Bind(TextBlock.ForegroundProperty, tiltChange.GetResourceObservable("StationAccent"));
         remaining.Bind(TextBlock.ForegroundProperty, remaining.GetResourceObservable("StationMuted"));
         port.Text = string.IsNullOrWhiteSpace(configuredPort)
             ? SerialPort.GetPortNames().FirstOrDefault(p => p.Contains("ACM")) ?? ""
@@ -123,17 +131,42 @@ internal sealed class SensorCalibrationDialog : Window
                     new TextBlock { Text = "Sensor readings before mounting correction" },
                     live, Row(gyro, faces, cancel),
                     Row(new TextBlock { Text = "Compass", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, level, compass, finish),
-                    Row(plan, download), positions, hint, progress, remaining, coverage, plot,
+                    Row(plan, download, mapAxes), axisInfo, positions, hint, progress, remaining, coverage, plot,
                     new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 20, Children = { dial, alignment } },
+                    new TextBlock { Text = "Compass tilt check", FontWeight = FontWeight.SemiBold },
+                    new TextBlock
+                    {
+                        Text = "Hold upright and level, then mark the heading. Pitch or roll without turning the bow. Hold still at each angle. Heading change should stay near 0°.",
+                        TextWrapping = TextWrapping.Wrap
+                    },
+                    Row(markLevel, clearLevel), tiltChange, tiltValues,
                     settings, Row(reset, save),
                     new TextBlock { Text = "Closing discards unsaved changes. Hold still for startup gyro calibration after closing.", TextWrapping = TextWrapping.Wrap }
                 }
             }
         };
+        markLevel.Click += (_, _) =>
+        {
+            levelHeading = dial.Heading;
+            UpdateButtons();
+        };
+        clearLevel.Click += (_, _) =>
+        {
+            levelHeading = null;
+            UpdateButtons();
+        };
         open.Click += async (_, _) => await Connect();
         gyro.Click += (_, _) => Start(Mode.Gyro);
         faces.Click += (_, _) => Start(Mode.Faces);
         compass.Click += (_, _) => Start(Mode.Compass);
+        mapAxes.Click += (_, _) =>
+        {
+            calibration.BeginMapping();
+            mode = Mode.Compass;
+            hint.Text = calibration.Guidance;
+            RefreshPlot();
+            UpdateButtons();
+        };
         level.Click += (_, _) => Start(Mode.Compass, true);
         plan.Click += async (_, _) =>
         {
@@ -172,7 +205,22 @@ internal sealed class SensorCalibrationDialog : Window
         {
             if (calibration.FinishCompass())
             {
-                Complete();
+                if (calibration.Mapping)
+                {
+                    SyncAlignment();
+                    Stop(calibration.Guidance);
+                    progress.Value = 100;
+                }
+                else
+                {
+                    Complete();
+                }
+            }
+            else if (calibration.Mapping)
+            {
+                mode = Mode.Review;
+                hint.Text = calibration.Guidance + " Cancel to restart.";
+                UpdateButtons();
             }
             else
             {
@@ -191,7 +239,7 @@ internal sealed class SensorCalibrationDialog : Window
         };
         reset.Click += (_, _) =>
         {
-            calibration.Load(new string('0', ImuCalibration.PayloadBytes * 2));
+            calibration.Load(new string('0', calibration.WireBytes * 2));
             SyncAlignment();
             Stop("Defaults staged. Save to apply.");
         };
@@ -205,6 +253,7 @@ internal sealed class SensorCalibrationDialog : Window
 
     private void SyncAlignment()
     {
+        levelHeading = null;
         syncingAlignment = true;
         reverse.IsChecked = calibration.Reverse;
         offset.Value = calibration.BowOffset;
@@ -217,6 +266,7 @@ internal sealed class SensorCalibrationDialog : Window
         {
             return;
         }
+        levelHeading = null;
         if (offset.Value is decimal degrees && degrees == decimal.Truncate(degrees) && degrees is >= 0 and <= 359)
         {
             calibration.Align(reverse.IsChecked == true, (int)degrees);
@@ -442,6 +492,12 @@ internal sealed class SensorCalibrationDialog : Window
             {
                 hint.Text = "Waiting for a fresh compass sample.";
             }
+            else if (calibration.Mapping)
+            {
+                calibration.AddOrientation(a, m);
+                RefreshPlot();
+                hint.Text = calibration.Cloud.Count >= 3000 ? "Capture full. Finish or cancel and retry." : calibration.Guidance;
+            }
             else if (calibration.Level && !calibration.IsLevel(a))
             {
                 hint.Text = "Paused. Return the hull to level and turn slowly.";
@@ -534,13 +590,18 @@ internal sealed class SensorCalibrationDialog : Window
         bool idle = ready && mode == Mode.Idle;
         gyro.IsEnabled = faces.IsEnabled = reset.IsEnabled = idle;
         compass.IsEnabled = level.IsEnabled = idle && magnetic;
-        finish.IsEnabled = mode is Mode.Compass or Mode.Review && calibration.CanFinish;
+        bool supportsAxes = calibration.WireBytes == ImuCalibration.PayloadBytes;
+        mapAxes.IsEnabled = idle && magnetic && supportsAxes;
+        axisInfo.Text = !supportsAxes ? "Update Mega firmware to map compass axes." :
+            $"Magnetic axes {calibration.AxisLabel} · Before Map axes, hold level facing magnetic north. Use USB throughout.";
+        finish.IsEnabled = calibration.CanFinish && (mode == Mode.Compass || (mode == Mode.Review && !calibration.Mapping));
         cancel.IsEnabled = mode is Mode.Compass or Mode.Review or Mode.Faces or Mode.Gyro;
         reverse.IsEnabled = offset.IsEnabled = resetAlignment.IsEnabled = idle;
         bool validOffset = offset.Value == calibration.BowOffset;
         double? bearing = ready && magnetic && validOffset ? calibration.MagneticHeading(lastAccel, lastField) : null;
         double? heading = bearing is double raw ? calibration.CorrectHeading(raw) : null;
         dial.Update(bearing, heading);
+        UpdateTiltCheck(idle, heading);
         preview.Text = !ready ? "Open USB for live bow direction." :
             !validOffset ? "Enter a whole offset from 0 to 359°." :
             heading is double bow ? $"Bow {Math.Round(bow, 1) % 360:000.0}° magnetic" :
@@ -550,6 +611,40 @@ internal sealed class SensorCalibrationDialog : Window
         plan.IsEnabled = idle && magnetic && !save.IsEnabled;
         download.IsEnabled = idle && !save.IsEnabled;
         settings.Text = ready ? calibration.Summary : "";
+    }
+
+    private void UpdateTiltCheck(bool idle, double? heading)
+    {
+        if (!idle)
+        {
+            levelHeading = null;
+        }
+        Vector3 gravity = calibration.HullAcceleration(lastAccel);
+        markLevel.IsEnabled = idle && heading.HasValue && gravity.Z > 0 && calibration.IsLevel(lastAccel);
+        clearLevel.IsEnabled = levelHeading.HasValue;
+        tiltChange.Text = levelHeading is double start && heading is double current
+            ? $"Level {start:000.0}°   Now {current:000.0}°   Change {DiagnosticsDialog.Change(current, start):+0.0;-0.0;0}°"
+            : !idle ? "Open USB and finish any active capture to check tilt."
+            : !heading.HasValue ? "Waiting for a valid tilt-compensated heading."
+            : "Mark a level heading to measure the change.";
+
+        if (!ready || !magnetic)
+        {
+            tiltValues.Text = "Magnetic axes unavailable.";
+            return;
+        }
+
+        Vector3 raw = lastField / 10;
+        Vector3 hull = calibration.HullField(lastField) / 10;
+        const double degrees = 180 / Math.PI;
+        double pitch = Math.Atan2(gravity.X, Math.Sqrt(gravity.Y * gravity.Y + gravity.Z * gravity.Z)) * degrees;
+        double roll = Math.Atan2(gravity.Y, gravity.Z) * degrees;
+        string tilt = Math.Abs(gravity.Length() - 1000) > 120 || Math.Abs(pitch) >= 89.9
+            ? "Hold still with the bow away from vertical."
+            : $"Pitch {pitch:+0.0;-0.0;0}°   Roll {roll:+0.0;-0.0;0}°";
+        tiltValues.Text = $"{tilt}   Field {hull.Length():F1} µT\n" +
+            $"Raw (µT)   X {raw.X:F1}   Y {raw.Y:F1}   Z {raw.Z:F1}\n" +
+            $"Corrected (µT)   Bow {hull.X:F1}   Port {hull.Y:F1}   Up {hull.Z:F1}";
     }
 
     private sealed class FieldPlot(ImuCalibration capture) : Control
