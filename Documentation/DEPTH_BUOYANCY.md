@@ -117,6 +117,10 @@ Timing depends on the firmware loop. There is no independent pulse watchdog.
 
 ## Verification before tuning
 
+The [developer tuning guide](README.md#tune-depth-based-ballast-trim)
+walks through a timed decision, parameter selection, symptom diagnosis and
+regression tests. Start there before changing controller constants.
+
 Run `python3 firmware/tests/bcp/run_native_tests.py`. The [trim tests](../firmware/tests/bcp/ballast_tests.cpp)
 use synthetic depth and a simple drift model. The desktop simulator has
 its own physics and does not execute the Mega controller.

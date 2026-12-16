@@ -10,7 +10,7 @@ Experimental firmware and a desktop ground station for a remotely controlled sub
 | Identify a build or provision a board | [Firmware profiles and provisioning](firmware/BUILD_AND_PROVISION.md) |
 | Connect sensors and interpret readings | [Sensor map](Documentation/Sensor_notes/README.md) and [USB calibration](firmware/vehicle/README.md#usb-sensor-calibration-on-the-mega-2560) |
 | Check water temperature and battery usage | [Mega telemetry slots](Documentation/Sensor_notes/README.md#mega-bench-telemetry-slots) and [dashboard readings](groundstation/README.md#water-temperature-and-battery-usage) |
-| Test depth-based ballast trim | [Experimental Mega build, surface zero and dynamic diving](Documentation/DEPTH_BUOYANCY.md) |
+| Test depth-based ballast trim | [Mega build and surface zero](Documentation/DEPTH_BUOYANCY.md) · [Tune ballast trim](Documentation/README.md#tune-depth-based-ballast-trim) |
 | Preview photos or record a dive | [Adafruit #397 and ArduCAM setup, builds and recording](Documentation/DIVE_CAMERA.md) |
 | Check the two RF directions | [Dashboard RX and TX readings](firmware/radio/README.md#signal-strength) |
 | Dry-fit the trays, motor and servo | [Three-section bench hull and print pack](hardware/bench-hull/README.md) |

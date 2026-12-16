@@ -41,6 +41,102 @@ Forward sonar follows a separate path through [FrontSonar](../firmware/vehicle/s
 [ObjectReportCache](../groundstation/Bajols.Communication/ObjectReportCache.cs).
 Check the source and scan sequence when diagnosing a disappearing marker.
 
+## Tune depth-based ballast trim
+
+Start with the [trim build, surface zero and hardware checks](DEPTH_BUOYANCY.md).
+Use the opt-in `BAJOLS_DEPTH_BUOYANCY` profile. The standard dry bench build
+drives the pump directly. **The tuning values below are experimental.**
+
+[BallastTrim::Step](../firmware/vehicle/src/actuators/ballastTrim.h) tries to
+establish a passive tendency to rise, sink or stay level. A correction changes
+the amount of water in the tank even after the pump stops. The controller
+therefore pulses, waits and measures again. There are no PID gains or target
+depth to set. A neutrally trimmed boat can settle at a different depth after
+each trial.
+
+### Read a decision from the depth trace
+
+Depth increases downward. The controller groups distinct samples by acquisition
+time, computes an integer mean for each window, and subtracts the **previous**
+mean from the **current** mean. Compare that difference in **millimetres**.
+Sample spacing affects the time between means.
+
+For example, start a neutral request at 0 ms with zero thrust and centered
+planes. Assume fresh measurements every 100 ms, starting at 1,000 mm and
+increasing by 3 mm per sample. After the two-second settling delay, the
+controller sees the following synthetic trace.
+
+| Sample times | Mean depth | Change | Decision |
+| --- | ---: | ---: | --- |
+| 2,000–3,000 ms | 1,075 mm | — | Establish baseline |
+| 3,100–4,100 ms | 1,108 mm | +33 mm | First sinking observation, hold |
+| 4,200–5,200 ms | 1,141 mm | +33 mm | Confirm sinking, request pump-out |
+
+At 5,200 ms the same trace would satisfy a **Negative** request without a
+pulse. For **Neutral**, the pump-out request ends on the first loop pass at
+or after 5,320 ms unless interrupted. The next decision needs a fresh settling
+period and three new windows. **Running** covers all of these stages. The
+dashboard alone cannot tell you how long the motor ran.
+
+### Tune one variable at a time
+
+The settings live in [ballastTrim.h](../firmware/vehicle/src/actuators/ballastTrim.h).
+Edit the source, rebuild and repeat the same trial. Keep a baseline build
+for comparison. Start with actuator power disconnected for sensor and
+output checks. Use independent recovery for supervised tank trials.
+
+| Setting in the code | Initial value | Measurement to use |
+| --- | --- | --- |
+| Window in `at - window_` | 1,000 ms | Compare adjacent means at a fixed submerged depth to measure noise. Longer windows smooth short disturbances but delay every decision. |
+| `candidate` comparisons | Neutral through ±12 mm, directional from ±25 mm | Compare stationary noise with the smallest repeatable free drift. Keep a gap between the two bands. Changes of 13–24 mm in magnitude remain unknown. Recheck both bands after changing the window. |
+| `kSettleMs` | 2,000 ms | Time residual motion after forward and reverse thrust, plane input and pump braking. Allow the slowest transient to decay before collecting samples. |
+| `kPulseMs` | 120 ms | Measure actual pump-on time and volume moved in each direction separately. Use the smallest repeatable correction that changes drift without repeatedly reversing it. The same duration applies in both directions. |
+| `kMaxPulses` | 8 | Check cumulative displacement against usable tank travel in both directions. Treat this as a limit. A ninth requested correction reports **Failed**. Investigate the cause before rearming. |
+
+For a dynamic diver, compare a trial from rest with one after coasting.
+Keep the target unchanged and continue sending fresh commands. Any nonzero
+forward, reverse or dive-plane effort interrupts a normal pulse and discards
+the observation history. Settling begins once those inputs return to zero.
+There is no speed sensor. If only the coasting trial shows a false correction,
+check settling time before changing pulse size.
+
+### Diagnose a trial
+
+| Symptom | Check first |
+| --- | --- |
+| **Unavailable** with a working depth gauge | Check commanded effort, fill restrictions and surface contact. At less than 100 mm depth only negative seeking can adjust ballast. |
+| **Running** with no pulse | Look for repeated target changes, sample gaps, or adjacent changes in the unknown band. Two consecutive classifications must agree. |
+| Neutral alternates fill and empty | Check for residual motion after braking. If fully settled, measure whether one pulse carries drift past the opposite threshold. |
+| **Completed** but the boat is pinned or tethered | Repeat free of contact in still water. Pressure alone cannot distinguish a restraint from neutral buoyancy. |
+| **Failed** or repeated pulses with little effect | Stop and check pump direction, flow, tank travel, leaks and static ballast before changing the pulse budget. |
+
+Keep depth protection separate from response tuning. The 400 ms freshness
+limit, 4.5 m intervention and 4 m release threshold are part of the
+[session interlocks](../firmware/Libraries/BajolsProtocol/src/BajolsMonitor.cpp).
+Review [fault and emergency behavior](DEPTH_BUOYANCY.md#what-the-controller-does)
+before changing any of them. Normal pulse limits do not govern evacuation.
+
+### Record and verify a change
+
+For each run, record the commit, build flags, payload, battery voltage,
+starting ballast, target and preceding maneuver. Record timestamped depth,
+sample age, mean changes, actual pump direction and duration, pulse count
+and final observed drift. Use the acquisition time (`now - sample_age_ms`)
+when replaying data. Telemetry is sampled every 200 ms and
+can miss a complete pulse.
+
+1. Reproduce the symptom in [ballast_tests.cpp](../firmware/tests/bcp/ballast_tests.cpp).
+   `Trial::Run` takes millimetres per 100 ms sample. `TestPlant` assumes a
+   fixed response to the first pulse. Changing `kPulseMs` alone will not
+   change that model's displacement. Use measured responses for tuning tests.
+2. Run `python3 firmware/tests/bcp/run_native_tests.py` and
+   [compile the trim build](DEPTH_BUOYANCY.md#build-separately-from-the-dry-bench).
+   Revisit timing assertions when changing windows or delays. Preserve checks
+   for stale data, thrust interruption, target changes and budget exhaustion.
+3. Compare all three targets from rest and after coasting. Check neutral from
+   both rising and sinking starts. Record any disagreement between the estimate
+   and observed motion. The desktop simulator does not run this firmware loop.
+
 ## Trace a photo or a radio reading
 
 - **Photos** travel in the vehicle session. When the Mega advertises camera
