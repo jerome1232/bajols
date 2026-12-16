@@ -29,7 +29,32 @@ after the temporary `.part` file has been written. A write error stops
 recording and leaves preview available. The displayed age is time since
 receipt. Transmission adds delay before a picture appears.
 
-## Connect the vehicle camera
+## Connect one vehicle camera
+
+### Adafruit #397 (VC0706)
+
+Use Serial2 at the factory 38400 baud, 8N1. Serial1 remains available for
+the tether and Serial3 for the sonar. With power disconnected, wire by
+signal using [Adafruit’s guide](https://learn.adafruit.com/ttl-serial-camera).
+
+| Camera signal | Mega 2560 |
+| --- | --- |
+| VCC | Regulated 5 V (camera draws about 75 mA) |
+| GND | Common ground |
+| TX | D17 (RX2) |
+| RX | D16 (TX2) through a voltage divider |
+| NTSC video | Leave disconnected for JPEG capture |
+
+Connect D16 through 10 kΩ to camera RX and another 10 kΩ from camera RX
+to ground. Never drive camera RX directly from the Mega’s 5 V output.
+
+This build advertises the camera even when unplugged. The first request
+starts communication. If capture fails, check power, TX/RX direction and
+baud rate. Start with 320 × 240 every five seconds over USB, verify that
+successive images change, then try the other sizes and the tether.
+The driver leaves the captured frame frozen until the next request.
+
+### ArduCAM Mini 2MP Plus (default)
 
 Use the **ArduCAM Mini 2MP Plus with OV2640 and onboard FIFO**. A bare
 parallel OV2640 module lacks the SPI controller used here. Connect to the
@@ -49,23 +74,27 @@ or connecting the shared bus. The firmware probes the SPI test register and
 sensor ID during startup. If either fails, it omits the camera capability.
 Check wiring and reset the Mega before reconnecting.
 
-## Build from the bundled driver
+## Build the camera firmware
 
 Install the [AVR toolchain](../firmware/BUILD_AND_PROVISION.md#toolchains)
 and Python 3. From the repository root, choose one build.
 
 ```sh
-# Direct USB, with the existing sensor calibration interface
+# Adafruit #397 over USB or the Serial1 tether
+python3 firmware/tools/build_camera.py --camera vc0706 --output build/vc0706-usb
+python3 firmware/tools/build_camera.py --camera vc0706 --serial1 --output build/vc0706-serial1
+
+# ArduCAM over USB, with the existing sensor calibration interface
 python3 firmware/tools/build_camera.py --output build/camera-usb
 
-# Serial1, for the tether or two-Mega bridge
+# ArduCAM over Serial1, for the tether or two-Mega bridge
 python3 firmware/tools/build_camera.py --serial1 --output build/camera-serial1
 ```
 
-Both commands compile the **actuator-enabled dry bench profile**. Neither
-uploads firmware nor provisions EEPROM. Match the journal base and sensors
+All four commands compile the **actuator-enabled dry bench profile**. They do not
+upload firmware or provision EEPROM. Match the journal base and sensors
 to your hardware using `--flags path/to/local-usb.flags` if the
-[shared profile](../firmware/mega-bench.flags) differs. The helper adds
+[shared profile](../firmware/mega-bench.flags) differs. Only the ArduCAM build adds
 `BAJOLS_CAMERA_CS=53` and extracts the [source ZIP](../firmware/vendor/ArduCAM-OV2640.zip)
 into a temporary directory. Serial1 omits USB calibration and stored corrections.
 The normal builds remain camera-free.
@@ -82,7 +111,7 @@ Slow transfers delay the next capture without queuing a backlog. Each full
 reply carries 84 JPEG bytes. At one request every 35 ms the ideal ceiling is
 2,400 JPEG bytes/s before capture delay, losses or other traffic. A 15 KB
 shot already exceeds five seconds at that rate. Try a lower resolution
-when the link is slow. The camera rejects FIFO lengths over 65,535 bytes.
+when the link is slow. Both drivers reject frame lengths over 65,535 bytes.
 
 The station waits for fresh vehicle status and an idle writer. Busy firmware
 and bridge queues may discard photo traffic. Missing fragments trigger bounded

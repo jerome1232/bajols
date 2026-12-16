@@ -32,6 +32,7 @@ and connect through the shore ESP32’s USB serial port.
 | `BAJOLS_MPU6500_ADDRESS` | Enables MPU attitude. Choose either this driver or demo telemetry. |
 | `BAJOLS_MPU_USB_CALIBRATION` | Enables USB maintenance and stored corrections on a writable Mega with the MPU driver. Incompatible with Serial1. |
 | `BAJOLS_CAMERA_CS` | Mega bench SPI chip-select pin. Use the [camera build helper](../../Documentation/DIVE_CAMERA.md) for the correct driver. |
+| `BAJOLS_CAMERA_VC0706` | Adafruit #397 on Mega Serial2 at 38400 baud. Select with `--camera vc0706` instead of defining a camera CS pin. |
 | `BAJOLS_BCP_USE_SERIAL1` | Mega-only BCP over Serial1 (D18 TX, D19 RX) for the RS-422 tether. See the [tether build guide](../BUILD_AND_PROVISION.md#mega-use-the-rf-buoy-and-rs-422-tether). |
 
 ### Monitoring builds

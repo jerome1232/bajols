@@ -223,6 +223,7 @@ def main():
             ("record_storage_tests", ["BajolsProtocol.cpp", "BajolsStorage.cpp", "BajolsRecordStorage.cpp"]),
             ("codec_tests", ["BajolsProtocol.cpp"]),
             ("session_tests", ["BajolsProtocol.cpp", "BajolsSession.cpp"]),
+            ("vc0706_tests", []),
             ("endpoint_tests", ["BajolsProtocol.cpp", "BajolsSession.cpp", "BajolsEndpoint.cpp"]),
             ("storage_tests", ["BajolsProtocol.cpp", "BajolsSession.cpp", "BajolsStorage.cpp", "BajolsPersistence.cpp"]),
             ("monitor_tests", ["BajolsProtocol.cpp", "BajolsSession.cpp", "BajolsStorage.cpp",

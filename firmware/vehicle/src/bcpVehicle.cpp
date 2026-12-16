@@ -242,7 +242,7 @@ void Begin() {
   front_sonar.Begin(clock_source.Now());
 #endif
   BeginTelemetrySensors();
-#if defined(BAJOLS_CAMERA_CS)
+#if defined(BAJOLS_CAMERA_CS) || defined(BAJOLS_CAMERA_VC0706)
   BeginCamera(runtime);
 #endif
   bcp_serial.begin(bcp::kSerialBaudRate, SERIAL_8N1);
@@ -303,7 +303,7 @@ void Step() {
     runtime.PublishObjects(report, sonar_now);
   }
 #endif
-#if defined(BAJOLS_CAMERA_CS)
+#if defined(BAJOLS_CAMERA_CS) || defined(BAJOLS_CAMERA_VC0706)
   StepCamera(clock_source.Now());
 #endif
 }
