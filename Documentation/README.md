@@ -25,6 +25,9 @@ to select firmware before connecting hardware.
 
 ## Trace a reading
 
+See [Add a telemetry sensor](ADDING_SENSORS.md) for a worked water temperature
+example covering the Mega, record limits, simulator and dashboard.
+
 Start with the [sensor map](Sensor_notes/README.md). In the vehicle sketch,
 `Acquire` builds a fresh snapshot every 200 ms. Follow the measurement ID,
 quality flags and sample age to the desktop. A new packet can carry an old sample.

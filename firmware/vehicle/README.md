@@ -208,6 +208,9 @@ must also complete configuration and return motion samples to enable capture.
 
 ## Telemetry and command boundary
 
+See [Add a telemetry sensor](../../Documentation/ADDING_SENSORS.md) for a
+worked example of fitting water temperature into the 11-record limit.
+
 The sketch acquires a BCP telemetry snapshot every 200 ms. Missing or invalid
 readings carry `SensorFault` and unknown age.
 

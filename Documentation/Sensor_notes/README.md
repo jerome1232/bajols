@@ -18,6 +18,8 @@ record `0x05`. BCP record `0x0C` carries relative yaw from the gyro.
 | Propulsion RPM | Computed from applied PWM | An estimate. The profile does not sample an encoder. |
 | Depth | No ADC configured | Unavailable until a [depth source](../../firmware/vehicle/README.md#telemetry-and-command-boundary) is selected. |
 
+To extend this map, follow the [water temperature example](../ADDING_SENSORS.md).
+
 ## When a reading is missing
 
 1. Check the loaded firmware profile. The tagged Serial1 monitor and USB
