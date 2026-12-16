@@ -348,6 +348,8 @@ constexpr uint32_t kCompassFresh = 1UL << 15;
 constexpr uint32_t kIna228Enabled = 1UL << 16;
 constexpr uint32_t kIna228Responding = 1UL << 17;
 constexpr uint32_t kVoltageFresh = 1UL << 18;
+constexpr uint32_t kBatteryInhibit = 1UL << 19;
+constexpr uint32_t kBatteryTrip = 1UL << 20;
 }  // namespace diagnostic
 constexpr uint32_t kSupportedMeasurementBits = (1UL << kLastMeasurementId) - 1;
 

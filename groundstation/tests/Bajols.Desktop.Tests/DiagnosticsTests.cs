@@ -46,6 +46,17 @@ public sealed class DiagnosticsTests
         Assert.Equal("RF   RX —   TX —", MainWindowViewModel.FormatRadioStrength(direct with { HasRadio = true }));
     }
 
+    /// <summary>Recovery clears the live blocker while preserving the emergency cause.</summary>
+    [Fact]
+    public void Battery_trip_remains_visible_after_voltage_recovers()
+    {
+        var low = BenchDiagnostics.Read(Snapshot(0x180200), TimeProvider.System, 1000);
+        Assert.Contains("pack voltage", low.Latch);
+        var recovered = BenchDiagnostics.Read(Snapshot(0x100200), TimeProvider.System, 1000);
+        Assert.Contains("Critical voltage", recovered.Battery);
+        Assert.Contains("No current blocker", recovered.Latch);
+    }
+
     private static ClientSnapshot Snapshot(int flags, ushort age = 0)
     {
         var status = new VehicleStatus(1, 100, SafetyState.EmergencyStopLatched, MovementOwner.Pc,

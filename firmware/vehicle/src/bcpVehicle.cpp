@@ -226,6 +226,9 @@ bcp::Telemetry Acquire(uint32_t now) {
   telemetry.records[telemetry.count++] = ReadImuRoll(now);
 #endif
   ReadTelemetrySensors(telemetry);
+#if defined(BAJOLS_CRITICAL_BATTERY_MV)
+  runtime.UpdateBattery(telemetry.records[1], now);
+#endif
 #if defined(BAJOLS_DEPTH_BUOYANCY)
   telemetry.records[0] = depth.Sample(now);
 #endif
@@ -274,6 +277,14 @@ void Begin() {
 #if defined(BAJOLS_DEPTH_BUOYANCY)
   pinMode(kSurfacePin, INPUT_PULLUP);
   runtime.EnableDepthControl();
+#endif
+#if defined(BAJOLS_CRITICAL_BATTERY_MV)
+#if !defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL) || (!defined(BAJOLS_INA228_SHUNT_UOHM) && !defined(BAJOLS_INA219_SHUNT_UOHM))
+#error "Critical battery evacuation requires bench control and a physical voltage monitor."
+#endif
+  static_assert(BAJOLS_CRITICAL_BATTERY_MV > 0 && BAJOLS_CRITICAL_BATTERY_MV <= 65235,
+                "Specify the critical pack voltage in millivolts.");
+  runtime.EnableBatteryGuard(BAJOLS_CRITICAL_BATTERY_MV);
 #endif
   BeginTelemetrySensors();
 #if defined(BAJOLS_CAMERA_CS) || defined(BAJOLS_CAMERA_VC0706)

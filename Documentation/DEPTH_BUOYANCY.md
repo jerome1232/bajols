@@ -109,11 +109,16 @@ Timing depends on the firmware loop. There is no independent pulse watchdog.
 - Invalid depth or a sample aged 400 ms blocks arming. While armed it trips
   fault failsafe, removes thrust and suspends trim. Restoring depth alone
   does not rearm. Failsafe neutral recovery may empty but cannot fill.
+- [Critical battery evacuation](Wiring/BATTERY_MONITOR.md#critical-battery-evacuation)
+  remains active during thrust, settling and depth faults. Check the pack
+  voltage before diagnosing a blocked arm or latch reset.
 - The emergency path bypasses normal trim and its motion pause. With PC
   ownership and a healthy stop loop, a remote emergency stop while armed
-  or in either failsafe can run the existing one-second pump-out. Opening
-  D29 or dropping ownership cuts drive. This timed action cannot confirm
-  an empty tank. Retain an independent power cutoff.
+  or in either failsafe pumps out until measured depth stays at or above the
+  surface for three seconds. Depth confirms surface arrival, not positive
+  buoyancy. Without a valid depth sensor the pump continues for up to 60
+  seconds, then reports failure and stops. Opening D29 or dropping ownership
+  cuts drive immediately. Retain an independent power cutoff.
 
 ## Verification before tuning
 

@@ -113,7 +113,8 @@ your vehicle records. Use the existing identity when recovering a connection.
 Initial emergency records are **latched**, so a newly provisioned board can
 report an emergency stop on first connection. The standard runtime on both
 platforms keeps Arm unavailable. On the Mega bench build, restore the D29 stop loop,
-select PC ownership with D28 and use **Clear emergency latch** once evacuation
+select PC ownership with D28, maintain at least 10.8 V for one second with the
+default battery settings and use **Clear emergency latch** once evacuation
 ends. Wait for the verified transition to **Disarmed** before qualifying neutral.
 
 ## Toolchains
@@ -312,7 +313,9 @@ USB MPU calibration does not calibrate the MS5837.
 
 The INA228 configuration assumes a 1 mΩ onboard shunt and a monitor strapped to `0x41`.
 Set `BAJOLS_INA228_SHUNT_UOHM` to the module’s actual onboard shunt resistance in microohms.
-Omit both INA228 flags to use simulated battery telemetry on the bench. See the
+The shared build enables [critical battery evacuation](../Documentation/Wiring/BATTERY_MONITOR.md#critical-battery-evacuation)
+at 10.5 V for one second. To use simulated battery telemetry on the bench,
+omit both INA228 flags and `BAJOLS_CRITICAL_BATTERY_MV`. See the
 [INA228 wiring guide](../Documentation/Wiring/BATTERY_MONITOR.md).
 `BAJOLS_BCP_ENABLE_BENCH_CONTROL` enables actuator output.
 `BAJOLS_BCP_ENABLE_EEPROM_WRITES` permits the boot-counter and emergency-latch
@@ -336,8 +339,9 @@ exercises the ballast pump from the ground-station controls.
    stop propulsion and center the servos.
 5. Verify Neutral brakes the ballast motor, Positive runs pump-out, and
    Negative runs pump-in. While armed, verify the ground-station Emergency
-   stop runs pump-out for one second before disabling the pump bridge. Verify
-   that opening D29 stops the pump immediately.
+   stop runs pump-out until surface depth stays confirmed for three seconds.
+   Without a valid depth sensor, the 60 second safety limit stops the pump and
+   reports failure. Opening D29 stops the pump immediately.
 
 ### Mega: use the RF buoy and RS-422 tether
 

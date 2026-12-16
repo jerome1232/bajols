@@ -30,6 +30,11 @@ class MonitoringRuntime {
   bool Begin();
   // Install before Begin so the first capability response is authoritative.
   void AttachCamera(PhotoSource& camera) { camera_ = &camera; }
+  // Select the pack threshold before Begin.
+  void EnableBatteryGuard(uint16_t mv) {
+    if (!begun_ && bench_control_) critical_battery_mv_ = mv;
+  }
+  void UpdateBattery(const TelemetryRecord& voltage, uint32_t now);
   // Call before Begin for the supervised MS5837 trim profile.
   void EnableDepthControl() { if (!begun_ && bench_control_) depth_control_ = true; }
   void UpdateDepth(const TelemetryRecord& depth, uint32_t now);
@@ -99,6 +104,7 @@ class MonitoringRuntime {
   uint32_t telemetry_mask_;
   const bool bench_control_;
   const bool object_reporting_;
+  uint16_t critical_battery_mv_ = 0;
   bool depth_control_ = false;
   // Latest instrument snapshot, never refreshed merely by a transmission.
   Telemetry telemetry_;

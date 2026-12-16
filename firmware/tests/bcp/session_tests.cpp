@@ -238,10 +238,14 @@ class Peer {
         .message.command_result.result;
   }
   // Samples neutral controls at 20 Hz for exactly the approved one-second hold.
-  void Qualify(int16_t forward = 0, int16_t yaw = 0, int16_t dive = 0) {
+  void Qualify(int16_t forward = 0, int16_t yaw = 0, int16_t dive = 0,
+               int32_t pack_mv = 0) {
     uint32_t start = now;
+
     for (uint32_t elapsed = 0; elapsed <= 1000; elapsed += 50) {
       At(start + elapsed);
+      if (pack_mv && elapsed % 200 == 0)
+        manager.UpdateBattery({bcp::MeasurementId::kSupplyVoltage, 1, 0, pack_mv}, now);
       manager.SetDepth(2000, true, now);
       GetTicket();
       Send(Movement(forward, yaw, dive));
@@ -935,6 +939,77 @@ void TestMonitorCapabilities() {
         "control");
 }
 
+void TestBatteryGuard() {
+  auto profile = Profile();
+  profile.bench_control = true;
+  profile.capabilities.supported_systems = bcp::kBenchBallastSystems;
+  profile.critical_battery_mv = 10500;
+  profile.autonomy_configured = false;
+  Peer idle(0, profile);
+  idle.Qualify(0, 0, 0, 10400);
+  Check(idle.Action(bcp::MessageType::kArm) == bcp::CommandResultCode::kBlockingFault &&
+        !idle.manager.PendingEmergencyWrite().pending && !idle.manager.BatteryTripped(),
+        "low at boot inhibits arming without an evacuation");
+
+  Peer moving(0, profile);
+  moving.Qualify(0, 0, 0, 11500);
+  Check(moving.Action(bcp::MessageType::kArm) == bcp::CommandResultCode::kAccepted,
+        "arm with fresh voltage");
+  for (int i = 0; i < 6; ++i) {
+    moving.At(moving.now + 200);
+    moving.GetTicket();
+    moving.Send(moving.Movement(700));
+    Check(moving.manager.Outputs(moving.now).forward == 700, "thrust until confirmation");
+    moving.manager.UpdateBattery({bcp::MeasurementId::kSupplyVoltage, 1, 0, 10500}, moving.now);
+  }
+  auto stopped = moving.manager.Outputs(moving.now);
+  Check(stopped.forward == 0 && stopped.buoyancy == bcp::BuoyancyAction::kEmergencyEvacuation &&
+        stopped.action_status == bcp::ActionStatus::kRunning, "low pack overrides active thrust");
+
+  for (bool interrupt : {false, true}) {
+    Peer p(0xFFFFF800UL, profile);
+    p.Qualify(0, 0, 0, 10800);
+    Check(p.Action(bcp::MessageType::kArm) == bcp::CommandResultCode::kAccepted,
+          "healthy pack permits arming");
+    auto sample = [&](int32_t mv, uint8_t quality, uint16_t age) {
+      p.At(p.now + 200);
+      p.manager.UpdateBattery({bcp::MeasurementId::kSupplyVoltage, quality, age, mv}, p.now);
+    };
+    for (int i = 0; i < 5; ++i) sample(10400, 1, 0);
+    sample(10400, 3, 0);
+    sample(10400, 1, 200);
+    sample(0, 1, 0);
+    sample(10400, 1, 0);
+    sample(10900, 1, 0);
+    Check(!p.manager.BatteryTripped(), "brief dips and invalid samples cannot trip");
+    for (int i = 0; i < 6; ++i) sample(10500, 1, 0);
+    auto write = p.manager.PendingEmergencyWrite();
+    Check(p.manager.BatteryTripped() && write.pending && write.latched &&
+          p.manager.Outputs(p.now).action_status == bcp::ActionStatus::kRunning,
+          "sustained critical voltage during link loss latches and evacuates");
+    p.manager.CompleteEmergencyWrite(write.token, true, p.now);
+    if (interrupt) p.manager.SetEmergencyInput(true, p.now);
+    for (int i = 0; i < 8; ++i) sample(10000, 1, 0);
+    Check(p.manager.Outputs(p.now).action_status ==
+          (interrupt ? bcp::ActionStatus::kUnavailable : bcp::ActionStatus::kRunning),
+          "physical stop wins and continued low readings never restart pump");
+    if (!interrupt) {
+      p.manager.SetDepth(100, true, p.now);
+      p.At(p.now + 3000);
+      p.manager.SetDepth(100, true, p.now);
+    }
+    p.manager.SetEmergencyInput(false, p.now);
+    for (int i = 0; i < 6; ++i) sample(10799, 1, 0);
+    Check(!p.manager.RequestLocalReset(p.now), "rebound inside margin blocks reset");
+    for (int i = 0; i < 6; ++i) sample(10800, 1, 0);
+    Check(p.manager.RequestLocalReset(p.now), "sustained recovery permits explicit reset");
+    write = p.manager.PendingEmergencyWrite();
+    if (interrupt) sample(10400, 1, 0);
+    p.manager.CompleteEmergencyWrite(write.token, true, p.now);
+    Check(p.manager.BatteryTripped() == interrupt, "new low cancels pending reset");
+  }
+}
+
 void TestBenchControl() {
   bcp::ControllerProfile profile = Profile();
   profile.capabilities.supported_systems = 0;
@@ -1008,8 +1083,8 @@ void TestBenchControl() {
   Check(bench.manager.Outputs(bench.now).action_status == bcp::ActionStatus::kRunning,
         "command-loss pump-out runs for the full pulse");
   bench.At(bench.now + 1);
-  Check(bench.manager.Outputs(bench.now).action_status == bcp::ActionStatus::kCompleted,
-        "command-loss pump-out ends after one second");
+  Check(bench.manager.Outputs(bench.now).action_status == bcp::ActionStatus::kRunning,
+        "command-loss pump-out continues until surface is confirmed");
 
   Peer owner_lost(0, profile);
   owner_lost.Arm();
@@ -1037,10 +1112,21 @@ void TestBenchControl() {
   Check(evacuation.buoyancy == bcp::BuoyancyAction::kEmergencyEvacuation &&
             evacuation.action_status == bcp::ActionStatus::kRunning,
         "ground-station emergency while armed starts a pump-out pulse");
+  remote_stop.manager.SetDepth(100, true, remote_stop.now);
   remote_stop.At(remote_stop.now + 1000);
+  remote_stop.manager.SetDepth(100, true, remote_stop.now);
+  Check(remote_stop.manager.Outputs(remote_stop.now).action_status ==
+            bcp::ActionStatus::kRunning,
+        "pump continues until surface depth is held");
+  remote_stop.At(remote_stop.now + 2000);
+  remote_stop.manager.SetDepth(200, true, remote_stop.now);
+  remote_stop.At(remote_stop.now + 200);
+  remote_stop.manager.SetDepth(100, true, remote_stop.now);
+  remote_stop.At(remote_stop.now + 3100);
+  remote_stop.manager.SetDepth(100, true, remote_stop.now);
   Check(remote_stop.manager.Outputs(remote_stop.now).action_status ==
             bcp::ActionStatus::kCompleted,
-        "bench pump-out ends after one second");
+        "surface confirmation completes emergency pump-out");
   remote_stop.Action(bcp::MessageType::kEmergencyStop);
   Check(remote_stop.manager.Outputs(remote_stop.now).action_status ==
             bcp::ActionStatus::kCompleted,
@@ -1139,6 +1225,7 @@ int main() {
   TestStopReplayAndFailures();
   TestStateMatrix();
   TestMonitorCapabilities();
+  TestBatteryGuard();
   TestBenchControl();
   TestDepthControlledMega();
   TestCamera();
