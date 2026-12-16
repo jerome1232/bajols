@@ -192,11 +192,18 @@ session. It has no durable emergency-latch storage across application restarts.
 ## Dashboard layout and depth indicator
 
 Use the **Theme** picker beside the connection controls to switch between
-**Modern**, **Green CRT**, **Amber CRT**, **Blue CRT**, **Deep Sea**, and
-**Dusk**. Deep Sea uses teal accents and Dusk uses lavender accents. The CRT
+**Modern**, **Green CRT**, **Amber CRT**, **Blue CRT**, **Deep Sea**,
+**Dusk** and **Pixel Art**. Deep Sea uses teal accents and Dusk uses lavender accents. The CRT
 themes use system monospace text, square panels, and a pixelated attitude
 display with scanlines. The app restores your selected theme on startup and
-defaults to **Modern**.
+defaults to **Modern**. Each theme has its own [submarine icon](theme-icons.png)
+beside the BAJOLS wordmark. The icon follows the theme and does not indicate
+vehicle status.
+
+[Pixel Art preview](pixel-art.png) shows the simulator with a navy grid,
+amber hull, mint controls and an original submarine insignia. The pixel
+renderer uses the same live heading, pitch, roll and sonar projection as
+the other themes. It keeps the display in full color without CRT scanlines.
 
 Telemetry and vehicle status overlay the 3D scene. Battery readings appear
 on the left, and water temperature and propulsion RPM on the right. The heading

@@ -273,6 +273,11 @@ public sealed class DashboardTests
             Until(() => attitudeScene.ForwardObstacles.Count == 0, vm);
             Assert.Equal("18.25 °C SIM", vm.WaterTemperature);
             Assert.Equal("— mAh used", vm.BatteryUsage);
+            window.FindControl<ComboBox>("ThemePicker")!.SelectedIndex = 6;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(attitudeScene.PixelArt);
+            AssertDashboardFits(window);
+            window.FindControl<ComboBox>("ThemePicker")!.SelectedIndex = 0;
             Assert.Equal(90, vm.HeadingAngle);
             Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Disarmed");
             vm.HoldInput(true);
@@ -612,6 +617,13 @@ public sealed class DashboardTests
             var reopened = new MainWindow(themePreference);
             Assert.Equal(2, reopened.FindControl<ComboBox>("ThemePicker")!.SelectedIndex);
             Assert.Equal(StationThemes.Amber, Application.Current!.RequestedThemeVariant);
+            reopened.FindControl<ComboBox>("ThemePicker")!.SelectedIndex = 6;
+            Assert.Equal("pixel-art", File.ReadAllText(themePreference));
+            reopened.Close();
+
+            reopened = new MainWindow(themePreference);
+            Assert.Equal(6, reopened.FindControl<ComboBox>("ThemePicker")!.SelectedIndex);
+            Assert.Equal(StationThemes.PixelArt, Application.Current!.RequestedThemeVariant);
             reopened.FindControl<ComboBox>("ThemePicker")!.SelectedIndex = 0;
             Assert.Equal("modern", File.ReadAllText(themePreference));
             reopened.Close();
@@ -640,6 +652,9 @@ public sealed class DashboardTests
         var scene = window.GetVisualDescendants().OfType<SubmarineScene>().Single();
         var title = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "BAJOLS");
         var originalFont = title.FontFamily;
+        var icon = window.FindControl<Image>("StationIcon")!;
+        var modernIcon = icon.Source;
+        var icons = new HashSet<IImage>();
 
         foreach (var (index, variant, label, background, phosphor) in new[]
         {
@@ -648,17 +663,23 @@ public sealed class DashboardTests
             (3, StationThemes.Blue, "Blue CRT", "#070E1D", "#7CC6FF"),
             (4, StationThemes.DeepSea, "Deep Sea", "#082026", "Transparent"),
             (5, StationThemes.Dusk, "Dusk", "#191521", "Transparent"),
+            (6, StationThemes.PixelArt, "Pixel Art", "#101824", "Transparent"),
             (0, ThemeVariant.Dark, "Modern", "#101820", "Transparent")
         })
         {
             picker.SelectedIndex = index;
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(label, picker.SelectedItem);
+            var image = Assert.IsType<DrawingImage>(icon.Source);
+            Assert.True(icons.Add(image));
+            Assert.Equal(new Size(72, 36), image.Size);
+            Assert.Same(window.FindResource(variant, "StationIconImage"), image);
             Assert.Equal(variant, window.ActualThemeVariant);
             Assert.Equal(Color.Parse(background), Assert.IsAssignableFrom<ISolidColorBrush>(window.Background).Color);
             Assert.Equal(Color.Parse(phosphor), scene.Phosphor!.Color);
             AssertDialogThemes(window, Color.Parse(background), title.FontFamily);
-            if (phosphor == "Transparent")
+            Assert.Equal(variant == StationThemes.PixelArt, scene.PixelArt);
+            if (phosphor == "Transparent" && !scene.PixelArt)
             {
                 Assert.Equal(originalFont, title.FontFamily);
             }
@@ -669,6 +690,8 @@ public sealed class DashboardTests
 
             AssertDashboardFits(window);
         }
+
+        Assert.Same(modernIcon, icon.Source);
     }
 
     /// <summary>Verifies that both setup dialogs resolve the selected station palette and font.</summary>
