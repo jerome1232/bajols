@@ -411,6 +411,8 @@ class SessionManager {
   // feedback.
   BuoyancyAction last_action_;
   uint32_t bench_evacuation_started_at_ = 0;
+  uint32_t surface_since_ = 0;
+  bool surface_holding_ = false;
   // Explicit controller procedure feedback; no implied completion.
   ActionStatus feedback_status_;
   // Explicit controller estimate, initially unknown.

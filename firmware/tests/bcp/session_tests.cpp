@@ -991,8 +991,13 @@ void TestBatteryGuard() {
     if (interrupt) p.manager.SetEmergencyInput(true, p.now);
     for (int i = 0; i < 8; ++i) sample(10000, 1, 0);
     Check(p.manager.Outputs(p.now).action_status ==
-          (interrupt ? bcp::ActionStatus::kUnavailable : bcp::ActionStatus::kCompleted),
+          (interrupt ? bcp::ActionStatus::kUnavailable : bcp::ActionStatus::kRunning),
           "physical stop wins and continued low readings never restart pump");
+    if (!interrupt) {
+      p.manager.SetDepth(100, true, p.now);
+      p.At(p.now + 3000);
+      p.manager.SetDepth(100, true, p.now);
+    }
     p.manager.SetEmergencyInput(false, p.now);
     for (int i = 0; i < 6; ++i) sample(10799, 1, 0);
     Check(!p.manager.RequestLocalReset(p.now), "rebound inside margin blocks reset");
@@ -1078,8 +1083,8 @@ void TestBenchControl() {
   Check(bench.manager.Outputs(bench.now).action_status == bcp::ActionStatus::kRunning,
         "command-loss pump-out runs for the full pulse");
   bench.At(bench.now + 1);
-  Check(bench.manager.Outputs(bench.now).action_status == bcp::ActionStatus::kCompleted,
-        "command-loss pump-out ends after one second");
+  Check(bench.manager.Outputs(bench.now).action_status == bcp::ActionStatus::kRunning,
+        "command-loss pump-out continues until surface is confirmed");
 
   Peer owner_lost(0, profile);
   owner_lost.Arm();
@@ -1107,10 +1112,21 @@ void TestBenchControl() {
   Check(evacuation.buoyancy == bcp::BuoyancyAction::kEmergencyEvacuation &&
             evacuation.action_status == bcp::ActionStatus::kRunning,
         "ground-station emergency while armed starts a pump-out pulse");
+  remote_stop.manager.SetDepth(100, true, remote_stop.now);
   remote_stop.At(remote_stop.now + 1000);
+  remote_stop.manager.SetDepth(100, true, remote_stop.now);
+  Check(remote_stop.manager.Outputs(remote_stop.now).action_status ==
+            bcp::ActionStatus::kRunning,
+        "pump continues until surface depth is held");
+  remote_stop.At(remote_stop.now + 2000);
+  remote_stop.manager.SetDepth(200, true, remote_stop.now);
+  remote_stop.At(remote_stop.now + 200);
+  remote_stop.manager.SetDepth(100, true, remote_stop.now);
+  remote_stop.At(remote_stop.now + 3100);
+  remote_stop.manager.SetDepth(100, true, remote_stop.now);
   Check(remote_stop.manager.Outputs(remote_stop.now).action_status ==
             bcp::ActionStatus::kCompleted,
-        "bench pump-out ends after one second");
+        "surface confirmation completes emergency pump-out");
   remote_stop.Action(bcp::MessageType::kEmergencyStop);
   Check(remote_stop.manager.Outputs(remote_stop.now).action_status ==
             bcp::ActionStatus::kCompleted,

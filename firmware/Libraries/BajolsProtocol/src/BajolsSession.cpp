@@ -5,7 +5,9 @@
 namespace bajols {
 namespace bcp {
 namespace {
-constexpr uint32_t kBenchEvacuationMs = 1000;
+constexpr int32_t kSurfaceDepthMm = 150;
+constexpr uint32_t kSurfaceHoldMs = 3000;
+constexpr uint32_t kMaximumEvacuationMs = 60000;
 constexpr uint32_t kBenchCommandLossLatchMs = 30000;
 // Computes unsigned elapsed milliseconds across a single clock wrap.
 uint32_t Age(uint32_t now, uint32_t then) { return now - then; }
@@ -312,7 +314,14 @@ void SessionManager::UpdateBattery(const TelemetryRecord& voltage, uint32_t now)
 
 void SessionManager::Advance(uint32_t now) {
   // A missed 5 Hz acquisition breaks continuity, including during EEPROM reset.
-  if (profile_.critical_battery_mv && Age(now, battery_at_) >= 400) {
+  // Surface arrival ends the pump, but voltage monitoring remains live while
+  // the operator reviews status and requests an explicit latch reset.
+  const bool evacuation_ended = feedback_action_ == BuoyancyAction::kEmergencyEvacuation &&
+      (feedback_status_ == ActionStatus::kCompleted ||
+       feedback_status_ == ActionStatus::kFailed ||
+       feedback_status_ == ActionStatus::kUnavailable);
+  if (profile_.critical_battery_mv && !evacuation_ended &&
+      Age(now, battery_at_) >= 400) {
     battery_band_ = BatteryBand::kUnknown;
     battery_ready_ = false;
     if (reset_pending_) ApplyAction(MessageType::kEmergencyStop, now);
@@ -382,8 +391,8 @@ void SessionManager::Advance(uint32_t now) {
   }
   if (profile_.bench_control && action == BuoyancyAction::kEmergencyEvacuation &&
       feedback_status_ == ActionStatus::kRunning &&
-      Age(now, bench_evacuation_started_at_) >= kBenchEvacuationMs) {
-    feedback_status_ = ActionStatus::kCompleted;
+      Age(now, bench_evacuation_started_at_) >= kMaximumEvacuationMs) {
+    feedback_status_ = ActionStatus::kFailed;
   }
 }
 
@@ -423,6 +432,23 @@ void SessionManager::SetOwner(MovementOwner owner, uint32_t now) {
 
 void SessionManager::SetDepth(int32_t millimetres, bool valid, uint32_t now, uint16_t age_ms) {
   Advance(now);
+  if (profile_.bench_control && emergency_latched_ &&
+      feedback_action_ == BuoyancyAction::kEmergencyEvacuation &&
+      feedback_status_ == ActionStatus::kRunning) {
+    if (!valid || age_ms >= profile_.depth_stale_ms || millimetres < 0) {
+      surface_holding_ = false;
+    } else if (millimetres <= kSurfaceDepthMm) {
+      if (!surface_holding_) {
+        surface_holding_ = true;
+        surface_since_ = now;
+      } else if (Age(now, surface_since_) >= kSurfaceHoldMs) {
+        feedback_status_ = ActionStatus::kCompleted;
+        estimate_ = EstimatedBuoyancy::kPositive;
+      }
+    } else {
+      surface_holding_ = false;
+    }
+  }
   if (!RequiresDepth()) {
     return;
   }
@@ -546,6 +572,8 @@ uint32_t SessionManager::EmergencyResetBlockers() const {
 
 bool SessionManager::RequestEmergencyReset(uint32_t now, bool remote) {
   Advance(now);
+  if (profile_.critical_battery_mv &&
+      (!battery_ready_ || Age(now, battery_at_) >= 400)) return false;
   if (EmergencyResetBlockers() != 0) {
     return false;
   }

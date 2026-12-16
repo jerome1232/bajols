@@ -21,7 +21,7 @@ Pack voltage alone cannot reveal one weak cell.
 
 - The Mega reads supply voltage every 200 ms. While armed, readings at or
   below the threshold spanning one second trigger the emergency latch,
-  cancel thrust and request one second of pump-out. The same protection
+  cancel thrust and request emergency pump-out. The same protection
   continues through command loss and depth faults with PC ownership retained.
   D29, owner selection and shield interlocks still apply. The pump timer
   cannot confirm that the vehicle surfaced.

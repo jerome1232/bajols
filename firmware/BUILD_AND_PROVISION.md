@@ -339,8 +339,9 @@ exercises the ballast pump from the ground-station controls.
    stop propulsion and center the servos.
 5. Verify Neutral brakes the ballast motor, Positive runs pump-out, and
    Negative runs pump-in. While armed, verify the ground-station Emergency
-   stop runs pump-out for one second before disabling the pump bridge. Verify
-   that opening D29 stops the pump immediately.
+   stop runs pump-out until surface depth stays confirmed for three seconds.
+   Without a valid depth sensor, the 60 second safety limit stops the pump and
+   reports failure. Opening D29 stops the pump immediately.
 
 ### Mega: use the RF buoy and RS-422 tether
 
