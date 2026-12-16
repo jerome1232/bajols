@@ -27,6 +27,7 @@
               <TextBlock Text="{Binding BatteryUsage}" FontSize="12" />
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="1" HorizontalAlignment="Right">
+              <TextBlock Text="{Binding WaterTemperature, StringFormat='Water {0}'}" FontSize="12" />
               <TextBlock Text="{Binding MotorRpm}" FontSize="16" FontWeight="SemiBold" />
             </StackPanel>
           </Grid>

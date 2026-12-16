@@ -53,13 +53,16 @@ battery monitor per build.
 
 ## Charge used and estimated remaining
 
-The ground station displays pack voltage, current, mAh used, and Wh used.
+The ground station displays pack voltage, current and mAh used.
+Water temperature replaces the energy total in the shared Mega profile.
+Multiplying total mAh by the latest voltage cannot recover exact energy
+when voltage varies over the run.
 The charge total starts when the vehicle firmware initializes the INA228.
 Start the run with a fully charged pack and calculate remaining charge as
 `max(0, 3000 − mAh used)`. For example, 850 mAh used leaves an estimated
 2,150 mAh. The ground station currently displays the used total.
 
 The estimate assumes a full pack at startup and a continuous discharge session.
-A vehicle restart starts a new total. A detected monitor reset or accumulator
-overflow invalidates the totals for the current run. Actual usable capacity
+A vehicle restart starts a new total. A detected monitor reset or charge or math
+overflow invalidates the charge total for the current run. Actual usable capacity
 varies with pack age, temperature, load, and the system's low-voltage cutoff.

@@ -4,15 +4,9 @@ Use this guide for a scalar reading such as water temperature. For a sonar
 scan with several contacts, follow the [object report path](README.md#trace-a-reading).
 For JPEGs, use a [camera source](DIVE_CAMERA.md).
 
-The worked example adds an **optional water temperature reading** to a Mega
-bench build. It uses a hypothetical linear analog probe on A2. The pin,
-calibration and build flag below are examples. The checked-in firmware
-does not enable or implement this probe.
-
-The [selected pressure sensor](Sensor_notes/README.md#depth-and-pressure)
-also measures temperature for pressure compensation. If testing confirms
-it tracks the water, reuse that compensated temperature in place of the
-analog conversion below. The record budget and dashboard steps still apply.
+The worked example follows the [MS5837-30BA](Sensor_notes/README.md#depth-and-pressure)
+from its I²C conversion to the dashboard. Water temperature is enabled in
+the shared Mega bench profile. Depth from this module is still pending.
 
 ## Plan the measurement
 
@@ -47,7 +41,8 @@ fill the entire packet.
 | --- | --- | ---: |
 | Fixed slots 0–3 | Depth, supply voltage, heading, pitch | 4 |
 | MPU | Relative yaw, roll | 2 |
-| INA228 | Current, charge used, energy used | 3 |
+| INA228 | Current, charge used | 2 |
+| MS5837-30BA | Water temperature | 1 |
 | Bench | Estimated RPM, diagnostics | 2 |
 | Total | | 11 |
 
@@ -58,131 +53,91 @@ An 11-record payload uses 89 bytes. A twelfth would need 97 bytes, over the
 [SetTelemetry](../firmware/Libraries/BajolsProtocol/src/BajolsMonitor.cpp)
 can reject the packet.
 
-This example trades the RPM estimate for temperature only in the opt-in
-build. Diagnostics stay available. To keep both readings, design and test
-a schedule that alternates optional records across snapshots, including
-freshness and dropped-packet behavior, or choose a profile with spare capacity.
+The shared profile retains RPM and diagnostics. Water temperature now
+occupies slot 8, previously used for battery energy. The firmware still
+sends charge in mAh. BCP retains energy ID `0x0B` for other implementations.
+The compiler checks the number of advertised IDs against the record limit.
+To add another measurement, first free a slot or design and test a schedule
+that rotates optional records across snapshots.
 
 ## Work through water temperature
 
-### 1. Convert a probe reading
+### 1. Acquire without waiting
 
-Assume a linear probe with measured calibration points of 100 ADC counts
-at −5 °C and 900 counts at 35 °C. The slope is 40,000 m°C / 800 counts,
-or 50 m°C per count. Use your probe’s actual conversion curve and ADC
-reference before connecting hardware. A nonlinear thermistor needs its own
-conversion. These example bounds deliberately reject extrapolation.
+[Ms5837Temperature](../firmware/vehicle/src/telemetry/ms5837.h) takes a bus
+reference so the same driver works with Arduino Wire and a test double.
+Trace `Step(now)` through these stages.
 
-In [telemetrySensors.cpp](../firmware/vehicle/src/telemetry/telemetrySensors.cpp),
-insert this helper just before the anonymous namespace closes above
-`BatteryDiagnostics`. It reuses the file’s quality constants.
+1. Send reset to seven-bit address `0x76`, then allow at least 4 ms before
+   reading the seven PROM words. Verify CRC-4 and the temperature coefficients.
+2. Start a D2 conversion with `0x5A`. Return to the vehicle scheduler while
+   it runs. After at least 20 ms, read the three ADC bytes.
+3. Apply first and second order compensation from the
+   [30BA datasheet](https://discuss.bluerobotics.com/uploads/short-url/m8bADFTsQQTkJml6GdMJyKCBkT7.pdf).
+   Use 64-bit intermediates for the squared temperature difference. Convert
+   hundredths of a degree to millidegrees by multiplying by ten.
+4. Save the conversion start time as a conservative timestamp. A failed
+   transfer or invalid reading invalidates the sample and starts a one-second
+   retry interval. The driver rejects samples aged 400 ms or more.
 
-```cpp
-#if defined(BAJOLS_WATER_TEMP_ADC_PIN)
-#if !defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL) || !defined(__AVR_ATmega2560__)
-#error "This example requires the Mega 2560 bench profile."
-#endif
-bcp::TelemetryRecord ReadWaterTemperature() {
-  const int counts = analogRead(BAJOLS_WATER_TEMP_ADC_PIN);
-  const auto id = bcp::MeasurementId::kWaterTemperature;
-  if (counts < 100 || counts > 900) {
-    return {id, kSensorFault, bcp::kUnknownAgeMs, 0};
-  }
-  const int32_t milliC = (counts - 100L) * 50L - 5000L;
-  return {id, kValid, 0, milliC};
-}
-#endif
-```
+### 2. Advertise the reading and add it to the snapshot
 
-The `L` suffix keeps intermediate arithmetic wide enough on AVR. Age zero
-means the ADC was sampled during this acquisition. A disconnected analog
-input can float inside the accepted range. Verify open-circuit detection
-with the chosen hardware before trusting this check.
-
-### 2. Publish a record and advertise it
-
-At the end of `ReadTelemetrySensors` in the same file, before
-`(void)telemetry;`, append the new record. The RPM change below reserves
-its slot. Apply both changes together.
+In [bcpVehicle.cpp](../firmware/vehicle/src/bcpVehicle.cpp), the same
+`BAJOLS_MS5837_30BA` guard controls the driver, capability and record.
+The three integration points are shown separately below.
 
 ```cpp
-#if defined(BAJOLS_WATER_TEMP_ADC_PIN)
-  telemetry.records[telemetry.count++] = ReadWaterTemperature();
-#endif
+// Include this bit in kTelemetryMask when the driver is enabled.
+constexpr uint32_t kTemperatureMask = bcp::MeasurementBit(MeasurementId::kWaterTemperature);
+
+// In Step, advance the driver on every pass before the 200 ms sample check.
+water_temperature.Step(now);
+
+// In Acquire, after the battery records and before bench RPM.
+telemetry.records[telemetry.count++] = water_temperature.Sample(now);
 ```
 
-In [bcpVehicle.cpp](../firmware/vehicle/src/bcpVehicle.cpp), replace the
-bench branch’s `kBenchTelemetryMask` definition with the following.
-Keep the outer bench guard and its zero-mask alternative.
+A missing configured sensor keeps its capability and reports SensorFault
+with unknown age. An unadvertised record causes `SetTelemetry` to reject
+the whole snapshot. A second probe for the same quantity should replace
+the source of this record, never append a duplicate ID.
 
-```cpp
-constexpr uint32_t kBenchTelemetryMask =
-#if defined(BAJOLS_WATER_TEMP_ADC_PIN)
-    bcp::MeasurementBit(MeasurementId::kWaterTemperature) |
-#else
-    bcp::MeasurementBit(MeasurementId::kPropulsionRpm) |
-#endif
-    bcp::MeasurementBit(MeasurementId::kBenchDiagnostics);
-```
+### 3. Compile the shared profile
 
-In `Acquire`, wrap the block from `auto& rpm =` through the closing brace
-of `if (bench_hardware.RpmEstimateAvailable())` in
-`#if !defined(BAJOLS_WATER_TEMP_ADC_PIN)` and `#endif`. End the guard
-**before** `uint32_t flags;` so diagnostics still run.
-
-The capability describes what the build can report. Keep it set during
-sensor faults. An unadvertised ID causes `SetTelemetry` to reject the
-whole snapshot, which can make unrelated readings go stale.
-
-### 3. Compile a local variant
-
-After applying the example, run from the repository root with the
-[AVR toolchain](../firmware/BUILD_AND_PROVISION.md#toolchains). This
-compiles the actuator-enabled USB bench profile without uploading it.
+Run from the repository root with the
+[AVR toolchain](../firmware/BUILD_AND_PROVISION.md#toolchains).
+This compiles the actuator-enabled USB bench profile without uploading.
 
 ```sh
 arduino-cli compile --fqbn arduino:avr:mega \
   --libraries firmware/Libraries \
-  --build-property "compiler.cpp.extra_flags=$(cat firmware/mega-bench.flags) -DBAJOLS_WATER_TEMP_ADC_PIN=A2" \
+  --build-property "compiler.cpp.extra_flags=$(cat firmware/mega-bench.flags)" \
   firmware/vehicle
 ```
 
-Repeat without the added flag to check the original RPM build. For a real
-installation, document the probe, wiring, calibration and build option in
-the [sensor map](Sensor_notes/README.md) and [vehicle guide](../firmware/vehicle/README.md).
+For a build without this sensor, remove `-DBAJOLS_MS5837_30BA` from a
+local copy of the flags. The mask and record should disappear together.
 
-### 4. Show the value on the dashboard
+### 4. Display and simulate the value
 
-In [MainWindowViewModel.cs](../groundstation/Bajols.GroundStation/ViewModels/MainWindowViewModel.cs),
-add a property beside `Voltage`. The existing formatter divides by the scale,
-checks quality and freshness, and adds the simulated or estimated suffix.
+[MainWindowViewModel.cs](../groundstation/Bajols.GroundStation/ViewModels/MainWindowViewModel.cs)
+uses the existing formatter for scale, quality, freshness and provenance.
 
 ```csharp
-/// <summary>Water temperature from the external probe.</summary>
 public string WaterTemperature => Measurement(MeasurementId.WaterTemperature, 1000, "°C");
 ```
 
-In [SubmarineAttitude.axaml](../groundstation/Bajols.GroundStation/Views/SubmarineAttitude.axaml),
-add a labeled reading in the stack containing `BatteryUsage`. Check the
-layout at the smallest supported window size.
-
-```xml
-<TextBlock Text="Water temperature" FontSize="12" />
-<TextBlock Text="{Binding WaterTemperature}" FontSize="12" />
-```
-
-To exercise the UI first, in [SimulatedVehicle.cs](../groundstation/Bajols.Simulator/SimulatedVehicle.cs)
-change the measurement mask in `GetCapabilities()` from `0x7d` to `0xfd`
-and add this entry to the telemetry record array alongside depth.
-The existing `quality` includes both Valid and Simulated.
+[SubmarineAttitude.axaml](../groundstation/Bajols.GroundStation/Views/SubmarineAttitude.axaml)
+binds the value beside RPM. [SimulatedVehicle.cs](../groundstation/Bajols.Simulator/SimulatedVehicle.cs)
+includes bit `0x80` in the simulator mask `0xfd` and emits the following
+record with Valid and Simulated set.
 
 ```csharp
 new(MeasurementId.WaterTemperature, quality, 0, 18250),
 ```
 
-Reconnect the [simulator](../groundstation/README.md#operate-the-simulator)
-to refresh capabilities. Expect **18.25 °C SIM**. No camera, tether or
-radio driver changes are needed for this existing measurement ID.
+Connect the [simulator](../groundstation/README.md#operate-the-simulator)
+and expect **Water 18.25 °C SIM**. No bridge changes are required.
 
 ## Adapt the example to a slower digital probe
 
@@ -205,17 +160,16 @@ and test recovery on the next successful conversion.
 
 | Input or condition | Expected result |
 | --- | --- |
-| ADC 100, 175, 200, 900 | −5000, −1250, 0, 35000 m°C respectively, all valid |
-| ADC 99 or 901 | SensorFault, unknown age, dashboard shows `— °C` |
+| Simulated bus, D2 equals 256 × C5 | 20000 m°C, valid |
+| Bad calibration CRC or disconnected module | SensorFault, unknown age, dashboard shows `— °C` |
 | Shared vector `telemetry_depth_temperature` | ID 8, −1250 m°C, age 40 ms, valid and estimated |
-| Full bench with diagnostics available | 11 distinct IDs, water temperature present, RPM absent |
-| Original bench without the new flag | RPM retained, temperature absent |
+| Full bench with diagnostics available | 11 distinct IDs, temperature and RPM present, energy absent |
+| Same profile without the temperature flag | 10 records, temperature capability absent |
 | Stale sample or lost session | No current temperature displayed |
 | Successful reading after a fault | New value and age replace the fault |
 
-Add conversion tests using fixed counts, a snapshot test that checks the
-mask and maximum count, and desktop tests for stale, simulated and invalid
-readings. Run the [native and desktop suites](README.md#verify-a-change).
-The existing wire vector covers encoding, not probe conversion. On the
-bench, disconnect actuator power, compare against a reference thermometer
-at several points and check telemetry timing during faults and recovery.
+See the [driver tests](../firmware/tests/bcp/ms5837_tests.cpp) for examples
+of calibration, compensation and recovery checks. Run the
+[native and desktop suites](README.md#verify-a-change). On the bench,
+disconnect actuator power, compare against a reference thermometer at
+several points and check telemetry timing during faults and recovery.

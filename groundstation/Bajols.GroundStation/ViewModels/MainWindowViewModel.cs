@@ -1380,9 +1380,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// <summary>Fresh battery current in amps, or an unavailable placeholder.</summary>
     public string BatteryCurrent => Measurement(MeasurementId.BatteryCurrent, 1000, "A");
 
-    /// <summary>Charge and energy used since the onboard counter was reset.</summary>
-    public string BatteryUsage =>
-        $"{Measurement(MeasurementId.BatteryChargeUsed, 1, "mAh")} / {Measurement(MeasurementId.BatteryEnergyUsed, 1000, "Wh")} used";
+    /// <summary>Charge used since the onboard counter was reset.</summary>
+    public string BatteryUsage => $"{Measurement(MeasurementId.BatteryChargeUsed, 1, "mAh")} used";
+
+    /// <summary>Temperature at the water pressure sensor.</summary>
+    public string WaterTemperature => Measurement(MeasurementId.WaterTemperature, 1000, "°C");
 
     /// <summary>
     /// Fresh propulsion speed formatted in RPM with provenance, or an unavailable placeholder.

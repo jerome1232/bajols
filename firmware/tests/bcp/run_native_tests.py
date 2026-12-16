@@ -224,6 +224,7 @@ def main():
             ("codec_tests", ["BajolsProtocol.cpp"]),
             ("session_tests", ["BajolsProtocol.cpp", "BajolsSession.cpp"]),
             ("vc0706_tests", []),
+            ("ms5837_tests", []),
             ("endpoint_tests", ["BajolsProtocol.cpp", "BajolsSession.cpp", "BajolsEndpoint.cpp"]),
             ("storage_tests", ["BajolsProtocol.cpp", "BajolsSession.cpp", "BajolsStorage.cpp", "BajolsPersistence.cpp"]),
             ("monitor_tests", ["BajolsProtocol.cpp", "BajolsSession.cpp", "BajolsStorage.cpp",

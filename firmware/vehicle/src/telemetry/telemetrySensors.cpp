@@ -3,7 +3,7 @@
 #include <Arduino.h>
 #include <math.h>
 
-#if defined(BAJOLS_INA219_SHUNT_UOHM) || defined(BAJOLS_INA228_SHUNT_UOHM) || defined(BAJOLS_MPU6500_ADDRESS)
+#if defined(BAJOLS_INA219_SHUNT_UOHM) || defined(BAJOLS_INA228_SHUNT_UOHM) || defined(BAJOLS_MPU6500_ADDRESS) || defined(BAJOLS_MS5837_30BA)
 #include <Wire.h>
 #endif
 
@@ -125,30 +125,26 @@ constexpr uint8_t kAdcConfig = 0x01;
 constexpr uint8_t kShuntCal = 0x02;
 constexpr uint8_t kBusVoltage = 0x05;
 constexpr uint8_t kCurrent = 0x07;
-constexpr uint8_t kEnergy = 0x09;
 constexpr uint8_t kCharge = 0x0A;
 constexpr uint8_t kDiagnostics = 0x0B;
 constexpr uint8_t kDeviceId = 0x3F;
 constexpr uint16_t kConversionReady = 0x0001;
 constexpr uint16_t kMathOverflow = 0x0200;
-constexpr uint16_t kAccumulatorFaults = 0x0E00;
+constexpr uint16_t kAccumulatorFaults = 0x0600;
 constexpr uint16_t kContinuous = 0xBB6A;  // Bus and shunt, 1052 us, 16 averages.
 constexpr uint16_t kCalibration =
     static_cast<uint16_t>(13.1072 * BAJOLS_INA228_SHUNT_UOHM + 0.5);
 bool battery_initialized = false;
-bool battery_totals_valid = true;
+bool charge_valid = true;
 bool ina_responding = false;
 
 void ReadBattery(bcp::TelemetryRecord& voltage, bcp::Telemetry& telemetry) {
   auto& current = telemetry.records[telemetry.count++];
   ina_responding = false;
   auto& charge = telemetry.records[telemetry.count++];
-  auto& energy = telemetry.records[telemetry.count++];
   current = {bcp::MeasurementId::kBatteryCurrent, kSensorFault,
              bcp::kUnknownAgeMs, 0};
   charge = {bcp::MeasurementId::kBatteryChargeUsed, kSensorFault,
-            bcp::kUnknownAgeMs, 0};
-  energy = {bcp::MeasurementId::kBatteryEnergyUsed, kSensorFault,
             bcp::kUnknownAgeMs, 0};
 
   if (!battery_initialized) {
@@ -173,7 +169,7 @@ void ReadBattery(bcp::TelemetryRecord& voltage, bcp::Telemetry& telemetry) {
   if (adc_config != kContinuous) {
     // A sensor reset loses the onboard totals. Restore live readings only.
     battery_initialized = false;
-    battery_totals_valid = false;
+    charge_valid = false;
     return;
   }
   if ((diagnostics & kConversionReady) == 0) {
@@ -184,24 +180,16 @@ void ReadBattery(bcp::TelemetryRecord& voltage, bcp::Telemetry& telemetry) {
   voltage = {voltage.measurement_id, kValid, 0,
              static_cast<int32_t>((voltage_counts * 25 + 64) / 128)};
   if ((diagnostics & kAccumulatorFaults) != 0) {
-    battery_totals_valid = false;
+    charge_valid = false;
   }
   if ((diagnostics & kMathOverflow) == 0 && ReadRegister(kCurrent, 3, raw)) {
     current = {current.measurement_id, kValid, 0,
                static_cast<int32_t>(SignedValue(raw >> 4, 20))};
   }
-  if (battery_totals_valid && ReadRegister(kCharge, 5, raw)) {
+  if (charge_valid && ReadRegister(kCharge, 5, raw)) {
     // 1 mC per count, 3600 mC per mAh.
     charge = {charge.measurement_id, kValid, 0,
               static_cast<int32_t>(SignedValue(raw, 40) / 3600)};
-  }
-  if (battery_totals_valid && ReadRegister(kEnergy, 5, raw)) {
-    // 0.0512 J per count, 3.6 J per mWh.
-    const uint64_t milliwatt_hours = raw * 16 / 1125;
-    if (milliwatt_hours <= INT32_MAX) {
-      energy = {energy.measurement_id, kValid, 0,
-                static_cast<int32_t>(milliwatt_hours)};
-    }
   }
 }
 #endif
@@ -257,7 +245,7 @@ uint32_t BatteryDiagnostics(const bcp::TelemetryRecord& voltage) {
 void BeginTelemetrySensors() {
   // In the bench build, the PWM shield already initializes the shared bus.
 #if (defined(BAJOLS_INA219_SHUNT_UOHM) || defined(BAJOLS_INA228_SHUNT_UOHM) || \
-     defined(BAJOLS_MPU6500_ADDRESS)) && \
+     defined(BAJOLS_MPU6500_ADDRESS) || defined(BAJOLS_MS5837_30BA)) && \
     !defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   Wire.begin();
 #if defined(WIRE_HAS_TIMEOUT)

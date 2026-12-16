@@ -1130,7 +1130,7 @@ public sealed class SimulatedVehicle
         {
             lastTelemetry = now;
             var quality = TelemetryQuality.Valid | TelemetryQuality.Simulated;
-            output.Add(Emit(new Telemetry(new TelemetryRecord[] { new(MeasurementId.Depth, depthHealthy ? quality : TelemetryQuality.SensorFault | TelemetryQuality.Simulated, 0, DepthMm), new(MeasurementId.SupplyVoltage, quality, 0, 12000), new(MeasurementId.Heading, quality, 0, (int)Math.Round(HeadingDegrees * 100) % 36000), new(MeasurementId.Pitch, quality, 0, (int)Math.Round(PitchDegrees * 100)), new(MeasurementId.Roll, quality, 0, (int)Math.Round(RollDegrees * 100)), new(MeasurementId.PropulsionRpm, quality, 0, Math.Abs(ThrustEffort) * 3) })));
+            output.Add(Emit(new Telemetry(new TelemetryRecord[] { new(MeasurementId.Depth, depthHealthy ? quality : TelemetryQuality.SensorFault | TelemetryQuality.Simulated, 0, DepthMm), new(MeasurementId.SupplyVoltage, quality, 0, 12000), new(MeasurementId.Heading, quality, 0, (int)Math.Round(HeadingDegrees * 100) % 36000), new(MeasurementId.Pitch, quality, 0, (int)Math.Round(PitchDegrees * 100)), new(MeasurementId.Roll, quality, 0, (int)Math.Round(RollDegrees * 100)), new(MeasurementId.WaterTemperature, quality, 0, 18250), new(MeasurementId.PropulsionRpm, quality, 0, Math.Abs(ThrustEffort) * 3) })));
         }
 
         if (Age(now, lastObjects) >= ObjectReportIntervalMs && !SuppressObjects)
@@ -1218,7 +1218,7 @@ public sealed class SimulatedVehicle
     /// <summary>
     /// Describes only the control functions and measurements implemented by this simulated peer.
     /// </summary>
-    public static Capabilities GetCapabilities() => new(1, 1, 7, 31, 0x7d, BcpV1.MovementIntervalMs, BcpV1.CommandTimeoutMs,
+    public static Capabilities GetCapabilities() => new(1, 1, 7, 31, 0xfd, BcpV1.MovementIntervalMs, BcpV1.CommandTimeoutMs,
         BcpV1.TicketIntervalMs, BcpV1.TicketLifetimeMs, BcpV1.NeutralHoldMs, BcpV1.NeutralTolerance);
 
     /// <summary>

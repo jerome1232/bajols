@@ -215,7 +215,7 @@ The sketch acquires a BCP telemetry snapshot every 200 ms. Missing or invalid
 readings carry `SensorFault` and unknown age.
 
 - **Simulated bench battery.** With neither battery monitor compiled in, the
-  bench profile reports a fixed 12 V, 1 A, 450 mAh used, and 5.4 Wh used,
+  bench profile reports a fixed 12 V, 1 A and 450 mAh used,
   all marked simulated. A build configured for a real monitor reports
   unavailable readings if the monitor is disconnected.
 - **INA219 battery telemetry.** Set `BAJOLS_INA219_SHUNT_UOHM` to the
@@ -230,15 +230,15 @@ readings carry `SensorFault` and unknown age.
   side. Check that the onboard shunt fits the INA228’s ±163.84 mV range
   at expected peak current and is rated for the resulting dissipation. The
   3S pack is 11.1 V nominal, 12.6 V at full charge, 3,000 mAh and 33.3 Wh.
-  The ground station shows V, A, mAh used and Wh used. Totals start when
-  firmware initializes the monitor, so start with a charged pack for a
-  full-run total. Energy assumes discharge-only operation. A detected sensor
-  reset or accumulator overflow invalidates the totals until the controller
-  restarts. The monitor uses the INA228's hardware accumulators.
+  The ground station shows V, A and mAh used. The charge counter starts
+  when firmware initializes the monitor. A detected sensor reset, charge
+  overflow or math overflow invalidates charge until the controller restarts.
   [INA228 wiring and remaining-charge estimate](../../Documentation/Wiring/BATTERY_MONITOR.md)
-- **Selected depth sensor.** The [GY-MS5837-30BA](../../Documentation/Sensor_notes/README.md#depth-and-pressure)
-  requires an I²C driver and a surface pressure reference. Support is pending.
-  The ADC flags below apply only to the analog alternative.
+- **Water temperature.** The [GY-MS5837-30BA](../../Documentation/Sensor_notes/README.md#depth-and-pressure)
+  reports compensated temperature at I²C address `0x76` when
+  `BAJOLS_MS5837_30BA` is enabled (shared Mega bench flags). A missing
+  module reports unavailable. Pressure conversion and surface-referenced
+  depth are pending. The ADC flags below apply only to the analog alternative.
 - **Analog depth alternative.** The XGZP040 is treated as a 40 kPa differential or gauge sensor
   with an analog signal conditioned for the board's ADC. At the water surface
   and at a known positive reference pressure, measure ADC counts with the

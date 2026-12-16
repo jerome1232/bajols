@@ -9,14 +9,14 @@ record `0x05`. BCP record `0x0C` carries relative yaw from the gyro.
 | Instrument | Connection in the shared profile | What to expect |
 | --- | --- | --- |
 | PCA9685 output shield | I²C `0x40` | Reserves this address. Check shield status in Vehicle diagnostics. |
-| INA228 | I²C `0x41`, 1 mΩ shunt | Voltage, current, charge and energy. Verify [address and shunt](../Wiring/BATTERY_MONITOR.md) against the module. |
+| INA228 | I²C `0x41`, 1 mΩ shunt | Voltage, current and charge used. Verify [address and shunt](../Wiring/BATTERY_MONITOR.md) against the module. |
 | MPU-9250 or MPU-6500 | I²C `0x68` | Pitch, roll and startup-relative yaw. Keep the unit still during initialization. |
 | AK8963 | I²C `0x0C` via MPU bypass | Magnetic heading when available. Relative yaw can drift or re-zero after interruption. |
 | [Optional Adafruit #397](../DIVE_CAMERA.md#adafruit-397-vc0706) | Serial2 D16/D17, 38400 baud | Select `--camera vc0706`. Fit a voltage divider on D16. |
 | [Optional ArduCAM](../DIVE_CAMERA.md#arducam-mini-2mp-plus-default) | SPI D50–D53 and I²C `0x30` | Default driver when using the camera build helper. |
 | SEN0599 | [Serial3, D14/D15](../Wiring/MEGA_ACTUATORS.md#sen0599-front-sonar) | A forward object report. Range starts at the sensor face and bearing follows the beam. |
 | Propulsion RPM | Computed from applied PWM | An estimate. The profile does not sample an encoder. |
-| [GY-MS5837-30BA](#depth-and-pressure) | I²C `0x76`, D20/D21 | Selected for depth. Driver pending. The shared profile reports depth unavailable. |
+| [GY-MS5837-30BA](#depth-and-pressure) | I²C `0x76`, D20/D21 | Water temperature enabled. Depth remains unavailable. |
 
 To extend this map, follow the [water temperature example](../ADDING_SENSORS.md).
 
@@ -36,11 +36,19 @@ D20 (SDA) and D21 (SCL) bus. Keep the board and connections dry while
 exposing the sensing port to water pressure. The sensor rating does not
 establish a depth rating for the assembled vehicle.
 
-### Firmware integration plan
+### Temperature and depth
 
-- Validate the calibration PROM and its CRC. Schedule pressure and
-  temperature conversions across loop iterations. Apply the 30BA
-  compensation equations before computing depth.
+The shared Mega profile enables `BAJOLS_MS5837_30BA`. The
+[temperature driver](../../firmware/vehicle/src/telemetry/ms5837.h) checks
+the calibration CRC and reads compensated sensor temperature (ID `0x08`).
+Check the dashboard against a reference thermometer in the installed housing
+after thermal settling. A missing sensor or invalid conversion shows `— °C`.
+Physical operation remains unverified.
+
+Depth integration is pending. To add it later,
+
+- Interleave pressure and temperature conversions in the same driver.
+  Apply the 30BA pressure compensation equations.
 - Record a stable surface pressure in Pa before submerging. Keep depth
   unavailable until that reference is valid. Never assume a submerged
   restart occurred at the surface. For freshwater, use
@@ -49,10 +57,8 @@ establish a depth rating for the assembled vehicle.
 - Update the existing depth record (slot 0, BCP ID `0x01`). Preserve
   sample age and report failed reads as faults. Verify surface zero,
   known depths, disconnection and recovery against a reference.
-- Publishing absolute pressure (`0x02`) or water temperature (`0x08`)
-  separately requires [telemetry capacity](../ADDING_SENSORS.md#count-the-records-before-adding-one).
-  Compare sensor temperature with a reference in the installed housing
-  before treating it as water temperature.
+- Keep absolute pressure onboard unless there is a separate display need.
+  Sending it as `0x02` requires [telemetry capacity](../ADDING_SENSORS.md#count-the-records-before-adding-one).
 
 ## When a reading is missing
 

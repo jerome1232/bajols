@@ -236,6 +236,8 @@ public sealed class DashboardTests
             Assert.Equal(100, attitudeScene.ForwardObstacles[0].DistanceMillimetres);
             clearObjects.Command!.Execute(null);
             Until(() => attitudeScene.ForwardObstacles.Count == 0, vm);
+            Assert.Equal("18.25 °C SIM", vm.WaterTemperature);
+            Assert.Equal("— mAh used", vm.BatteryUsage);
             Assert.Equal(90, vm.HeadingAngle);
             Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Disarmed");
             vm.HoldInput(true);

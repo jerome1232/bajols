@@ -6,6 +6,10 @@
 #include "telemetry/benchCamera.h"
 
 #include "telemetry/telemetrySensors.h"
+#if defined(BAJOLS_MS5837_30BA)
+#include <Wire.h>
+#include "telemetry/ms5837.h"
+#endif
 
 #if defined(BAJOLS_MPU6500_ADDRESS)
 #if defined(BAJOLS_BCP_DEMO_TELEMETRY)
@@ -86,8 +90,7 @@ constexpr bool kSimulateBenchBattery = false;
 #endif
 constexpr uint32_t kFullBatteryTelemetryMask =
     bcp::MeasurementBit(MeasurementId::kBatteryCurrent) |
-    bcp::MeasurementBit(MeasurementId::kBatteryChargeUsed) |
-    bcp::MeasurementBit(MeasurementId::kBatteryEnergyUsed);
+    bcp::MeasurementBit(MeasurementId::kBatteryChargeUsed);
 #if defined(BAJOLS_INA228_SHUNT_UOHM)
 constexpr uint32_t kBatteryTelemetryMask =
     kFullBatteryTelemetryMask;
@@ -112,8 +115,17 @@ constexpr uint32_t kImuTelemetryMask =
 #else
 constexpr uint32_t kImuTelemetryMask = 0;
 #endif
-constexpr uint32_t kTelemetryMask =
+#if defined(BAJOLS_MS5837_30BA)
+Ms5837Temperature<TwoWire> water_temperature(Wire);
+constexpr uint32_t kTemperatureMask = bcp::MeasurementBit(MeasurementId::kWaterTemperature);
+#else
+constexpr uint32_t kTemperatureMask = 0;
+#endif
+constexpr uint32_t kTelemetryMask = kTemperatureMask |
     kBaseTelemetryMask | kBatteryTelemetryMask | kBenchTelemetryMask | kImuTelemetryMask;
+// Acquire emits at most one record per advertised measurement.
+static_assert(__builtin_popcountl(kTelemetryMask) <= bcp::kMaxTelemetryRecords,
+              "Too many measurements for one BCP snapshot.");
 // BCP SensorFault bit; never accompanied by Valid for unavailable instruments.
 constexpr uint8_t kUnavailableQuality = 8;
 // BCP Valid and Simulated bits.
@@ -206,9 +218,10 @@ bcp::Telemetry Acquire(uint32_t now) {
         MeasurementId::kBatteryCurrent, kDemoQuality, 0, 1000};
     telemetry.records[telemetry.count++] = {
         MeasurementId::kBatteryChargeUsed, kDemoQuality, 0, 450};
-    telemetry.records[telemetry.count++] = {
-        MeasurementId::kBatteryEnergyUsed, kDemoQuality, 0, 5400};
   }
+#if defined(BAJOLS_MS5837_30BA)
+  telemetry.records[telemetry.count++] = water_temperature.Sample(now);
+#endif
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   auto& rpm = telemetry.records[telemetry.count++];
   rpm = {MeasurementId::kPropulsionRpm, kUnavailableQuality,
@@ -288,6 +301,9 @@ void Step() {
 #endif
 #if defined(BAJOLS_MPU6500_ADDRESS)
   StepImuAttitude(now);
+#endif
+#if defined(BAJOLS_MS5837_30BA)
+  water_temperature.Step(now);
 #endif
   if (now - last_sample_at >= kSampleIntervalMs) {
     last_sample_at = now;
