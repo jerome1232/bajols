@@ -24,7 +24,8 @@ public partial class MainWindow : Window
         ("amber-crt", "Amber CRT", StationThemes.Amber),
         ("blue-crt", "Blue CRT", StationThemes.Blue),
         ("deep-sea", "Deep Sea", StationThemes.DeepSea),
-        ("dusk", "Dusk", StationThemes.Dusk)
+        ("dusk", "Dusk", StationThemes.Dusk),
+        ("pixel-art", "Pixel Art", StationThemes.PixelArt)
     ];
 
     private readonly string? themePreferenceFile;

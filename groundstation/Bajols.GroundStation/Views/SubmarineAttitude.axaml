@@ -6,14 +6,14 @@
              x:DataType="vm:MainWindowViewModel">
   <StackPanel Spacing="8">
     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-      <TextBlock Text="VEHICLE ATTITUDE · 3D" Foreground="{DynamicResource StationMuted}" FontSize="13" />
+      <TextBlock Text="VEHICLE ATTITUDE · 3D" Foreground="{DynamicResource StationSectionTitle}" FontSize="13" />
       <TextBlock Grid.Column="1" Text="{Binding AttitudeSource}" Foreground="{DynamicResource StationNotice}" FontSize="11" TextWrapping="Wrap" />
     </Grid>
     <Border Background="{DynamicResource StationDisplay}" CornerRadius="{DynamicResource StationPanelRadius}" Padding="8">
       <StackPanel Spacing="6">
         <Grid>
           <views:SubmarineScene x:Name="AttitudeScene" Height="316" TopOverlayHeight="88"
-                              Phosphor="{DynamicResource StationPhosphor}"
+                              Phosphor="{DynamicResource StationPhosphor}" PixelArt="{DynamicResource StationPixelArt}"
                               Heading="{Binding HeadingAngle}" Pitch="{Binding PitchAngle}" Roll="{Binding RollAngle}"
                               HasAttitude="{Binding HasAttitude}" UsesRelativeYaw="{Binding UsesRelativeYaw}" HasForwardRange="{Binding HasForwardRange}"
                               ForwardObstacles="{Binding ForwardObstacles}"

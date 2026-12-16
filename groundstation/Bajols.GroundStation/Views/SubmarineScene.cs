@@ -11,7 +11,7 @@ namespace Bajols.GroundStation.Views;
 /// Perspective-projected three-dimensional submarine with a fixed camera south
 /// of the vehicle. World axes are east/right, up, and north/into the screen.
 /// </summary>
-public sealed class SubmarineScene : Control
+public sealed partial class SubmarineScene : Control
 {
     /// <summary>Top space reserved for overlaid telemetry readouts.</summary>
     public static readonly StyledProperty<double> TopOverlayHeightProperty =
@@ -92,6 +92,8 @@ public sealed class SubmarineScene : Control
     /// Fixed compass-plane height below the vehicle's body origin.
     /// </summary>
     private const float FloorHeight = -0.9f;
+
+    private static readonly Color HullColor = Color.Parse("#69CCC4");
 
     /// <summary>
     /// Immutable low-poly model shared by all scene instances.
@@ -201,7 +203,7 @@ public sealed class SubmarineScene : Control
     static SubmarineScene()
     {
         AffectsRender<SubmarineScene>(HeadingProperty, PitchProperty, RollProperty, HasAttitudeProperty, UsesRelativeYawProperty,
-            HasForwardRangeProperty, ForwardObstaclesProperty, ObstaclePulseProperty, TopOverlayHeightProperty, PhosphorProperty);
+            HasForwardRangeProperty, ForwardObstaclesProperty, ObstaclePulseProperty, TopOverlayHeightProperty, PhosphorProperty, PixelArtProperty);
     }
 
     /// <summary>
@@ -311,9 +313,14 @@ public sealed class SubmarineScene : Control
         }
 
         Color? phosphor = PhosphorColor;
-        using (context.PushRenderOptions(new RenderOptions { EdgeMode = phosphor.HasValue ? EdgeMode.Aliased : EdgeMode.Unspecified }))
+        using (context.PushRenderOptions(new RenderOptions { EdgeMode = phosphor.HasValue || PixelArt ? EdgeMode.Aliased : EdgeMode.Unspecified }))
         using (context.PushClip(new Rect(Bounds.Size)))
         {
+            if (PixelArt)
+            {
+                DrawPixelGrid(context);
+            }
+
             DrawCompass(context);
             if (HasAttitude)
             {
@@ -498,7 +505,7 @@ public sealed class SubmarineScene : Control
     private void DrawLabel(DrawingContext context, string label, Point center, IBrush brush)
     {
         var text = new FormattedText(label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            PhosphorColor.HasValue ? new Typeface(StationThemes.Monospace) : Typeface.Default, 12, brush);
+            PixelArt || PhosphorColor.HasValue ? new Typeface(StationThemes.Monospace) : Typeface.Default, 12, brush);
         context.DrawText(text, new Point(center.X - text.Width / 2, center.Y - text.Height / 2));
     }
 
@@ -507,6 +514,12 @@ public sealed class SubmarineScene : Control
     /// </summary>
     private void DrawVehicle(DrawingContext context, Quaternion rotation)
     {
+        if (PixelArt)
+        {
+            DrawPixelHull(context, rotation);
+            return;
+        }
+
         var projected = new List<ProjectedFacet>(Mesh.Length);
         Color? phosphor = PhosphorColor;
 
@@ -568,7 +581,7 @@ public sealed class SubmarineScene : Control
     private static Facet[] CreateMesh()
     {
         var facets = new List<Facet>();
-        Color hull = Color.Parse("#69CCC4");
+        Color hull = HullColor;
         Color fins = Color.Parse("#3E9EAA");
         Color metal = Color.Parse("#A8DDE1");
         (float Z, float Radius)[] rings = [(-2.5f, 0.06f), (-2.15f, 0.27f),
