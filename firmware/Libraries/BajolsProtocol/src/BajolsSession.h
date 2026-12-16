@@ -64,6 +64,8 @@ struct ControllerProfile {
   bool bench_control;
   // Explicitly opt the Mega into depth interlocks and measured trim.
   bool depth_control;
+  // Zero disables onboard low-voltage evacuation.
+  uint16_t critical_battery_mv;
 };
 
 // Output intent only; neither these values nor codec packets drive actuators.
@@ -165,6 +167,10 @@ class SessionManager {
   // off-then-on qualification. PC actions must arrive through Receive instead.
   CommandResultCode LocalAction(MovementOwner source, MessageType action,
                                 uint32_t now);
+  // Accept a new local monitor acquisition, independent of serial traffic.
+  void UpdateBattery(const TelemetryRecord& voltage, uint32_t now);
+  bool BatteryTripped() const { return battery_tripped_; }
+
   // Asserts the trusted physical emergency input, immediately stopping intent.
   void SetEmergencyInput(bool asserted, uint32_t now);
   // Supplies observed procedure feedback; completion never clears a safety
@@ -192,6 +198,17 @@ class SessionManager {
   SessionId CurrentSession() const;
 
  private:
+  enum class BatteryBand : uint8_t { kUnknown, kLow, kMargin, kHealthy };
+  BatteryBand battery_band_ = BatteryBand::kUnknown;
+  uint32_t battery_since_ = 0;
+  uint32_t battery_at_ = 0;
+  bool battery_armed_ = false;
+  bool battery_ready_ = false;
+  bool battery_tripped_ = false;
+  bool BatteryBlocked() const {
+    return profile_.critical_battery_mv && !battery_ready_;
+  }
+
   // Native conformance tests inject otherwise impractical UINT32_MAX
   // boundaries.
   friend class SessionTestAccess;
@@ -294,7 +311,7 @@ class SessionManager {
                       BuoyancyTarget target, uint32_t now);
   // Applies a new arm/clear/disarm/stop action after identity checks.
   CommandResultCode ApplyAction(MessageType type, uint32_t now,
-                                bool command_loss_timeout = false);
+                                bool onboard = false);
   // Handles fixed-cache request identity and exactly-once action application.
   void Discrete(const Packet& packet, uint32_t now, PacketSink& sink);
   // Processes a syntax-checked PC packet after safety deadlines run.

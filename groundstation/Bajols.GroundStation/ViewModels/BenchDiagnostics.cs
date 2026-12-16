@@ -25,6 +25,8 @@ internal enum BenchFlags
     Ina228Enabled = 1 << 16,
     Ina228Responding = 1 << 17,
     VoltageFresh = 1 << 18,
+    BatteryInhibit = 1 << 19,
+    BatteryTrip = 1 << 20,
 }
 
 internal sealed record BenchDiagnostics(string Link, string Latch, string Owner = "Unknown",
@@ -52,7 +54,7 @@ internal sealed record BenchDiagnostics(string Link, string Latch, string Owner 
         var record = sample.Record;
         var age = clock.GetElapsedTime(sample.ReceivedAt).TotalMilliseconds + record.SampleAgeMs;
         if (record.QualityFlags != TelemetryQuality.Valid || record.SampleAgeMs == ushort.MaxValue ||
-            age < 0 || age >= freshnessMs || (record.Value & ~0x7ffff) != 0)
+            age < 0 || age >= freshnessMs || (record.Value & ~0x1fffff) != 0)
         {
             return new("Stale or invalid diagnostics", "Waiting for a fresh, supported sample.");
         }
@@ -83,6 +85,7 @@ internal sealed record BenchDiagnostics(string Link, string Latch, string Owner 
         }
         else
         {
+            Block(Has(BenchFlags.BatteryInhibit), "Waiting for sustained healthy pack voltage.");
             Block(!snapshot.TicketFresh, "Waiting for a fresh control ticket.");
             Block(!Has(BenchFlags.OwnerClosed) || status.MovementOwner != MovementOwner.Pc, "PC control is not selected.");
             Block(Has(BenchFlags.StopOpen), "D29 stop loop is open.");
@@ -109,6 +112,8 @@ internal sealed record BenchDiagnostics(string Link, string Latch, string Owner 
             !Has(BenchFlags.MpuEnabled) ? "Not configured" : !Has(BenchFlags.MpuFresh) ? "No recent motion sample" :
                 Has(BenchFlags.TiltReady) ? "Receiving · attitude ready" : "Receiving · awaiting gyro reference",
             !Has(BenchFlags.MpuEnabled) ? "Not configured" : Has(BenchFlags.CompassFresh) ? "Receiving" : "No recent field sample",
+            Has(BenchFlags.BatteryTrip) ? "Critical voltage triggered emergency stop" :
+            Has(BenchFlags.BatteryInhibit) ? "Arm inhibited · check pack voltage and monitor" :
             !Has(BenchFlags.Ina228Enabled) ? "Not configured" : !Has(BenchFlags.Ina228Responding) ? "Setup or register read incomplete" :
                 Has(BenchFlags.VoltageFresh) ? "Responding · voltage ready" : "Responding · voltage unavailable");
     }

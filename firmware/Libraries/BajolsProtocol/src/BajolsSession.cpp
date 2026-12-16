@@ -283,7 +283,40 @@ void SessionManager::RecordFault(FaultCode code, bool active) {
   }
 }
 
+// Only the local acquisition path supplies evidence. A telemetry retransmission
+// or a scheduler tick cannot complete either qualification interval.
+void SessionManager::UpdateBattery(const TelemetryRecord& voltage, uint32_t now) {
+  const int32_t threshold = profile_.critical_battery_mv;
+  if (!threshold) return;
+  Advance(now);
+  BatteryBand band = BatteryBand::kUnknown;
+  if (voltage.measurement_id == MeasurementId::kSupplyVoltage &&
+      voltage.quality_flags == 1 && voltage.sample_age_ms == 0 &&
+      voltage.value > 0 && voltage.value <= 65535L) {
+    band = voltage.value <= threshold ? BatteryBand::kLow :
+           voltage.value >= threshold + 300 ? BatteryBand::kHealthy : BatteryBand::kMargin;
+  }
+  if (band != battery_band_) battery_since_ = now;
+  battery_band_ = band;
+  battery_at_ = now;
+  const bool sustained = Age(now, battery_since_) >= 1000;
+  battery_ready_ = band == BatteryBand::kHealthy && sustained;
+  if (battery_armed_ && band == BatteryBand::kLow && sustained &&
+      (state_ == SafetyState::kArmed || state_ == SafetyState::kCommandLossFailsafe ||
+       state_ == SafetyState::kFaultFailsafe)) {
+    battery_tripped_ = true;
+    ApplyAction(MessageType::kEmergencyStop, now, /*onboard=*/true);
+  }
+  if (reset_pending_ && BatteryBlocked()) ApplyAction(MessageType::kEmergencyStop, now);
+}
+
 void SessionManager::Advance(uint32_t now) {
+  // A missed 5 Hz acquisition breaks continuity, including during EEPROM reset.
+  if (profile_.critical_battery_mv && Age(now, battery_at_) >= 400) {
+    battery_band_ = BatteryBand::kUnknown;
+    battery_ready_ = false;
+    if (reset_pending_) ApplyAction(MessageType::kEmergencyStop, now);
+  }
   if (pending_.active && Age(now, pending_.created_at) >= kHandshakeTimeoutMs) {
     pending_.active = false;
   }
@@ -311,7 +344,7 @@ void SessionManager::Advance(uint32_t now) {
   if (profile_.bench_control &&
       state_ == SafetyState::kCommandLossFailsafe &&
       Age(now, movement_.accepted_at) >= kBenchCommandLossLatchMs) {
-    ApplyAction(MessageType::kEmergencyStop, now, /*command_loss_timeout=*/true);
+    ApplyAction(MessageType::kEmergencyStop, now, /*onboard=*/true);
   }
   if (!Fresh(movement_, now)) {
     movement_.active = false;
@@ -375,6 +408,7 @@ void SessionManager::SetOwner(MovementOwner owner, uint32_t now) {
   if (static_cast<uint8_t>(owner) > 3 || owner == owner_) {
     return;
   }
+  battery_armed_ = false;
   owner_ = owner;
   if (profile_.bench_control && emergency_latched_ &&
       feedback_status_ == ActionStatus::kRunning) {
@@ -501,7 +535,8 @@ uint32_t SessionManager::EmergencyResetBlockers() const {
                 feedback_status_ == ActionStatus::kFailed ||
                 feedback_status_ == ActionStatus::kUnavailable);
   using namespace diagnostic;
-  return (!emergency_latched_ ? kNotLatched : 0) |
+  return (BatteryBlocked() ? kBatteryInhibit : 0) |
+         (!emergency_latched_ ? kNotLatched : 0) |
          (emergency_input_ ? kStopAsserted : 0) |
          (!ended ? kEvacuationPending : 0) |
          (reset_pending_ ? kResetPending : 0) |
@@ -536,7 +571,9 @@ void SessionManager::CompleteEmergencyWrite(uint32_t token, bool verified,
   if (reset_pending_ && !emergency_write_.latched && !emergency_input_) {
     reset_pending_ = false;
     emergency_latched_ = false;
+    battery_tripped_ = false;
     // Reset returns to disarmed. Unresolved faults still block arming.
+    battery_armed_ = false;
     command_loss_latched_ = false;
     fault_latched_ = false;
     state_ = SafetyState::kDisarmed;
@@ -653,14 +690,14 @@ bool SessionManager::LocalBuoyancy(MovementOwner source, uint32_t sequence,
 }
 
 CommandResultCode SessionManager::ApplyAction(MessageType type, uint32_t now,
-                                               bool command_loss_timeout) {
+                                               bool onboard) {
   if (type == MessageType::kEmergencyStop) {
     const bool start_bench_evacuation =
         profile_.bench_control &&
         (state_ == SafetyState::kArmed ||
          (profile_.depth_control && (state_ == SafetyState::kFaultFailsafe ||
                                      state_ == SafetyState::kCommandLossFailsafe)) ||
-         (command_loss_timeout && state_ == SafetyState::kCommandLossFailsafe)) &&
+         (onboard && state_ == SafetyState::kCommandLossFailsafe)) &&
         owner_ == MovementOwner::kPc && !emergency_input_ &&
         (profile_.capabilities.supported_systems & 1U) != 0;
     bool needs_write = !emergency_latched_ || reset_pending_;
@@ -680,6 +717,7 @@ CommandResultCode SessionManager::ApplyAction(MessageType type, uint32_t now,
   if (type == MessageType::kDisarm) {
     if (state_ == SafetyState::kArmed) {
       state_ = SafetyState::kDisarmed;
+      battery_armed_ = false;
       cause_ = SafetyCause::kExplicitDisarm;
       ChangeGeneration();
     } else if (state_ == SafetyState::kDisarmed) {
@@ -693,7 +731,7 @@ CommandResultCode SessionManager::ApplyAction(MessageType type, uint32_t now,
   if (emergency_latched_) {
     return CommandResultCode::kLocalResetRequired;
   }
-  if (BlockingFault()) {
+  if (BlockingFault() || BatteryBlocked()) {
     return CommandResultCode::kBlockingFault;
   }
   if ((type == MessageType::kArm && state_ != SafetyState::kDisarmed) ||
@@ -709,6 +747,7 @@ CommandResultCode SessionManager::ApplyAction(MessageType type, uint32_t now,
     return CommandResultCode::kNeutralHoldIncomplete;
   }
   if (type == MessageType::kArm) {
+    battery_armed_ = true;
     state_ = SafetyState::kArmed;
     cause_ = SafetyCause::kExplicitArm;
     armed_at_ = now;
@@ -718,6 +757,7 @@ CommandResultCode SessionManager::ApplyAction(MessageType type, uint32_t now,
                  ? SafetyCause::kFaultFailsafeCleared
                  : SafetyCause::kCommandLossFailsafeCleared;
     state_ = SafetyState::kDisarmed;
+    battery_armed_ = false;
     command_loss_latched_ = false;
     fault_latched_ = false;
   }
@@ -1092,7 +1132,7 @@ VehicleStatus SessionManager::Status(uint32_t now) {
   if (emergency_latched_) {
     status.arming_blockers |= 32U;
   }
-  if (BlockingFault()) {
+  if (BlockingFault() || BatteryBlocked()) {
     status.arming_blockers |= 64U;
   }
   if (service_required_ ||

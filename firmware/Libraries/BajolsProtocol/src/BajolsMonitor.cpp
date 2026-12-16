@@ -102,6 +102,7 @@ void MonitoringRuntime::Step(BytePort& port, MillisecondClock& clock) {
       return;
     }
     auto profile = Profile(telemetry_mask_, bench_control_, object_reporting_);
+    profile.critical_battery_mv = critical_battery_mv_;
     if (depth_control_) {
       profile.depth_control = true;
       profile.intervention_depth_mm = 4500;
@@ -146,6 +147,7 @@ bool MonitoringRuntime::ReadDiagnostics(uint32_t& flags) const {
   if (!ready_) return false;
   const SessionManager& manager = storage_.active.manager;
   flags = manager.EmergencyResetBlockers();
+  if (manager.BatteryTripped()) flags |= diagnostic::kBatteryTrip;
   if (manager.PendingEmergencyWrite().token == 0xFFFFFFFFUL)
     flags |= diagnostic::kTokenExhausted;
   if (journal_.State() == JournalState::kFailed ||
@@ -210,6 +212,10 @@ bool MonitoringRuntime::SetBenchInputs(bool pc_selected, bool stop_asserted,
   manager.SetEmergencyInput(stop_asserted, now);
   manager.SetOwner(pc_selected ? MovementOwner::kPc : MovementOwner::kNone, now);
   return true;
+}
+
+void MonitoringRuntime::UpdateBattery(const TelemetryRecord& voltage, uint32_t now) {
+  if (ready_) storage_.active.manager.UpdateBattery(voltage, now);
 }
 
 void MonitoringRuntime::UpdateDepth(const TelemetryRecord& depth, uint32_t now) {

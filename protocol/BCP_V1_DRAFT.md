@@ -522,6 +522,8 @@ authority and does not replace status, ownership, ticket or reset checks.
 | 16 | Ina228Enabled |
 | 17 | Ina228Responding |
 | 18 | VoltageFresh |
+| 19 | BatteryInhibit — pack voltage has yet to qualify for arm or reset |
+| 20 | BatteryTrip — critical voltage triggered this latch during the current boot |
 
 Relative yaw spans 0–35999 and may re-zero after the IMU reacquires its startup reference.
 

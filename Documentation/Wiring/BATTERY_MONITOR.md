@@ -9,6 +9,45 @@ at `0x41` with a 1 mΩ shunt. Match both settings to the module. To use an
 [INA219](MEGA_ACTUATORS.md#ina219-battery-monitor), remove both INA228 flags
 before selecting the INA219 driver.
 
+## Critical battery evacuation
+
+The [Mega bench build](../../firmware/mega-bench.flags) enables
+`-DBAJOLS_CRITICAL_BATTERY_MV=10500`. Change the pack threshold in millivolts
+and rebuild to tune it. Removing that flag disables automatic battery evacuation.
+The starting value of **10.5 V under load** averages 3.5 V per cell on 3S.
+It follows the voltage example in [ArduSub’s battery failsafe guide](https://ardupilot.org/sub/docs/failsafe-battery.html).
+The timing below is specific to Bajols. Validate it with your pack and loads.
+Pack voltage alone cannot reveal one weak cell.
+
+- The Mega reads supply voltage every 200 ms. While armed, readings at or
+  below the threshold spanning one second trigger the emergency latch,
+  cancel thrust and request one second of pump-out. The same protection
+  continues through command loss and depth faults with PC ownership retained.
+  D29, owner selection and shield interlocks still apply. The pump timer
+  cannot confirm that the vehicle surfaced.
+- Invalid, simulated, zero or stale readings and gaps of 400 ms or more
+  break confirmation. Losing the monitor alone does not start the pump
+  or stop an armed vehicle. A low pack at startup or while disarmed keeps
+  the pump idle.
+- Arming, clearing a failsafe and resetting the latch require one second at
+  least 300 mV above the trip threshold (10.8 V by default). A rebound
+  cannot clear the latch automatically. Check the ground station diagnostics
+  for the battery trip reason before cycling power. The emergency latch
+  persists after a verified EEPROM write. The reason lasts until reset or reboot.
+
+### Bench verification
+
+1. With actuator power isolated, use a current-limited adjustable supply
+   at the monitored input. Verify the displayed voltage against a meter.
+   Start above 10.8 V, clear any startup latch and qualify neutral to arm.
+2. Dip below 10.5 V for 400 ms and recover. Verify the latch stays clear.
+   Hold below threshold for two seconds and check for emergency stop and
+   a single pump-out command. Restore voltage and verify manual reset is required.
+3. Before water trials, measure voltage sag during normal thrust and confirm
+   that the controller and pump can finish evacuation before any power cutoff.
+   Use a secured, primed pump for loaded testing. Raise the trip threshold if
+   reserve is insufficient. Keep independent pack protection in place.
+
 ## High-side wiring
 
 Use the battery-monitor module's onboard shunt. The INA228 IC measures the
