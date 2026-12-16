@@ -33,6 +33,9 @@ In the vehicle sketch,
 `Acquire` builds a fresh snapshot every 200 ms. Follow the measurement ID,
 quality flags and sample age to the desktop. A new packet can carry an old sample.
 
+The [depth-controlled profile](DEPTH_BUOYANCY.md) also feeds calibrated depth
+directly to the session interlocks and ballast controller on each vehicle pass.
+
 Forward sonar follows a separate path through [FrontSonar](../firmware/vehicle/src/telemetry/frontSonar.cpp),
 [object reports](../protocol/BCP_OBJECT_REPORTING_PROPOSAL.md) and
 [ObjectReportCache](../groundstation/Bajols.Communication/ObjectReportCache.cs).

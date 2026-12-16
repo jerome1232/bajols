@@ -36,7 +36,7 @@ Remove the module's
 pins to `ENA` and `ENB` respectively. These jumpers are separate from the
 module's 5 V regulator jumper. The Mega, shield and L298N logic share ground.
 The Mega connects to the shield through SDA (D20) and SCL (D21) at I²C address
-`0x40`. Channels 4–15 are unassigned. Mega D27 is available.
+`0x40`. Channels 4–15 are unassigned. The [depth-controlled profile](../DEPTH_BUOYANCY.md) reserves D27 for surface zero.
 
 The shield runs all channels at a shared nominal **50 Hz** for the servos.
 Channel 2 provides a logic-level duty signal to the L298N's TTL-compatible
@@ -96,6 +96,7 @@ read LOW and open contacts read HIGH.
 
 | Mega pin | Contact type | Closed to ground (LOW) | Open (HIGH) |
 | --- | --- | --- | --- |
+| D27 (depth trim only) | Normally open pushbutton | Collect surface samples with D28 open | Release to accept stable zero |
 | D28 | Maintained PC ownership selector | Select ground-station control | No movement owner |
 | D29 | Normally closed emergency-stop loop | Stop loop healthy | Assert emergency stop, including on a broken or disconnected wire |
 
@@ -115,7 +116,7 @@ to interrupt motor power when the controller cannot respond.
   positive dive requests nose down.
 - Channel 2 drives L298N `ENA`, with direction on D22/D23 as shown above.
   Allow up to **100%** motor PWM duty in either direction.
-- While armed, **Neutral** applies electrical braking, **Positive** runs the
+- In the direct dry bench build, while armed, **Neutral** applies electrical braking, **Positive** runs the
   ballast pump forward (out), and **Negative** runs it in reverse (in). Verify
   that D24 high pumps out with the actual motor wiring. Loss of fresh control
   input brakes the pump. Disarm and loss of ownership disable the bridge.
@@ -133,8 +134,8 @@ to interrupt motor power when the controller cannot respond.
   servos. Reset and reconnect each require a new explicit Arm command before
   motion resumes.
 
-The normal in-water profile retains its calibrated depth and ballast
-requirements.
+The [opt-in trim profile](../DEPTH_BUOYANCY.md) requires referenced depth for
+arming and replaces direct pump commands with measured corrections.
 
 ### Build and connect
 

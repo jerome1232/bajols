@@ -31,6 +31,7 @@ and connect through the shore ESP32’s USB serial port.
 | `BAJOLS_BCP_ENABLE_BENCH_CONTROL` | Mega-only dry bench control for propulsion and control surfaces. Requires writable identity storage and physical switches. |
 | `BAJOLS_MPU6500_ADDRESS` | Enables MPU attitude. Choose either this driver or demo telemetry. |
 | `BAJOLS_MPU_USB_CALIBRATION` | Enables USB maintenance and stored corrections on a writable Mega with the MPU driver. Incompatible with Serial1. |
+| `BAJOLS_DEPTH_BUOYANCY` | [Experimental depth-based trim](../../Documentation/DEPTH_BUOYANCY.md). Requires MS5837, D27 surface zero and Mega bench control. |
 | `BAJOLS_MS5837_30BA` | Read compensated temperature over I²C at `0x76`. Enabled in the shared Mega bench profile. [Sensor checks](../../Documentation/Sensor_notes/README.md#depth-and-pressure) |
 | `BAJOLS_CAMERA_CS` | Mega bench SPI chip-select pin. Use the [camera build helper](../../Documentation/DIVE_CAMERA.md) for the correct driver. |
 | `BAJOLS_CAMERA_VC0706` | Adafruit #397 on Mega Serial2 at 38400 baud. Select with `--camera vc0706` instead of defining a camera CS pin. |
@@ -299,8 +300,8 @@ readings carry `SensorFault` and unknown age.
 - **Water temperature.** The [GY-MS5837-30BA](../../Documentation/Sensor_notes/README.md#depth-and-pressure)
   reports compensated temperature at I²C address `0x76` when
   `BAJOLS_MS5837_30BA` is enabled (shared Mega bench flags). A missing
-  module reports unavailable. Pressure conversion and surface-referenced
-  depth are pending. The ADC flags below apply only to the analog alternative.
+  module reports unavailable. Enable `BAJOLS_DEPTH_BUOYANCY` for pressure conversion
+  and surface-referenced depth. The ADC flags below apply only to the analog alternative.
 - **Analog depth alternative.** The XGZP040 is treated as a 40 kPa differential or gauge sensor
   with an analog signal conditioned for the board's ADC. At the water surface
   and at a known positive reference pressure, measure ADC counts with the

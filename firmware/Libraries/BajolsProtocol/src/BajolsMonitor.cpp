@@ -18,9 +18,8 @@ MonitoringRuntime::ContextStorage::~ContextStorage() {}
 
 MonitoringRuntime::Context::Context(IdentityJournal& journal,
                                     const VerifiedBootState& boot,
-                                    uint32_t telemetry_mask, bool bench_control,
-                                    bool object_reporting)
-    : manager(Profile(telemetry_mask, bench_control, object_reporting), boot),
+                                    const ControllerProfile& profile)
+    : manager(profile, boot),
       endpoint(manager),
       persistence(journal, manager) {}
 
@@ -102,8 +101,14 @@ void MonitoringRuntime::Step(BytePort& port, MillisecondClock& clock) {
       failed_ = true;
       return;
     }
-    new (static_cast<void*>(&storage_.active))
-        Context(journal_, boot, telemetry_mask_, bench_control_, object_reporting_);
+    auto profile = Profile(telemetry_mask_, bench_control_, object_reporting_);
+    if (depth_control_) {
+      profile.depth_control = true;
+      profile.intervention_depth_mm = 4500;
+      profile.release_depth_mm = 4000;
+      profile.depth_stale_ms = 400;
+    }
+    new (static_cast<void*>(&storage_.active)) Context(journal_, boot, profile);
     if (camera_) storage_.active.manager.AttachCamera(*camera_);
     ready_ = true;
     return;  // Keep the final startup read separate from runtime storage work.
@@ -205,6 +210,21 @@ bool MonitoringRuntime::SetBenchInputs(bool pc_selected, bool stop_asserted,
   manager.SetEmergencyInput(stop_asserted, now);
   manager.SetOwner(pc_selected ? MovementOwner::kPc : MovementOwner::kNone, now);
   return true;
+}
+
+void MonitoringRuntime::UpdateDepth(const TelemetryRecord& depth, uint32_t now) {
+  if (!ready_ || !depth_control_) return;
+  const bool valid = depth.measurement_id == MeasurementId::kDepth && depth.quality_flags == 1;
+  storage_.active.manager.SetDepth(depth.value, valid, now, depth.sample_age_ms);
+}
+
+void MonitoringRuntime::ReportTrim(BuoyancyAction action, ActionStatus status,
+                                   EstimatedBuoyancy estimate, uint32_t now) {
+  if (!ready_ || !depth_control_ || action == BuoyancyAction::kEmergencyEvacuation) return;
+  auto& manager = storage_.active.manager;
+  if (manager.Outputs(now).buoyancy == action) {
+    manager.SetBuoyancyFeedback(action, status, estimate, now);
+  }
 }
 
 ControlOutputs MonitoringRuntime::BenchOutputs(uint32_t now) {

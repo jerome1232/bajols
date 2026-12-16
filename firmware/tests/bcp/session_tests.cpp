@@ -1090,6 +1090,39 @@ void TestCamera() {
   Check(source.resets == 2 && source.reads == 1, "old camera session rejected");
 }
 
+void TestDepthControlledMega() {
+  auto profile = Profile();
+  profile.autonomy_configured = false;
+  profile.bench_control = profile.depth_control = true;
+  profile.depth_stale_ms = 400;
+  Peer peer(0, profile);
+  peer.Qualify();
+  peer.manager.SetDepth(0, false, peer.now);
+  Check(peer.Action(bcp::MessageType::kArm) == bcp::CommandResultCode::kBlockingFault,
+        "depth profile cannot arm without reference");
+  peer.Arm();
+  peer.Send(peer.Movement(500, 0, 100));
+  peer.Buoyancy(bcp::BuoyancyTarget::kNegative);
+  Check(peer.manager.Outputs(peer.now).allow_fill, "depth healthy and unrestricted");
+  peer.manager.SetDepth(4500, true, peer.now);
+  auto out = peer.manager.Outputs(peer.now);
+  Check(!out.allow_fill && out.dive == 0 && out.buoyancy == bcp::BuoyancyAction::kSeekNeutral,
+        "intervention overrides fill and down planes while thrusting");
+  peer.manager.SetDepth(4500, true, peer.now, 350);
+  peer.At(peer.now + 50);
+  auto status = peer.manager.Status(peer.now);
+  Check(status.safety_state == bcp::SafetyState::kFaultFailsafe &&
+        peer.manager.Outputs(peer.now).forward == 0 &&
+        status.buoyancy_action_status == bcp::ActionStatus::kUnavailable,
+        "stale sample stops thrust even when delivered recently");
+  Check(peer.Action(bcp::MessageType::kEmergencyStop) == bcp::CommandResultCode::kAccepted &&
+        peer.manager.Outputs(peer.now).action_status == bcp::ActionStatus::kRunning,
+        "emergency pump-out remains available after depth failure");
+  peer.manager.SetEmergencyInput(true, peer.now);
+  Check(peer.manager.Outputs(peer.now).action_status == bcp::ActionStatus::kUnavailable,
+        "physical stop cuts emergency pump-out");
+}
+
 }  // namespace
 
 // Runs portable stateful scenarios independently of the stateless codec suite.
@@ -1107,6 +1140,7 @@ int main() {
   TestStateMatrix();
   TestMonitorCapabilities();
   TestBenchControl();
+  TestDepthControlledMega();
   TestCamera();
   printf(
       "PASS: portable session/authorization scenario groups (T01-T30, "

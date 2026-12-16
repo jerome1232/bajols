@@ -300,6 +300,10 @@ Match the EEPROM base to the manifest. USB calibration reserves bytes
 If an existing journal overlaps that range, omit the calibration flag and
 keep the provisioned base. The tagged bench build assumes base zero.
 
+For closed-loop ballast, use the separate [depth trim build](../Documentation/DEPTH_BUOYANCY.md).
+It requires D27 surface zero and changes pump behavior. The direct pump
+checks below apply to the dry bench build only.
+
 The shared profile enables `BAJOLS_MS5837_30BA` for [water temperature](../Documentation/Sensor_notes/README.md#depth-and-pressure)
 at `0x76`. The USB and Serial1 camera builds inherit this flag. Remove it
 from a local flags file to omit the sensor. Leaving the flag enabled with

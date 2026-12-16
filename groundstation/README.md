@@ -28,8 +28,10 @@ Direct USB and simulator sessions have no RF readings.
 The [Mega bench profile](../Documentation/Sensor_notes/README.md#mega-bench-telemetry-slots)
 shows **Water** in °C above estimated RPM. A dash means the sample is
 missing, stale or invalid. Check the [MS5837 wiring and build flag](../Documentation/Sensor_notes/README.md#depth-and-pressure).
-The temperature reading works independently of the depth gauge. This
-profile does not yet derive depth from pressure.
+The shared dry bench profile reads temperature only. With the
+[depth-controlled build](../Documentation/DEPTH_BUOYANCY.md), establish
+surface zero before arming. Center thrust and dive planes for passive trim.
+Watch the buoyancy action and estimate in **Vehicle status**.
 
 The opposite side shows voltage, current and **mAh used** since the INA228
 counter started. The display omits Wh. See the [battery guide](../Documentation/Wiring/BATTERY_MONITOR.md#charge-used-and-estimated-remaining)

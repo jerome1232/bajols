@@ -74,10 +74,10 @@ The states below describe agreed behavior. Numeric encodings are in section 12.
 
 Configured neutral ballast controls do not imply neutral buoyancy.
 
-Emergency stop takes priority over all other states. The implementation of
-neutral-buoyancy recovery and ballast blow remains deferred to the onboard hardware
-and controller design. The current pump/solenoid arrangement is a stand-in, not a
-validated final ballast mechanism.
+Emergency stop takes priority over all other states. The experimental
+[Mega trim profile](../Documentation/DEPTH_BUOYANCY.md) estimates passive
+drift and commands bounded pump corrections. Its separate timed emergency
+pump-out cannot verify evacuation. Physical validation remains pending.
 
 ### Agreed normal buoyancy control
 
@@ -105,9 +105,10 @@ surfaces and water motion can affect vertical movement. Insufficient feedback mu
 not be reported as successful recovery.
 
 Expiry changes the controller's target; it cannot instantly undo existing negative
-buoyancy. The onboard algorithm, adjustment limits, feedback, tolerances and
-completion criteria remain unresolved. Neither fresh commands nor a target request
-authorize unbounded ballast adjustment.
+buoyancy. Adjustment limits, tolerances and completion criteria belong to the
+vehicle profile. Neither fresh commands nor a target request authorize unbounded
+ballast adjustment. The Mega trim profile pauses normal corrections during
+thrust and dive-plane effort while continuing to enforce depth restrictions.
 
 ### Agreed depth limit
 
