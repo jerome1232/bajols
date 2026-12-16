@@ -104,6 +104,8 @@ public sealed class InputAndConfigurationTests
     [InlineData("buffer_bytes: 999999999")]
     [InlineData("dead_zone: 0.5")]
     [InlineData("input_freshness_ms: 500")]
+    [InlineData("depth_gauge_maximum_metres: 0")]
+    [InlineData("depth_gauge_maximum_metres: .NaN")]
     [InlineData("read_timeout_ms: -1")]
     public void Invalid_yaml_and_unsafe_values_are_rejected(string yaml)
     {
@@ -128,6 +130,7 @@ public sealed class InputAndConfigurationTests
         var config = new StationConfiguration();
         config.Validate();
         Assert.Equal("simulator", config.Transport);
+        Assert.Equal(4.5, config.DepthGaugeMaximumMetres);
         Assert.Throws<ConfigurationException>(() => StationConfiguration.Load(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))));
         string path = Path.GetTempFileName();
         try
@@ -136,6 +139,22 @@ public sealed class InputAndConfigurationTests
             Assert.Equal("simulator", StationConfiguration.Load(path).Transport);
             File.WriteAllText(path, new string('x', 16385));
             Assert.Throws<ConfigurationException>(() => StationConfiguration.Load(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>YAML can set a bounded depth gauge scale for the vehicle display.</summary>
+    [Fact]
+    public void Depth_gauge_limit_is_configurable_in_yaml()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "schema_version: 1\ntransport: simulator\ndepth_gauge_maximum_metres: 10\n");
+            Assert.Equal(10, StationConfiguration.Load(path).DepthGaugeMaximumMetres);
         }
         finally
         {

@@ -11,7 +11,7 @@
     </Grid>
     <Border Background="{DynamicResource StationDisplay}" CornerRadius="{DynamicResource StationPanelRadius}" Padding="8">
       <StackPanel Spacing="6">
-        <Grid>
+        <Grid x:Name="AttitudeViewport" Height="316" ClipToBounds="True">
           <views:SubmarineScene x:Name="AttitudeScene" Height="316" TopOverlayHeight="88"
                               Phosphor="{DynamicResource StationPhosphor}" PixelArt="{DynamicResource StationPixelArt}"
                               Heading="{Binding HeadingAngle}" Pitch="{Binding PitchAngle}" Roll="{Binding RollAngle}"
@@ -19,8 +19,9 @@
                               ForwardObstacles="{Binding ForwardObstacles}"
                               ObstaclePulse="{Binding ForwardObstaclePulse}"
                               AutomationProperties.Name="3D vehicle attitude. Zero degrees points into the screen." />
-          <Grid x:Name="TelemetryOverlay" HorizontalAlignment="Center" VerticalAlignment="Top"
-                Width="480" Margin="0,94,0,0" ColumnDefinitions="*,*" IsHitTestVisible="False">
+          <Grid x:Name="TelemetryAndGauge" HorizontalAlignment="Center" VerticalAlignment="Stretch" Width="640" ColumnDefinitions="*,*,140" IsHitTestVisible="False">
+          <Grid x:Name="TelemetryOverlay" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Top"
+                  Margin="0,94,0,0" ColumnDefinitions="*,*">
             <StackPanel Spacing="1" HorizontalAlignment="Left">
               <TextBlock Text="{Binding Voltage}" FontSize="16" FontWeight="SemiBold" />
               <TextBlock Text="{Binding BatteryCurrent}" FontSize="12" />
@@ -30,15 +31,10 @@
               <TextBlock Text="{Binding WaterTemperature, StringFormat='Water {0}'}" FontSize="12" />
               <TextBlock Text="{Binding MotorRpm}" FontSize="16" FontWeight="SemiBold" />
             </StackPanel>
-          </Grid>
-          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,380,8"
-                      Spacing="1" IsHitTestVisible="False">
-            <TextBlock x:Name="HeadingDirection" Text="{Binding HeadingDirection}" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" />
-            <TextBlock x:Name="HeadingDegrees" Text="{Binding HeadingDegreesLabel}" Foreground="{DynamicResource StationMuted}" FontSize="11" HorizontalAlignment="Center" />
-          </StackPanel>
-          <Canvas x:Name="DepthGauge" Width="140" Height="64" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="400,88,0,0" IsHitTestVisible="False"
-                  AutomationProperties.Name="Depth scale: surface at zero metres, maximum at 4.5 metres">
-            <Border Canvas.Left="36" Canvas.Top="8" Width="8" Height="48" CornerRadius="3">
+            </Grid>
+          <Canvas x:Name="DepthGauge" Grid.Column="2" Width="140" HorizontalAlignment="Left" VerticalAlignment="Stretch" Margin="8,4,0,4" IsHitTestVisible="False"
+                  AutomationProperties.Name="Depth scale, maximum set by station YAML">
+            <Border Canvas.Left="42" Canvas.Top="8" Width="5" Height="300" CornerRadius="3" Opacity="0.42">
               <Border.Background>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
                   <GradientStop Offset="0" Color="#69CCC4" />
@@ -47,14 +43,29 @@
                 </LinearGradientBrush>
               </Border.Background>
             </Border>
-            <Border x:Name="DepthMarker" Canvas.Left="31" Canvas.Top="{Binding DepthIndicatorOffset}" Width="18" Height="4"
-                    Background="{Binding DepthWarningBrush}" BorderBrush="{DynamicResource StationMarker}" BorderThickness="1"
+            <ItemsControl ItemsSource="{Binding DepthGaugeTicks}" IsHitTestVisible="False">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DepthGaugeTick">
+                <Border Canvas.Top="{Binding Top}" Canvas.Left="{Binding Left}"
+                        Width="{Binding Length}" Height="{Binding Thickness}"
+                        Background="#B8D1D7" Opacity="0.58" />
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border x:Name="DepthMarker" Canvas.Left="35" Canvas.Top="{Binding DepthIndicatorOffset}" Width="20" Height="4"
+                    Background="{Binding DepthWarningBrush}" BorderBrush="{DynamicResource StationMarker}" BorderThickness="1" Opacity="0.86"
                     IsVisible="{Binding HasDepth}" />
-            <TextBlock Canvas.Left="0" Canvas.Top="0" Text="0 m" Foreground="{DynamicResource StationMuted}" FontSize="11" />
-            <TextBlock Canvas.Left="0" Canvas.Top="48" Text="4.5 m" Foreground="#F14959" FontSize="11" />
-            <TextBlock x:Name="DepthReadout" Canvas.Left="54" Canvas.Top="24" Text="{Binding Depth}"
+            <TextBlock Canvas.Left="0" Canvas.Top="0" Text="0 m" Foreground="{DynamicResource StationMuted}" FontSize="11" Opacity="0.78" />
+            <TextBlock Canvas.Left="0" Canvas.Top="300" Text="{Binding DepthGaugeMaximumMetres, StringFormat='{}{0:0.##} m'}" Foreground="{DynamicResource StationMuted}" FontSize="11" Opacity="0.78" />
+            <TextBlock x:Name="DepthReadout" Canvas.Left="54" Canvas.Top="{Binding DepthIndicatorOffset}" Text="{Binding Depth}"
                        Foreground="{Binding DepthWarningBrush}" FontSize="12" FontWeight="SemiBold" />
           </Canvas>
+          </Grid>
+          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,380,8"
+                      Spacing="1" IsHitTestVisible="False">
+            <TextBlock x:Name="HeadingDirection" Text="{Binding HeadingDirection}" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" />
+            <TextBlock x:Name="HeadingDegrees" Text="{Binding HeadingDegreesLabel}" Foreground="{DynamicResource StationMuted}" FontSize="11" HorizontalAlignment="Center" />
+          </StackPanel>
+
           <Border x:Name="VehicleStatusOverlay" HorizontalAlignment="Left" VerticalAlignment="Top"
                   Width="280" Margin="8,88,8,8" Padding="10,4" CornerRadius="{DynamicResource StationInsetRadius}" Background="{DynamicResource StationOverlay}">
             <StackPanel Spacing="3">

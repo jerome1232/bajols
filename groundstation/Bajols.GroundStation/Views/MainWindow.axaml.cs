@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     ];
 
     private readonly string? themePreferenceFile;
+    private readonly string? controlGuidePreferenceFile;
     private readonly string? gamepadPreferenceFile = StationPreferences.GetFilePath("gamepad-calibration-v2.json");
     private readonly Dictionary<string, GamepadCalibration> gamepadProfiles;
     private readonly Gamepad gamepad;
@@ -43,16 +44,26 @@ public partial class MainWindow : Window
     /// <summary>
     /// Loads the dashboard and registers focus, keyboard and shutdown handlers.
     /// </summary>
-    public MainWindow() : this(StationPreferences.GetFilePath("last-theme"))
+    public MainWindow() : this(StationPreferences.GetFilePath("last-theme"),
+        StationPreferences.GetFilePath("control-guide"))
     {
     }
 
     internal MainWindow(string? themePreferenceFile)
+        : this(themePreferenceFile, null)
+    {
+    }
+
+    internal MainWindow(string? themePreferenceFile, string? controlGuidePreferenceFile)
     {
         this.themePreferenceFile = themePreferenceFile;
+        this.controlGuidePreferenceFile = controlGuidePreferenceFile;
         gamepadProfiles = LoadGamepadProfiles();
         gamepad = new(gamepadProfiles);
         InitializeComponent();
+        bool guideDismissed = LoadControlGuideDismissed();
+        ControlGuide.IsVisible = !guideDismissed;
+        ShowControlGuideButton.IsVisible = guideDismissed;
         ThemePicker.ItemsSource = ThemeOptions.Select(option => option.Label).ToArray();
         var themeIndex = LoadThemeIndex();
         ThemePicker.SelectedIndex = themeIndex;
@@ -268,6 +279,56 @@ public partial class MainWindow : Window
             }
         }
         return 0;
+    }
+
+    private bool LoadControlGuideDismissed()
+    {
+        if (controlGuidePreferenceFile is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            return File.Exists(controlGuidePreferenceFile) &&
+                   File.ReadAllText(controlGuidePreferenceFile).Trim() == "dismissed";
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning("Could not read the control guide preference. {0}", failure.Message);
+            return false;
+        }
+    }
+
+    private void DismissControlGuide(object? sender, RoutedEventArgs e)
+    {
+        ControlGuide.IsVisible = false;
+        ShowControlGuideButton.IsVisible = true;
+        SaveControlGuidePreference("dismissed");
+    }
+
+    private void ShowControlGuide(object? sender, RoutedEventArgs e)
+    {
+        ControlGuide.IsVisible = true;
+        ShowControlGuideButton.IsVisible = false;
+        SaveControlGuidePreference("shown");
+    }
+
+    private void SaveControlGuidePreference(string state)
+    {
+        if (controlGuidePreferenceFile is null)
+        {
+            return;
+        }
+
+        try
+        {
+            StationPreferences.Write(controlGuidePreferenceFile, state);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning("Could not remember control guide visibility. {0}", failure.Message);
+        }
     }
 
     private void ChangeTheme(object? sender, SelectionChangedEventArgs e)

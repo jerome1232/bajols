@@ -37,7 +37,7 @@ descent rate or depth.
 | Emergency-stop reset | Deliberate action at the vehicle |
 | Normal buoyancy target cadence | 20 Hz, independently renewed from movement |
 | Normal buoyancy target expiry | Earlier of ticket expiry or 500 ms after acceptance |
-| Operating depth limit | 5 m below the water surface, enforced onboard |
+| Operating depth limit | Up to 10 m below the water surface, enforced onboard |
 
 Changing the owner selector while armed stops thrust, enters `DISARMED` and clears
 previous movement intent. The newly selected owner must qualify and explicitly arm.
@@ -112,12 +112,14 @@ thrust and dive-plane effort while continuing to enforce depth restrictions.
 
 ### Agreed depth limit
 
-The operating limit is 5 m below the water surface. At the limit, onboard firmware
+The standard Mega depth-control profile intervenes at 9.5 m and releases below
+9 m. The firmware accepts calibrated profile limits through 10 m. The operating
+limit is 10 m below the water surface. At the limit, onboard firmware
 inhibits negative-buoyancy seeking and further downward dive effort, seeks neutral
 buoyancy and reports a depth-limit condition. Thrust-off and emergency-stop commands
 remain available. The limit does not cancel or downgrade emergency ballast evacuation.
 
-A calibrated depth measurement and intervention margin before 5 m are needed to
+A calibrated depth measurement and intervention margin before the configured limit are needed to
 account for momentum and control delay. Valid calibrated depth is required for
 arming. Invalid or stale depth while armed enters `FAULT_FAILSAFE`: stop thrust,
 inhibit negative seeking and attempt neutral buoyancy. Report recovery unavailable
@@ -604,7 +606,7 @@ Buoyancy/depth verification must cover independent stream expiry, heartbeats not
 renewing buoyancy targets, fallback to neutral with fresh movement, safety overrides,
 unknown estimates and failed/unavailable recovery. Test delayed/duplicate buoyancy
 commands without extending authorization. Exercise negative requests and downward
-dive effort at the 5 m limit, intervention-margin behavior, sensor loss, and continued
+dive effort at the configured depth limit, intervention-margin behavior, sensor loss, and continued
 availability of disarm/emergency stop. Unresolved sensor and recovery policies must
 be decided before their expected test outcomes can be fixed.
 

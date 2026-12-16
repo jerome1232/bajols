@@ -12,6 +12,15 @@ using Bajols.Simulator;
 
 namespace Bajols.GroundStation.ViewModels;
 
+/// <summary>A positioned and sized depth-scale tick.</summary>
+/// <param name="Metres">Depth represented by the tick.</param>
+/// <param name="Top">Vertical position within the gauge.</param>
+/// <param name="Left">Horizontal position within the gauge.</param>
+/// <param name="Length">Horizontal tick length.</param>
+/// <param name="Thickness">Tick thickness.</param>
+/// <param name="Major">Whether the tick marks a quarter-metre increment.</param>
+public sealed record DepthGaugeTick(double Metres, double Top, double Left, double Length, double Thickness, bool Major);
+
 /// <summary>UI projection of confirmed peer data. Never infers disarmed from missing/stale status.</summary>
 public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposable
 {
@@ -406,6 +415,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
         input = new(clock, loaded.InputFreshnessMs, loaded.DeadZone);
         configuration = loaded;
         configurationFileName = Path.GetFileName(path);
+        Changed(nameof(DepthGaugeMaximumMetres));
+        Changed(nameof(DepthIndicatorOffset));
+        Changed(nameof(DepthGaugeTicks));
         problem = null;
         if (remember && recentConfigurationFile is not null)
         {
@@ -1331,8 +1343,20 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// <summary>Whether a current depth marker can be shown rather than implying surface on data loss.</summary>
     public bool HasDepth => DepthMetres is not null;
 
-    /// <summary>Marker top within the 48-pixel surface-to-4.5-metre scale, clamped beyond the limit.</summary>
-    public double DepthIndicatorOffset => 6 + Math.Clamp((DepthMetres ?? 0) / 4.5, 0, 1) * 48;
+    /// <summary>Depth scale maximum read from the active station YAML.</summary>
+    public double DepthGaugeMaximumMetres => configuration?.DepthGaugeMaximumMetres ?? 4.5;
+
+    /// <summary>Marker position along the viewport-height depth scale.</summary>
+    public double DepthIndicatorOffset => 8 + Math.Clamp((DepthMetres ?? 0) / DepthGaugeMaximumMetres, 0, 1) * 300;
+
+    /// <summary>Depth gauge tick marks, with stronger marks at quarter-metre intervals.</summary>
+    public IReadOnlyList<DepthGaugeTick> DepthGaugeTicks => Enumerable.Range(0, (int)Math.Floor(DepthGaugeMaximumMetres * 20) + 1)
+        .Select(i => (i, metres: i / 20d))
+        .Where(tick => tick.i % 2 == 0 || tick.i % 5 == 0)
+        .Select(tick => new DepthGaugeTick(tick.metres, 8 + tick.metres / DepthGaugeMaximumMetres * 300,
+            tick.i % 5 == 0 ? 35 : 39, tick.i % 5 == 0 ? 18 : 10,
+            tick.i % 10 == 0 ? 2 : 1, tick.i % 5 == 0))
+        .ToArray();
 
     /// <summary>Depth readout and marker colour, warming from teal through amber to red at 4.5 metres.</summary>
     public IBrush DepthWarningBrush

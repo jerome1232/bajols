@@ -226,7 +226,7 @@ public sealed class DashboardTests
             Assert.True(vm.HasAttitude);
             Assert.True(vm.HasDepth);
             Assert.Equal(2, vm.DepthMetres);
-            Assert.InRange(vm.DepthIndicatorOffset, 27, 28);
+            Assert.InRange(vm.DepthIndicatorOffset, 141, 142);
             Assert.Equal(316, attitudeScene.Bounds.Height);
             Assert.True(attitudeScene.TopOverlayHeight > 0);
             Assert.Equal(vm.PitchAngle, attitudeScene.Pitch);
@@ -323,7 +323,7 @@ public sealed class DashboardTests
             Until(() => vm.VehicleState == "EmergencyStopLatched", vm);
             vm.DepthLimitCommand.Execute(null);
             Until(() => vm.DepthMetres >= 4.5, vm);
-            Assert.Equal(54, vm.DepthIndicatorOffset);
+            Assert.Equal(308, vm.DepthIndicatorOffset);
             Assert.Equal(Color.Parse("#F14959"), Assert.IsType<SolidColorBrush>(vm.DepthWarningBrush).Color);
             vm.DepthSensorFaultCommand.Execute(null);
             Until(() => !vm.HasDepth, vm);
@@ -521,6 +521,27 @@ public sealed class DashboardTests
         }
 
         var controls = window.FindControl<Border>("ControlPanel")!;
+        var frames = controls.GetVisualDescendants().OfType<PixelConsole>()
+            .OrderBy(frame => frame.Bounds.X).ToArray();
+        Assert.Equal(2, frames.Length);
+        foreach (var (name, frame) in new[] { ("MovementControlBox", frames[0]), ("BuoyancyControlBox", frames[1]) })
+        {
+            var box = window.FindControl<Border>(name)!;
+            var origin = box.TranslatePoint(default, frame)!.Value;
+            Assert.InRange(origin.X, 0, frame.Bounds.Width - box.Bounds.Width);
+            Assert.InRange(origin.Y, 32, frame.Bounds.Height - box.Bounds.Height - 32);
+        }
+
+        var guide = window.FindControl<Border>("ControlGuide")!;
+        Assert.Null(guide.Background);
+        var schematic = Assert.Single(controls.GetVisualDescendants().OfType<SubmarineSchematic>());
+        Assert.Equal(!guide.IsVisible, schematic.IsVisible);
+        if (guide.IsVisible)
+        {
+            Assert.True(guide.Bounds.Left >= frames[0].Bounds.Right);
+            Assert.True(guide.Bounds.Right <= frames[1].Bounds.Left);
+        }
+
         foreach (var button in controls.GetVisualDescendants().OfType<Button>())
         {
             var position = button.TranslatePoint(new Point(0, 0), controls)!.Value;

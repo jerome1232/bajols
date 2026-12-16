@@ -150,7 +150,7 @@ bool SessionManager::ValidProfile(const ControllerProfile& p) {
       c.ticket_interval_ms != kTicketIntervalMs ||
       c.ticket_lifetime_ms != kTicketLifetimeMs ||
       c.neutral_hold_ms != kNeutralHoldMs || c.neutral_tolerance != kNeutralTolerance ||
-      p.intervention_depth_mm == 0 || p.intervention_depth_mm > 5000 ||
+      p.intervention_depth_mm == 0 || p.intervention_depth_mm > 10000 ||
       p.release_depth_mm >= p.intervention_depth_mm || p.depth_stale_ms == 0 ||
       p.depth_stale_ms >= 32768) {
     return false;

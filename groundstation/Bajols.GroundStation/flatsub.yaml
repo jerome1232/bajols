@@ -9,3 +9,4 @@ buffer_bytes: 4096
 dead_zone: 0.05
 input_freshness_ms: 200
 telemetry_freshness_ms: 1000
+depth_gauge_maximum_metres: 10

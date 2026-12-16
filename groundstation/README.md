@@ -320,6 +320,11 @@ configuration. Without a valid configuration, Connect stays disabled. Correct
 the file and select **Load YAML…** again while disconnected.
 Desktop configuration does not override onboard safety thresholds or the depth limit.
 
+The optional `depth_gauge_maximum_metres` setting controls the visual scale in
+the 3D vehicle view. It accepts values from 0.5 to 100 metres and defaults to
+4.5 metres. For example, `flatsub.yaml` uses 10 metres. This display setting
+does not change onboard depth limits.
+
 ## Project boundaries
 
 C# style: use one statement per line and braces for every conditional body.

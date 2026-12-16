@@ -28,7 +28,8 @@ class SurfaceDepth {
         }
         if (pa < low_) low_ = pa;
         if (pa > high_) high_ = pa;
-        if (high_ - low_ > 100 || pa < 50000 || pa > 115000) {
+        // Permit calibration from the surface through roughly 10 m depth.
+        if (high_ - low_ > 100 || pa < 50000 || pa > 205000) {
           Clear();
           return;
         }

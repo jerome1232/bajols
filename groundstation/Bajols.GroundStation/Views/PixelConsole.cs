@@ -4,7 +4,7 @@ using Avalonia.Media;
 
 namespace Bajols.GroundStation.Views;
 
-/// <summary>Decorative recessed plates beside the vehicle controls in the pixel art theme.</summary>
+/// <summary>Draws the themed frame behind one group of vehicle controls.</summary>
 public sealed class PixelConsole : Control
 {
     private static readonly IBrush Seam = Brush.Parse("#142331");
@@ -12,23 +12,60 @@ public sealed class PixelConsole : Control
     private static readonly IBrush Plate = Brush.Parse("#223346");
     private static readonly IBrush Stripe = Brush.Parse("#B08C54");
 
+    /// <summary>Refreshes the decorative panels whenever the selected theme changes.</summary>
+    public PixelConsole()
+    {
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+    }
+
     /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        // The central gamepad diagram occupies 538 DIPs. Keep the art clear
-        // of it and let each side expand with the window.
-        double width = Math.Floor((Bounds.Width - 600) / 2);
+        double width = Math.Floor(Bounds.Width);
         double height = Math.Floor(Bounds.Height);
         if (width < 150 || height < 160)
         {
             return;
         }
 
-        DrawPlate(context, width, height);
-        using (context.PushTransform(new Matrix(-1, 0, 0, 1, Bounds.Width, 0)))
+        bool pixelArt = (bool)(this.FindResource(ActualThemeVariant, "StationPixelArt") ?? false)!;
+        if (pixelArt)
         {
             DrawPlate(context, width, height);
+        }
+        else
+        {
+            DrawThemeFrame(context, width, height);
+        }
+    }
+
+    private void DrawThemeFrame(DrawingContext context, double width, double height)
+    {
+        IBrush panel = (IBrush)this.FindResource(ActualThemeVariant, "StationPanel")!;
+        IBrush display = (IBrush)this.FindResource(ActualThemeVariant, "StationDisplay")!;
+        IBrush outline = (IBrush)this.FindResource(ActualThemeVariant, "StationOutline")!;
+        IBrush accent = (IBrush)this.FindResource(ActualThemeVariant, "StationAccent")!;
+        string style = (string)this.FindResource(ActualThemeVariant, "StationControlPanelStyle")!;
+        bool rounded = style is "deep-sea" or "dusk" or "standard";
+        double radius = rounded ? 8 : 0;
+        context.DrawRectangle(panel, new Pen(outline, style == "crt" ? 2 : 1),
+            new Rect(0, 0, width, height), radius, radius);
+        context.DrawRectangle(display, null, new Rect(5, 5, width - 10, height - 10),
+            Math.Max(radius - 2, 0), Math.Max(radius - 2, 0));
+
+        if (style == "crt")
+        {
+            for (int i = 0; i < 4; ++i)
+            {
+                context.DrawRectangle(accent, null, new Rect(14 + i * 9, 14, 5, 4));
+            }
+        }
+        else
+        {
+            context.DrawRectangle(accent, null, new Rect(14, 14, 24, 3));
+            context.DrawLine(new Pen(outline, 1), new Point(14, height - 18), new Point(width - 14, height - 18));
+            context.DrawEllipse(null, new Pen(accent, 1), new Rect(width - 30, 12, 12, 12));
         }
     }
 
@@ -46,8 +83,8 @@ public sealed class PixelConsole : Control
         {
             Block(Stripe, w - 100 + 12 * i, 10, 7, 5);
             Block(Stripe, w - 103 + 12 * i, 15, 7, 5);
-            Block(Seam, 24, Math.Floor(h / 2) - 36 + 13 * i, 66, 7);
-            Block(Rim, 24, Math.Floor(h / 2) - 29 + 13 * i, 66, 2);
+            Block(Seam, 32 + 12 * i, h - 23, 7, 12);
+            Block(Rim, 32 + 12 * i, h - 11, 7, 2);
         }
 
         foreach (double x in new[] { 12, w - 20 })

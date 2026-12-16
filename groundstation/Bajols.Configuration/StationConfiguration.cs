@@ -94,6 +94,9 @@ public sealed record StationConfiguration
     /// </summary>
     public int TelemetryFreshnessMs { get; init; } = 1000;
 
+    /// <summary>Maximum depth shown by the ground-station depth scale, in metres.</summary>
+    public double DepthGaugeMaximumMetres { get; init; } = 4.5;
+
     /// <summary>
     /// Rejects unsupported schemas, identities and settings outside the configured safety and resource bounds.
     /// </summary>
@@ -153,6 +156,11 @@ public sealed record StationConfiguration
         if (TelemetryFreshnessMs is < MinTelemetryFreshnessMs or > MaxTelemetryFreshnessMs)
         {
             throw new ConfigurationException("telemetry_freshness_ms must be 100..5000.");
+        }
+
+        if (!double.IsFinite(DepthGaugeMaximumMetres) || DepthGaugeMaximumMetres is < 0.5 or > 100)
+        {
+            throw new ConfigurationException("depth_gauge_maximum_metres must be finite and between 0.5 and 100.");
         }
     }
 

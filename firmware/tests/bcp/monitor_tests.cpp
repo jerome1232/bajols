@@ -224,7 +224,7 @@ void TestDepthFeedback() {
   Check(!unavailable(), "measured depth qualifies");
   clock.now += 10;
   Check(unavailable(), "original age retained across runtime");
-  runtime.UpdateDepth({bcp::MeasurementId::kDepth, 1, 0, 4500}, clock.now);
+  runtime.UpdateDepth({bcp::MeasurementId::kDepth, 1, 0, 9500}, clock.now);
   Check(!unavailable() && (status.active_restrictions & 5) == 5,
         "configured depth intervention reaches status");
 }

@@ -73,13 +73,27 @@
         <views:SubmarineAttitude />
       </Border>
       <Border x:Name="ControlPanel" Grid.Row="1" Classes="panel">
-        <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
-          <views:PixelConsole Grid.Row="1" Grid.RowSpan="2" IsHitTestVisible="False"
-                              IsVisible="{DynamicResource StationPixelArt}" />
-          <TextBlock Foreground="{DynamicResource StationSectionTitle}" Text="CONTROL" Classes="label" VerticalAlignment="Center" />
-          <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto" ColumnSpacing="16" HorizontalAlignment="Center">
-            <Border Background="{DynamicResource StationInstrumentWell}" x:Name="MovementControlBox" BorderBrush="{DynamicResource StationOutline}" BorderThickness="1"
-                    CornerRadius="{DynamicResource StationInsetRadius}" Padding="8" HorizontalAlignment="Center">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Foreground="{DynamicResource StationSectionTitle}" Text="CONTROL" Classes="label" VerticalAlignment="Center" />
+            <Button x:Name="ShowControlGuideButton" Grid.Column="1" Click="ShowControlGuide"
+                    IsVisible="False" Width="32" Height="24" MinHeight="0" Padding="0"
+                    Background="Transparent" BorderBrush="Transparent"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                    ToolTip.Tip="Show controls guide" AutomationProperties.Name="Show controls guide">
+              <Canvas Width="22" Height="16" IsHitTestVisible="False">
+                <Path Stroke="{DynamicResource StationAccent}" StrokeThickness="1.5"
+                      Data="M7,2 L15,2 Q18,2 19,5 L21,12 Q21,16 18,14 L15,11 L7,11 L4,14 Q1,16 1,12 L3,5 Q4,2 7,2 Z
+                            M4.5,6.5 H9 M6.75,4.25 V8.75" />
+                <Ellipse Canvas.Left="13" Canvas.Top="6.5" Width="2" Height="2" Fill="{DynamicResource StationAccent}" />
+                <Ellipse Canvas.Left="15.5" Canvas.Top="4" Width="2" Height="2" Fill="{DynamicResource StationAccent}" />
+              </Canvas>
+            </Button>
+          </Grid>
+          <Grid Grid.Row="1" ColumnDefinitions="*,1.4*,*" ColumnSpacing="12" MinHeight="248">
+            <views:PixelConsole IsHitTestVisible="False" />
+            <views:PixelConsole Grid.Column="2" IsHitTestVisible="False" />
+            <Border x:Name="MovementControlBox" HorizontalAlignment="Center" VerticalAlignment="Center">
               <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="16">
                 <views:MovementPad x:Name="MovementPad" Width="196" Height="168"
                                    Dive="{Binding Dive, Mode=TwoWay}" Yaw="{Binding Yaw, Mode=TwoWay}" />
@@ -103,9 +117,8 @@
                 </Grid>
               </Grid>
             </Border>
-            <Border Background="{DynamicResource StationInstrumentWell}" x:Name="BuoyancyControlBox" Grid.Column="1" BorderBrush="{DynamicResource StationOutline}" BorderThickness="1"
-                    CornerRadius="{DynamicResource StationInsetRadius}" Padding="8" Width="140" VerticalAlignment="Stretch"
-                    HorizontalAlignment="Left">
+            <Border x:Name="BuoyancyControlBox" Grid.Column="2" Width="124" Height="168"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
               <Grid RowDefinitions="Auto,*" RowSpacing="6">
                 <TextBlock Text="BUOYANCY" Classes="label" FontSize="11" HorizontalAlignment="Center" />
                 <Grid Grid.Row="1" ColumnDefinitions="40,*" RowDefinitions="*,*,*">
@@ -121,65 +134,75 @@
                 </Grid>
               </Grid>
             </Border>
+            <views:SubmarineSchematic Grid.Column="1" IsVisible="{Binding !#ControlGuide.IsVisible}"
+                                      Throttle="{Binding Forward}" Buoyancy="{Binding BuoyancyPosition}"
+                                      IsHitTestVisible="False" />
+            <Border x:Name="ControlGuide" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center"
+                    BorderBrush="{DynamicResource StationOutline}" BorderThickness="1"
+                    CornerRadius="{DynamicResource StationInsetRadius}" Padding="12">
+              <Grid>
+                <Viewbox StretchDirection="DownOnly">
+                  <Canvas Width="512" Height="152" VerticalAlignment="Center" IsHitTestVisible="False" Opacity="0.42">
+                    <Canvas.Styles>
+                      <Style Selector="TextBlock.gamepadCallout">
+                        <Setter Property="Canvas.Left" Value="370" />
+                        <Setter Property="Width" Value="142" />
+                        <Setter Property="TextWrapping" Value="Wrap" />
+                        <Setter Property="FontSize" Value="11" />
+                      </Style>
+                    </Canvas.Styles>
+                    <Canvas Canvas.Left="167" Canvas.Top="31" Width="190" Height="116">
+                      <Path Data="M 31,27 L 34,16 L 64,16 L 69,27 Z M 121,27 L 126,16 L 156,16 L 159,27 Z
+                                  M 39,16 L 39,8 L 59,8 L 59,16 M 131,16 L 131,8 L 151,8 L 151,16"
+                            Stroke="{DynamicResource StationAccent}" StrokeThickness="2" />
+                      <Path Data="M 37,27 C 22,29 17,53 10,78 C 2,110 23,119 42,97 Q 45,93 53,93 L 137,93 Q 145,93 148,97 C 167,119 188,110 180,78 C 173,53 168,29 153,27 Z"
+                            Fill="{DynamicResource StationBackground}" Stroke="{DynamicResource StationOutline}" StrokeThickness="2" />
+                      <Ellipse Canvas.Left="33" Canvas.Top="40" Width="24" Height="24"
+                               Stroke="{DynamicResource StationAccent}" StrokeThickness="2" />
+                      <Ellipse Canvas.Left="103" Canvas.Top="59" Width="24" Height="24"
+                               Stroke="{DynamicResource StationAccent}" StrokeThickness="2" />
+                      <Path Data="M 70,62 L 77,62 L 77,70 L 85,70 L 85,77 L 77,77 L 77,85 L 70,85 L 70,77 L 62,77 L 62,70 L 70,70 Z"
+                            Fill="{DynamicResource StationAccent}" />
+                      <Ellipse Canvas.Left="129" Canvas.Top="46" Width="12" Height="12" Stroke="{DynamicResource StationOutline}" />
+                      <Ellipse Canvas.Left="153" Canvas.Top="46" Width="12" Height="12" Stroke="{DynamicResource StationOutline}" />
+                      <Ellipse Canvas.Left="141" Canvas.Top="34" Width="12" Height="12" Stroke="{DynamicResource StationAccent}" />
+                      <Ellipse Canvas.Left="141" Canvas.Top="58" Width="12" Height="12" Stroke="{DynamicResource StationAccent}" />
+                      <TextBlock Canvas.Left="144" Canvas.Top="34" Text="Y" FontSize="9" Foreground="{DynamicResource StationAccent}" />
+                      <TextBlock Canvas.Left="144" Canvas.Top="58" Text="A" FontSize="9" Foreground="{DynamicResource StationAccent}" />
+                    </Canvas>
+
+                    <!-- Lead each label to the edge of its input. -->
+                    <Path Stroke="{DynamicResource StationMuted}" StrokeThickness="1"
+                          Data="M 149,16 L 187,16 L 206,42
+                                M 149,46 L 182,46 L 200,52
+                                M 149,83 L 200,83
+                                M 149,130 L 208,130 L 229,105
+                                M 364,16 L 337,16 L 318,42
+                                M 364,46 L 344,46 L 324,52
+                                M 364,71 L 320,71
+                                M 364,95 L 320,95
+                                M 364,137 L 303,137 L 282,114" />
+
+                    <TextBlock Canvas.Top="8" Width="143" TextAlignment="Right" Text="LT · Disarm" FontSize="11" />
+                    <TextBlock Canvas.Top="31" Width="143" TextAlignment="Right"
+                               Text="Hold LB to enable&#x0a;movement and buoyancy" FontSize="11" Foreground="{DynamicResource StationAccent}" />
+                    <TextBlock Canvas.Top="62" Width="143" TextAlignment="Right" LineHeight="12"
+                               Text="Left stick · Throttle&#x0a;↑ Ahead  ↓ Reverse&#x0a;Click stick&#x0a;Lock/unlock throttle" FontSize="11" />
+                    <TextBlock Canvas.Top="113" Width="143" TextAlignment="Right" LineHeight="12"
+                               Text="D-pad · Buoyancy&#x0a;↑ Positive  ↓ Negative&#x0a;← / → Neutral" FontSize="11" />
+                    <TextBlock Classes="gamepadCallout" Canvas.Top="8" Text="RT · Arm" />
+                    <TextBlock Classes="gamepadCallout" Canvas.Top="38" Text="RB · Clear failsafe" />
+                    <TextBlock Classes="gamepadCallout" Canvas.Top="57" Text="Y · Clear emergency&#x0a;    latch" />
+                    <TextBlock Classes="gamepadCallout" Canvas.Top="87" Text="A · Emergency stop" />
+                    <TextBlock Classes="gamepadCallout" Canvas.Top="122" Text="Right stick&#x0a;Pitch and yaw" />
+                  </Canvas>
+                </Viewbox>
+                <Button Content="×" Click="DismissControlGuide" HorizontalAlignment="Right" VerticalAlignment="Top"
+                      Padding="5,1" FontSize="11" ToolTip.Tip="Hide the controls guide" />
+              </Grid>
+            </Border>
           </Grid>
-          <Border Background="{DynamicResource StationInstrumentWell}" Grid.Row="2" HorizontalAlignment="Center" BorderBrush="{DynamicResource StationOutline}" BorderThickness="1"
-                  CornerRadius="{DynamicResource StationInsetRadius}" Padding="12">
-            <Canvas Width="512" Height="152" VerticalAlignment="Center" IsHitTestVisible="False">
-              <Canvas.Styles>
-                <Style Selector="TextBlock.gamepadCallout">
-                  <Setter Property="Canvas.Left" Value="370" />
-                  <Setter Property="Width" Value="142" />
-                  <Setter Property="TextWrapping" Value="Wrap" />
-                  <Setter Property="FontSize" Value="11" />
-                </Style>
-              </Canvas.Styles>
-              <Canvas Canvas.Left="167" Canvas.Top="31" Width="190" Height="116">
-                <Path Data="M 31,27 L 34,16 L 64,16 L 69,27 Z M 121,27 L 126,16 L 156,16 L 159,27 Z
-                            M 39,16 L 39,8 L 59,8 L 59,16 M 131,16 L 131,8 L 151,8 L 151,16"
-                      Stroke="{DynamicResource StationAccent}" StrokeThickness="2" />
-                <Path Data="M 37,27 C 22,29 17,53 10,78 C 2,110 23,119 42,97 Q 45,93 53,93 L 137,93 Q 145,93 148,97 C 167,119 188,110 180,78 C 173,53 168,29 153,27 Z"
-                      Fill="{DynamicResource StationBackground}" Stroke="{DynamicResource StationOutline}" StrokeThickness="2" />
-                <Ellipse Canvas.Left="33" Canvas.Top="40" Width="24" Height="24"
-                         Stroke="{DynamicResource StationAccent}" StrokeThickness="2" />
-                <Ellipse Canvas.Left="103" Canvas.Top="59" Width="24" Height="24"
-                         Stroke="{DynamicResource StationAccent}" StrokeThickness="2" />
-                <Path Data="M 70,62 L 77,62 L 77,70 L 85,70 L 85,77 L 77,77 L 77,85 L 70,85 L 70,77 L 62,77 L 62,70 L 70,70 Z"
-                      Fill="{DynamicResource StationAccent}" />
-                <Ellipse Canvas.Left="129" Canvas.Top="46" Width="12" Height="12" Stroke="{DynamicResource StationOutline}" />
-                <Ellipse Canvas.Left="153" Canvas.Top="46" Width="12" Height="12" Stroke="{DynamicResource StationOutline}" />
-                <Ellipse Canvas.Left="141" Canvas.Top="34" Width="12" Height="12" Stroke="{DynamicResource StationAccent}" />
-                <Ellipse Canvas.Left="141" Canvas.Top="58" Width="12" Height="12" Stroke="{DynamicResource StationAccent}" />
-                <TextBlock Canvas.Left="144" Canvas.Top="34" Text="Y" FontSize="9" Foreground="{DynamicResource StationAccent}" />
-                <TextBlock Canvas.Left="144" Canvas.Top="58" Text="A" FontSize="9" Foreground="{DynamicResource StationAccent}" />
-              </Canvas>
-
-              <!-- Lead each label to the edge of its input. -->
-              <Path Stroke="{DynamicResource StationMuted}" StrokeThickness="1"
-                    Data="M 149,16 L 187,16 L 206,42
-                          M 149,46 L 182,46 L 200,52
-                          M 149,83 L 200,83
-                          M 149,130 L 208,130 L 229,105
-                          M 364,16 L 337,16 L 318,42
-                          M 364,46 L 344,46 L 324,52
-                          M 364,71 L 320,71
-                          M 364,95 L 320,95
-                          M 364,137 L 303,137 L 282,114" />
-
-              <TextBlock Canvas.Top="8" Width="143" TextAlignment="Right" Text="LT · Disarm" FontSize="11" />
-              <TextBlock Canvas.Top="31" Width="143" TextAlignment="Right"
-                         Text="Hold LB to enable&#x0a;movement and buoyancy" FontSize="11" Foreground="{DynamicResource StationAccent}" />
-              <TextBlock Canvas.Top="62" Width="143" TextAlignment="Right" LineHeight="12"
-                         Text="Left stick · Throttle&#x0a;↑ Ahead  ↓ Reverse&#x0a;Click stick&#x0a;Lock/unlock throttle" FontSize="11" />
-              <TextBlock Canvas.Top="113" Width="143" TextAlignment="Right" LineHeight="12"
-                         Text="D-pad · Buoyancy&#x0a;↑ Positive  ↓ Negative&#x0a;← / → Neutral" FontSize="11" />
-              <TextBlock Classes="gamepadCallout" Canvas.Top="8" Text="RT · Arm" />
-              <TextBlock Classes="gamepadCallout" Canvas.Top="38" Text="RB · Clear failsafe" />
-              <TextBlock Classes="gamepadCallout" Canvas.Top="57" Text="Y · Clear emergency&#x0a;    latch" />
-              <TextBlock Classes="gamepadCallout" Canvas.Top="87" Text="A · Emergency stop" />
-              <TextBlock Classes="gamepadCallout" Canvas.Top="122" Text="Right stick&#x0a;Pitch and yaw" />
-            </Canvas>
-          </Border>
-          <Border x:Name="ArmActionsBox" Grid.Row="3" BorderBrush="{DynamicResource StationOutline}" BorderThickness="1"
+          <Border x:Name="ArmActionsBox" Grid.Row="2" BorderBrush="{DynamicResource StationOutline}" BorderThickness="1"
                   CornerRadius="{DynamicResource StationInsetRadius}" Padding="8">
             <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="8">
               <Button Content="Arm" Command="{Binding ArmCommand}" HorizontalAlignment="Stretch" />

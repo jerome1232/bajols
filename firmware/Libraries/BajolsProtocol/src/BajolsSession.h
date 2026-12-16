@@ -45,7 +45,7 @@ class PhotoSource {
 struct ControllerProfile {
   // Fixed capabilities; timing fields must match the approved BCP v1 values.
   Capabilities capabilities;
-  // Calibrated intervention depth in millimetres, positive and at most 5000.
+  // Calibrated intervention depth in millimetres, positive and at most 10000.
   uint16_t intervention_depth_mm;
   // Release depth, strictly below intervention; release requires depth below
   // it.

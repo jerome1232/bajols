@@ -58,6 +58,9 @@ internal static class StationThemes
             (IBrush)resources["StationAccent"]!, (IBrush)resources["StationBackground"]!);
         bool square = retro || pixelArt;
         resources["StationPixelArt"] = pixelArt;
+        resources["StationControlPanelStyle"] = pixelArt ? "pixel" :
+            retro ? "crt" : variant == DeepSea ? "deep-sea" :
+            variant == Dusk ? "dusk" : "standard";
         resources["StationInstrumentWell"] = pixelArt ? resources["StationDisplay"] : null;
         resources["StationSectionTitle"] = resources[pixelArt ? "StationAccent" : "StationMuted"];
         resources["StationFrame"] = new Thickness(pixelArt ? 2 : 0);

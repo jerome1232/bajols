@@ -105,8 +105,8 @@ void MonitoringRuntime::Step(BytePort& port, MillisecondClock& clock) {
     profile.critical_battery_mv = critical_battery_mv_;
     if (depth_control_) {
       profile.depth_control = true;
-      profile.intervention_depth_mm = 4500;
-      profile.release_depth_mm = 4000;
+      profile.intervention_depth_mm = 9500;
+      profile.release_depth_mm = 9000;
       profile.depth_stale_ms = 400;
     }
     new (static_cast<void*>(&storage_.active)) Context(journal_, boot, profile);
