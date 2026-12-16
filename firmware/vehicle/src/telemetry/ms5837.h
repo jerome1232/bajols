@@ -5,12 +5,12 @@
 namespace bajols {
 namespace vehicle {
 
-// MS5837-30BA D2 only. Split reset, PROM and conversion across loop passes
-// so a sensor conversion never blocks command processing.
-template <typename Bus>
-class Ms5837Temperature {
+// MS5837-30BA temperature and optional paired pressure. Split reset, PROM
+// and conversion across loop passes so conversions never block commands.
+template <typename Bus, bool WithPressure = false>
+class Ms5837 {
  public:
-  explicit Ms5837Temperature(Bus& bus) : bus_(bus) {}
+  explicit Ms5837(Bus& bus) : bus_(bus) {}
 
   void Step(uint32_t now) {
     const uint32_t elapsed = now - started_;
@@ -37,7 +37,7 @@ class Ms5837Temperature {
         return;
       }
       case Wait:
-        if (elapsed < 200) return;
+        if (elapsed < (WithPressure ? 100U : 200U)) return;
         state_ = Start;
         return;
       case Start:
@@ -45,15 +45,35 @@ class Ms5837Temperature {
         started_ = now;
         state_ = Convert;
         return;
-      case Convert:
+      case Convert: {
         if (elapsed < 20) return;
         uint32_t raw;
         if (elapsed >= 400 || !Read(0, 3, raw) || !Compensate(raw)) return Fault(now);
-        sampled_ = started_;  // Conservative age from conversion start.
-        valid_ = true;
-        state_ = Wait;
+        if (WithPressure) {
+          if (!Command(0x4a)) return Fault(now);  // D1, OSR 8192
+          pressure_started_ = now;
+          state_ = Pressure;
+          return;
+        }
+        Publish();
         return;
+      }
+      case Pressure: {
+        if (now - pressure_started_ < 20) return;
+        uint32_t raw;
+        if (elapsed >= 400 || !Read(0, 3, raw) || !PressurePa(raw)) return Fault(now);
+        Publish();
+        return;
+      }
     }
+  }
+
+  // A paired sample is published only after both conversions succeed.
+  bool PressureSample(uint32_t now, int32_t& pa, uint32_t& at) const {
+    if (!WithPressure || !valid_ || now - sampled_ >= 400) return false;
+    pa = pressure_pa_;
+    at = sampled_;
+    return true;
   }
 
   bcp::TelemetryRecord Sample(uint32_t now) const {
@@ -64,7 +84,16 @@ class Ms5837Temperature {
   }
 
  private:
-  enum State { Reset, Prom, Start, Convert, Wait, Retry };
+  void Publish() {
+    sampled_ = started_;
+    milli_c_ = pending_c_;
+    valid_ = true;
+    state_ = Wait;
+  }
+
+  enum State { Reset, Prom, Start, Convert, Pressure, Wait, Retry };
+  uint32_t pressure_started_ = 0;
+  int32_t pressure_pa_ = 0, pending_c_ = 0, delta_ = 0, first_ = 0;
   State state_ = Reset;
   Bus& bus_;
   static constexpr uint8_t kAddress = 0x76;
@@ -99,6 +128,7 @@ class Ms5837Temperature {
 
   bool ValidProm() const {
     if (!prom_[5] || !prom_[6]) return false;
+    if (WithPressure && (!prom_[1] || !prom_[2])) return false;
     uint16_t remainder = 0;
     for (uint8_t i = 0; i < 16; ++i) {
       uint8_t data = (i & 1) ? prom_[i / 2] : prom_[i / 2] >> 8;
@@ -115,11 +145,38 @@ class Ms5837Temperature {
     if (!raw || raw == 0xffffffUL) return false;
     // TE MS5837-30BA first and second order temperature in hundredths °C.
     const int64_t delta = static_cast<int32_t>(raw) - 256L * prom_[5];
-    const int32_t first = 2000 + delta * prom_[6] / (1LL << 23);
+    // Round negative fixed-point values down as in the datasheet example.
+    const int32_t first = 2000 + (delta * prom_[6] - (delta < 0 ? 8388607L : 0)) / (1LL << 23);
     const int32_t correction = first < 2000 ? 3 * delta * delta / (1LL << 33)
                                             : 2 * delta * delta / (1LL << 37);
-    milli_c_ = (first - correction) * 10L;
-    return milli_c_ >= -20000 && milli_c_ <= 85000;
+    pending_c_ = (first - correction) * 10L;
+    delta_ = delta;
+    first_ = first;
+    return pending_c_ >= -20000 && pending_c_ <= 85000;
+  }
+
+  // TE MS5837-30BA pp. 7–8. D1 uses the uncorrected first-order D2 result.
+  bool PressurePa(uint32_t raw) {
+    if (!raw || raw == 0xffffffUL) return false;
+    const int64_t dt = delta_;
+    int64_t offset = prom_[2] * 65536LL + prom_[4] * dt / 128;
+    int64_t sensitivity = prom_[1] * 32768LL + prom_[3] * dt / 256;
+    const int64_t t = first_ - 2000;
+    if (t < 0) {
+      offset -= 3 * t * t / 2;
+      sensitivity -= 5 * t * t / 8;
+      if (first_ < -1500) {
+        const int64_t cold = first_ + 1500;
+        offset -= 7 * cold * cold;
+        sensitivity -= 4 * cold * cold;
+      }
+    } else {
+      offset -= t * t / 16;
+    }
+    const int64_t tenths_mbar = (raw * sensitivity / 2097152 - offset) / 8192;
+    if (tenths_mbar <= 0 || tenths_mbar > 300000) return false;
+    pressure_pa_ = static_cast<int32_t>(tenths_mbar * 10);
+    return true;
   }
 };
 }  // namespace vehicle

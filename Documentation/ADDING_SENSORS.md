@@ -6,7 +6,7 @@ For JPEGs, use a [camera source](DIVE_CAMERA.md).
 
 The worked example follows the [MS5837-30BA](Sensor_notes/README.md#depth-and-pressure)
 from its I²C conversion to the dashboard. Water temperature is enabled in
-the shared Mega bench profile. Depth from this module is still pending.
+the shared Mega bench profile. The [trim build](DEPTH_BUOYANCY.md) also reads pressure for depth.
 
 ## Plan the measurement
 
@@ -64,7 +64,7 @@ that rotates optional records across snapshots.
 
 ### 1. Acquire without waiting
 
-[Ms5837Temperature](../firmware/vehicle/src/telemetry/ms5837.h) takes a bus
+[Ms5837](../firmware/vehicle/src/telemetry/ms5837.h) takes a bus
 reference so the same driver works with Arduino Wire and a test double.
 Trace `Step(now)` through these stages.
 
@@ -91,10 +91,10 @@ The three integration points are shown separately below.
 constexpr uint32_t kTemperatureMask = bcp::MeasurementBit(MeasurementId::kWaterTemperature);
 
 // In Step, advance the driver on every pass before the 200 ms sample check.
-water_temperature.Step(now);
+water_sensor.Step(now);
 
 // In Acquire, after the battery records and before bench RPM.
-telemetry.records[telemetry.count++] = water_temperature.Sample(now);
+telemetry.records[telemetry.count++] = water_sensor.Sample(now);
 ```
 
 A missing configured sensor keeps its capability and reports SensorFault

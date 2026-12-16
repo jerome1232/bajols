@@ -204,6 +204,31 @@ void TestMonitoring() {
         "composed reboot never reuses boot identity");
 }
 
+void TestDepthFeedback() {
+  Memory memory;
+  bcp::IdentityJournal journal(memory, 0, 10);
+  bcp::MonitoringRuntime runtime(journal, bcp::MeasurementBit(bcp::MeasurementId::kDepth), true);
+  runtime.EnableDepthControl();
+  Port port;
+  Clock clock;
+  Start(runtime, memory, port, clock);
+  bcp::VehicleStatus status{};
+  auto unavailable = [&]() {
+    Check(runtime.GetStatus(clock.now, status), "status available");
+    return (status.active_restrictions & 2) != 0;
+  };
+  Check(unavailable(), "unreferenced depth blocked");
+  runtime.UpdateDepth({bcp::MeasurementId::kDepth, 3, 0, 500}, clock.now);
+  Check(unavailable(), "simulated depth cannot qualify");
+  runtime.UpdateDepth({bcp::MeasurementId::kDepth, 1, 390, 500}, clock.now);
+  Check(!unavailable(), "measured depth qualifies");
+  clock.now += 10;
+  Check(unavailable(), "original age retained across runtime");
+  runtime.UpdateDepth({bcp::MeasurementId::kDepth, 1, 0, 4500}, clock.now);
+  Check(!unavailable() && (status.active_restrictions & 5) == 5,
+        "configured depth intervention reaches status");
+}
+
 void TestBenchRemoteLatchClear(bool object_reporting) {
   Memory memory;
   bcp::IdentityJournal journal(memory, 0, 10);
@@ -430,6 +455,7 @@ void TestStartupFailures() {
 // failures.
 int main() {
   TestMonitoring();
+  TestDepthFeedback();
   TestBenchRemoteLatchClear(false);
   TestBenchRemoteLatchClear(true);
   TestStartupFailures();

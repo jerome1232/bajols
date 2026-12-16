@@ -64,7 +64,49 @@ int32_t BenchHardware::EstimatedRpm() const {
   return (scaled_rpm + kFullDutyTicks / 2) / kFullDutyTicks;
 }
 
+#if defined(BAJOLS_DEPTH_BUOYANCY)
+void BenchHardware::ApplyTrim(bcp::MonitoringRuntime& runtime,
+                              const bcp::TelemetryRecord& depth, uint32_t now) {
+  const auto outputs = runtime.BenchOutputs(now);
+  const auto trim = trim_.Step(outputs, depth, now);
+  auto pump = legacy::Direction::kCoast;
+  if (outputs.buoyancy == bcp::BuoyancyAction::kEmergencyEvacuation) {
+    // The session manager alone owns evacuation timing and stop interlocks.
+    if (outputs.action_status == bcp::ActionStatus::kRunning)
+      pump = legacy::Direction::kForward;
+  } else if (outputs.buoyancy != bcp::BuoyancyAction::kNone) {
+    runtime.ReportTrim(outputs.buoyancy, trim.status, trim.estimate, now);
+    pump = trim.drive == TrimDrive::Empty ? legacy::Direction::kForward :
+           trim.drive == TrimDrive::Fill ? legacy::Direction::kBackward :
+                                           legacy::Direction::kStop;
+  }
+  Drive(outputs, pump);
+}
+#else
 void BenchHardware::Apply(const bcp::ControlOutputs& outputs) {
+  auto pump_direction = legacy::Direction::kStop;
+  if (outputs.buoyancy == bcp::BuoyancyAction::kNone ||
+      (outputs.buoyancy == bcp::BuoyancyAction::kEmergencyEvacuation &&
+       outputs.action_status != bcp::ActionStatus::kRunning)) {
+    pump_direction = legacy::Direction::kCoast;
+  } else if (outputs.action_status == bcp::ActionStatus::kRunning) {
+    switch (outputs.buoyancy) {
+      case bcp::BuoyancyAction::kSeekPositive:
+      case bcp::BuoyancyAction::kEmergencyEvacuation:
+        pump_direction = legacy::Direction::kForward;
+        break;
+      case bcp::BuoyancyAction::kSeekNegative:
+        pump_direction = legacy::Direction::kBackward;
+        break;
+      default:
+        break;
+    }
+  }
+  Drive(outputs, pump_direction);
+}
+#endif
+
+void BenchHardware::Drive(const bcp::ControlOutputs& outputs, legacy::Direction pump_direction) {
   const uint32_t now = millis();
   if (static_cast<int32_t>(now - next_shield_check_at_) >= 0) {
     next_shield_check_at_ = now + kShieldCheckIntervalMs;
@@ -86,24 +128,6 @@ void BenchHardware::Apply(const bcp::ControlOutputs& outputs) {
       ServoPulse(outputs.yaw, legacy::kRudderMinUs, legacy::kRudderMaxUs),
       ServoPulse(outputs.dive, legacy::kDivePlaneMinUs, legacy::kDivePlaneMaxUs));
 
-  auto pump_direction = legacy::Direction::kStop;
-  if (outputs.buoyancy == bcp::BuoyancyAction::kNone ||
-      (outputs.buoyancy == bcp::BuoyancyAction::kEmergencyEvacuation &&
-       outputs.action_status != bcp::ActionStatus::kRunning)) {
-    pump_direction = legacy::Direction::kCoast;
-  } else if (outputs.action_status == bcp::ActionStatus::kRunning) {
-    switch (outputs.buoyancy) {
-      case bcp::BuoyancyAction::kSeekPositive:
-      case bcp::BuoyancyAction::kEmergencyEvacuation:
-        pump_direction = legacy::Direction::kForward;
-        break;
-      case bcp::BuoyancyAction::kSeekNegative:
-        pump_direction = legacy::Direction::kBackward;
-        break;
-      default:
-        break;
-    }
-  }
   actuators_.SetPump(pump_direction);
 }
 

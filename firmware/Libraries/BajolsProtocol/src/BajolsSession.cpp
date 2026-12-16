@@ -129,6 +129,11 @@ SessionManager::SessionManager(const ControllerProfile& profile,
 
 bool SessionManager::ValidProfile(const ControllerProfile& p) {
   const Capabilities& c = p.capabilities;
+  if (p.depth_control && (!p.bench_control ||
+      (c.supported_telemetry & MeasurementBit(MeasurementId::kDepth)) == 0 ||
+      (c.supported_systems & kBenchBallastSystems) != kBenchBallastSystems)) {
+    return false;
+  }
   if (p.bench_control &&
       (c.supported_modes != 1 || c.supported_axes != 7 ||
        (c.supported_systems & ~(kCameraSystem | kObjectReportingSystem | kBenchBallastSystems)) != 0 ||
@@ -284,7 +289,7 @@ void SessionManager::Advance(uint32_t now) {
   }
   bool depth_healthy = DepthHealthy(now);
   RecordFault(FaultCode::kDepthUnavailable,
-              !profile_.bench_control && !depth_healthy);
+              RequiresDepth() && !depth_healthy);
   bool fresh = Fresh(movement_, now);
   bool expired = state_ == SafetyState::kArmed &&
                  ((movement_.active && !fresh) ||
@@ -330,6 +335,7 @@ void SessionManager::Advance(uint32_t now) {
   }
   BuoyancyAction action = EffectiveBuoyancy();
   if (action != last_action_) {
+    if (profile_.depth_control) estimate_ = EstimatedBuoyancy::kUnknown;
     last_action_ = action;
     feedback_action_ = action;
     if (action == BuoyancyAction::kNone) {
@@ -381,15 +387,15 @@ void SessionManager::SetOwner(MovementOwner owner, uint32_t now) {
   ChangeGeneration();
 }
 
-void SessionManager::SetDepth(int32_t millimetres, bool valid, uint32_t now) {
+void SessionManager::SetDepth(int32_t millimetres, bool valid, uint32_t now, uint16_t age_ms) {
   Advance(now);
-  if (profile_.bench_control) {
+  if (!RequiresDepth()) {
     return;
   }
-  depth_valid_ = valid && millimetres >= 0;
+  depth_valid_ = valid && millimetres >= 0 && age_ms < profile_.depth_stale_ms;
   if (depth_valid_) {
     depth_mm_ = millimetres;
-    depth_at_ = now;
+    depth_at_ = now - age_ms;
   }
   if (depth_valid_ && millimetres >= profile_.intervention_depth_mm &&
       !restricted_) {
@@ -652,6 +658,8 @@ CommandResultCode SessionManager::ApplyAction(MessageType type, uint32_t now,
     const bool start_bench_evacuation =
         profile_.bench_control &&
         (state_ == SafetyState::kArmed ||
+         (profile_.depth_control && (state_ == SafetyState::kFaultFailsafe ||
+                                     state_ == SafetyState::kCommandLossFailsafe)) ||
          (command_loss_timeout && state_ == SafetyState::kCommandLossFailsafe)) &&
         owner_ == MovementOwner::kPc && !emergency_input_ &&
         (profile_.capabilities.supported_systems & 1U) != 0;
@@ -1024,6 +1032,8 @@ ControlOutputs SessionManager::Outputs(uint32_t now) {
     output.yaw = yaw_;
     output.dive = restricted_ && dive_ > 0 ? 0 : dive_;
   }
+  output.allow_fill = profile_.depth_control && state_ == SafetyState::kArmed && !restricted_ &&
+                      Fresh(movement_, now) && DepthHealthy(now);
   output.buoyancy = EffectiveBuoyancy();
   if (output.buoyancy == BuoyancyAction::kNone) {
     output.action_status = ActionStatus::kInactive;
@@ -1034,7 +1044,7 @@ ControlOutputs SessionManager::Outputs(uint32_t now) {
   }
   bool neutral_unavailable =
       output.buoyancy == BuoyancyAction::kSeekNeutral &&
-      ((!profile_.bench_control && !DepthHealthy(now)) ||
+      ((RequiresDepth() && !DepthHealthy(now)) ||
        faults_[1].active || faults_[2].active ||
        faults_[5].active ||
        (profile_.capabilities.supported_systems & 2U) == 0);
@@ -1086,7 +1096,7 @@ VehicleStatus SessionManager::Status(uint32_t now) {
     status.arming_blockers |= 64U;
   }
   if (service_required_ ||
-      (!profile_.bench_control &&
+      (RequiresDepth() &&
        (!DepthHealthy(now) || faults_[1].active || faults_[2].active ||
         (profile_.capabilities.supported_systems & 3U) != 3U))) {
     status.arming_blockers |= 128U;
@@ -1117,7 +1127,7 @@ VehicleStatus SessionManager::Status(uint32_t now) {
   if (restricted_) {
     status.active_restrictions |= 5U;
   }
-  if (!profile_.bench_control && !DepthHealthy(now)) {
+  if (RequiresDepth() && !DepthHealthy(now)) {
     status.active_restrictions |= 6U;
   }
   if (!has_previous_status_ || !SameStatusShape(status, previous_status_)) {

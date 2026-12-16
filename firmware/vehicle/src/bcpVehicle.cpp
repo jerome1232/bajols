@@ -5,6 +5,14 @@
 #include <BajolsMonitor.h>
 #include "telemetry/benchCamera.h"
 
+#if defined(BAJOLS_DEPTH_BUOYANCY)
+#if !defined(BAJOLS_MS5837_30BA) || !defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL) || \
+    defined(BAJOLS_BCP_DEMO_TELEMETRY) || defined(BAJOLS_DEPTH_ADC_PIN)
+#error "Depth trim requires the Mega actuator profile with MS5837-30BA as its only depth source."
+#endif
+#include "telemetry/surfaceDepth.h"
+#endif
+
 #include "telemetry/telemetrySensors.h"
 #if defined(BAJOLS_MS5837_30BA)
 #include <Wire.h>
@@ -116,7 +124,13 @@ constexpr uint32_t kImuTelemetryMask =
 constexpr uint32_t kImuTelemetryMask = 0;
 #endif
 #if defined(BAJOLS_MS5837_30BA)
-Ms5837Temperature<TwoWire> water_temperature(Wire);
+#if defined(BAJOLS_DEPTH_BUOYANCY)
+constexpr uint8_t kSurfacePin = 27;
+SurfaceDepth depth;
+Ms5837<TwoWire, true> water_sensor(Wire);
+#else
+Ms5837<TwoWire> water_sensor(Wire);
+#endif
 constexpr uint32_t kTemperatureMask = bcp::MeasurementBit(MeasurementId::kWaterTemperature);
 #else
 constexpr uint32_t kTemperatureMask = 0;
@@ -212,6 +226,9 @@ bcp::Telemetry Acquire(uint32_t now) {
   telemetry.records[telemetry.count++] = ReadImuRoll(now);
 #endif
   ReadTelemetrySensors(telemetry);
+#if defined(BAJOLS_DEPTH_BUOYANCY)
+  telemetry.records[0] = depth.Sample(now);
+#endif
   if (kSimulateBenchBattery) {
     telemetry.records[1] = {MeasurementId::kSupplyVoltage, kDemoQuality, 0, 12000};
     telemetry.records[telemetry.count++] = {
@@ -220,7 +237,7 @@ bcp::Telemetry Acquire(uint32_t now) {
         MeasurementId::kBatteryChargeUsed, kDemoQuality, 0, 450};
   }
 #if defined(BAJOLS_MS5837_30BA)
-  telemetry.records[telemetry.count++] = water_temperature.Sample(now);
+  telemetry.records[telemetry.count++] = water_sensor.Sample(now);
 #endif
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   auto& rpm = telemetry.records[telemetry.count++];
@@ -253,6 +270,10 @@ void Begin() {
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   bench_hardware.Begin();
   front_sonar.Begin(clock_source.Now());
+#endif
+#if defined(BAJOLS_DEPTH_BUOYANCY)
+  pinMode(kSurfacePin, INPUT_PULLUP);
+  runtime.EnableDepthControl();
 #endif
   BeginTelemetrySensors();
 #if defined(BAJOLS_CAMERA_CS) || defined(BAJOLS_CAMERA_VC0706)
@@ -303,7 +324,14 @@ void Step() {
   StepImuAttitude(now);
 #endif
 #if defined(BAJOLS_MS5837_30BA)
-  water_temperature.Step(now);
+  water_sensor.Step(now);
+#endif
+#if defined(BAJOLS_DEPTH_BUOYANCY)
+  int32_t pa = 0;
+  uint32_t at = 0;
+  const bool valid = water_sensor.PressureSample(now, pa, at);
+  depth.Step(digitalRead(kSurfacePin) == LOW, !bench_hardware.PcSelected(), valid, pa, at);
+  runtime.UpdateDepth(depth.Sample(now), now);
 #endif
   if (now - last_sample_at >= kSampleIntervalMs) {
     last_sample_at = now;
@@ -312,7 +340,12 @@ void Step() {
   runtime.Step(port, clock_source);
 #if defined(BAJOLS_BCP_ENABLE_BENCH_CONTROL)
   // Serial and storage service take time. Recheck authorization with a fresh clock.
+#if defined(BAJOLS_DEPTH_BUOYANCY)
+  const uint32_t control_now = clock_source.Now();
+  bench_hardware.ApplyTrim(runtime, depth.Sample(control_now), control_now);
+#else
   bench_hardware.Apply(runtime.BenchOutputs(clock_source.Now()));
+#endif
   bcp::ObjectReport report;
   const uint32_t sonar_now = clock_source.Now();
   if (front_sonar.Step(sonar_now, report)) {

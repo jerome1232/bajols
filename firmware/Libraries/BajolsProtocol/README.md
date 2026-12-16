@@ -79,8 +79,10 @@ an arm switch's off-then-on edge after startup/reconnect. Those adapters do not
 exist here yet. A monitoring PC session cannot disturb the selected local owner's
 qualification or movement. Configured PC/local sources can still stop it.
 
-`ControlOutputs` expresses permitted intent and effective buoyancy action. Hardware
-mapping, stabilization, adjustment limits and ballast control remain unimplemented.
+`ControlOutputs` expresses permitted intent and effective buoyancy action. The
+[Mega trim adapter](../../../Documentation/DEPTH_BUOYANCY.md) opts into
+depth interlocks before startup and supplies timestamped depth and measured
+trim feedback. Direct dry bench control retains its depth exemption.
 `SetBuoyancyFeedback` requires observed controller feedback; a request never means
 successful recovery. Completion does not clear a latch. Independent emergency,
 fault and command-loss causes remain visible when a higher-priority latch dominates.

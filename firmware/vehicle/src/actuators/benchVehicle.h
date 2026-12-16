@@ -6,6 +6,9 @@
 #include <BajolsMonitor.h>
 
 #include "actuatorHardware.h"
+#if defined(BAJOLS_DEPTH_BUOYANCY)
+#include "ballastTrim.h"
+#endif
 
 namespace bajols {
 namespace vehicle {
@@ -19,7 +22,12 @@ class BenchHardware {
   // immediately on physical stop or loss of ownership.
   void ReadInputs(bcp::MonitoringRuntime& runtime, uint32_t now);
   // Applies only the authorized output intent from the current runtime step.
+#if defined(BAJOLS_DEPTH_BUOYANCY)
+  bool PcSelected() const { return switch_flags_ & bcp::diagnostic::kOwnerClosed; }
+  void ApplyTrim(bcp::MonitoringRuntime& runtime, const bcp::TelemetryRecord& depth, uint32_t now);
+#else
   void Apply(const bcp::ControlOutputs& outputs);
+#endif
   bool RpmEstimateAvailable() const { return !actuators_.Failed(); }
   int32_t EstimatedRpm() const;
   uint32_t Diagnostics() const {
@@ -27,6 +35,10 @@ class BenchHardware {
   }
 
  private:
+#if defined(BAJOLS_DEPTH_BUOYANCY)
+  BallastTrim trim_;
+#endif
+  void Drive(const bcp::ControlOutputs& outputs, legacy::Direction pump);
   ActuatorHardware actuators_;
   uint32_t switch_flags_ = 0;
   bool stop_during_boot_ = false;

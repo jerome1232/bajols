@@ -30,6 +30,11 @@ class MonitoringRuntime {
   bool Begin();
   // Install before Begin so the first capability response is authoritative.
   void AttachCamera(PhotoSource& camera) { camera_ = &camera; }
+  // Call before Begin for the supervised MS5837 trim profile.
+  void EnableDepthControl() { if (!begun_ && bench_control_) depth_control_ = true; }
+  void UpdateDepth(const TelemetryRecord& depth, uint32_t now);
+  void ReportTrim(BuoyancyAction action, ActionStatus status,
+                  EstimatedBuoyancy estimate, uint32_t now);
   // Advances one startup byte or bounded serial/persistence work after startup.
   void Step(BytePort& port, MillisecondClock& clock);
   // Applies physical inputs before servicing serial. Returns false until a
@@ -64,7 +69,7 @@ class MonitoringRuntime {
     PersistenceCoordinator persistence;
     // Constructs all runtime references after successful boot evidence exists.
     Context(IdentityJournal& journal, const VerifiedBootState& boot,
-            uint32_t telemetry_mask, bool bench_control, bool object_reporting);
+            const ControllerProfile& profile);
   };
   // Union alignment is determined by Context; placement construction uses no
   // heap.
@@ -94,6 +99,7 @@ class MonitoringRuntime {
   uint32_t telemetry_mask_;
   const bool bench_control_;
   const bool object_reporting_;
+  bool depth_control_ = false;
   // Latest instrument snapshot, never refreshed merely by a transmission.
   Telemetry telemetry_;
   // Whether a validated snapshot has been submitted by the instrument adapter.

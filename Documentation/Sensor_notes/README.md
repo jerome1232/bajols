@@ -86,20 +86,12 @@ Physical operation remains unverified.
    `0x76`, common ground and logic levels. The driver retries initialization
    after a one-second pause on communication or calibration failure.
 
-### Remaining depth work
+### Optional pressure-derived depth
 
-- Interleave pressure and temperature conversions in the same driver.
-  Apply the 30BA pressure compensation equations.
-- Record a stable surface pressure in Pa before submerging. Keep depth
-  unavailable until that reference is valid. Never assume a submerged
-  restart occurred at the surface. For freshwater, use
-  `depth_mm = round((pressure_pa - surface_pa) / 9.80665)` assuming
-  1000 kg/m³. A rise of 9807 Pa should give about 1000 mm.
-- Update the existing depth record (slot 0, BCP ID `0x01`). Preserve
-  sample age and report failed reads as faults. Verify surface zero,
-  known depths, disconnection and recovery against a reference.
-- Keep absolute pressure onboard unless there is a separate display need.
-  Sending it as `0x02` requires [telemetry capacity](../ADDING_SENSORS.md#count-the-records-before-adding-one).
+The [depth-controlled ballast build](../DEPTH_BUOYANCY.md) pairs pressure
+and temperature, uses D27 to capture the surface reference and updates the
+existing depth slot. The shared dry bench build reads temperature only.
+The dashboard never needs raw pressure to operate the trim controller.
 
 ## When a reading is missing
 

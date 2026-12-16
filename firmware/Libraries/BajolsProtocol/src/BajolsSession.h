@@ -60,8 +60,10 @@ struct ControllerProfile {
   // Whether the future local autonomy adapter is provisioned. The adapter
   // must supply fresh samples and action edges.
   bool autonomy_configured;
-  // Dry bench only: PC movement and direct ballast control without depth feedback.
+  // Mega PC switches, pump and timed emergency evacuation.
   bool bench_control;
+  // Explicitly opt the Mega into depth interlocks and measured trim.
+  bool depth_control;
 };
 
 // Output intent only; neither these values nor codec packets drive actuators.
@@ -76,6 +78,8 @@ struct ControlOutputs {
   BuoyancyAction buoyancy;
   // Controller feedback; never inferred successful from a target request.
   ActionStatus action_status;
+  // Never admit water while restricted or recovering from a failsafe.
+  bool allow_fill;
 };
 
 // Asynchronous durable-write request. The adapter must never block the safety
@@ -145,9 +149,8 @@ class SessionManager {
   void RevokePcSession(uint32_t now);
   // Updates the trusted physical selector, preserving higher-priority latches.
   void SetOwner(MovementOwner owner, uint32_t now);
-  // Supplies a newly acquired calibrated sample; invalid samples never renew
-  // it.
-  void SetDepth(int32_t millimetres, bool valid, uint32_t now);
+  // Supply sample age relative to now so repeated reads cannot refresh old depth.
+  void SetDepth(int32_t millimetres, bool valid, uint32_t now, uint16_t age_ms = 0);
   // Records a controller/storage fault with the profile's explicit severity.
   void SetFault(FaultCode code, bool active, uint32_t now);
   // Accepts a genuinely new local adapter sample, never cached receiver
@@ -255,7 +258,8 @@ class SessionManager {
   static bool ValidProfile(const ControllerProfile& profile);
   // Checks configured trusted input sources.
   bool Configured(MovementOwner source) const;
-  // Checks calibrated sample validity and its independent stale deadline.
+  // Only direct dry-bench actuation bypasses depth checks.
+  bool RequiresDepth() const { return !profile_.bench_control || profile_.depth_control; }
   bool DepthHealthy(uint32_t now) const;
   // Checks all active arming blockers that require engineering/service
   // recovery.
