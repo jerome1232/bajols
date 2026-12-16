@@ -16,9 +16,43 @@ record `0x05`. BCP record `0x0C` carries relative yaw from the gyro.
 | [Optional ArduCAM](../DIVE_CAMERA.md#arducam-mini-2mp-plus-default) | SPI D50–D53 and I²C `0x30` | Default driver when using the camera build helper. |
 | SEN0599 | [Serial3, D14/D15](../Wiring/MEGA_ACTUATORS.md#sen0599-front-sonar) | A forward object report. Range starts at the sensor face and bearing follows the beam. |
 | Propulsion RPM | Computed from applied PWM | An estimate. The profile does not sample an encoder. |
-| Depth | No ADC configured | Unavailable until a [depth source](../../firmware/vehicle/README.md#telemetry-and-command-boundary) is selected. |
+| [GY-MS5837-30BA](#depth-and-pressure) | I²C `0x76`, D20/D21 | Selected for depth. Driver pending. The shared profile reports depth unavailable. |
 
 To extend this map, follow the [water temperature example](../ADDING_SENSORS.md).
+
+## Depth and pressure
+
+The selected module is the [Teyleten Robot GY-MS5837-30BA](https://www.amazon.com/dp/B0CYLJQPMJ)
+([ASIN cross-reference](https://www.ubuy.com.jm/product/LUCNCPUA0-gy-ms5837-30ba-high-precision-gas-liquid-waterproof-pressure-sensor-module-i2c)).
+Confirm the 30BA marking on arrival. The [TE sensor](https://www.te.com/en/product-CAT-BLPS0017.html)
+measures absolute pressure and temperature. The [sensor datasheet](https://discuss.bluerobotics.com/uploads/short-url/m8bADFTsQQTkJml6GdMJyKCBkT7.pdf)
+specifies the seven-bit I²C address `0x76`.
+
+**Before wiring**, verify the actual breakout pinout, regulator, pull-ups
+and level shifting. The sensor supply range is 1.5–3.6 V. Do not assume
+the breakout accepts 5 V power or 5 V bus signals. Use a compatible supply
+and bidirectional I²C level shifting where needed on the Mega’s shared
+D20 (SDA) and D21 (SCL) bus. Keep the board and connections dry while
+exposing the sensing port to water pressure. The sensor rating does not
+establish a depth rating for the assembled vehicle.
+
+### Firmware integration plan
+
+- Validate the calibration PROM and its CRC. Schedule pressure and
+  temperature conversions across loop iterations. Apply the 30BA
+  compensation equations before computing depth.
+- Record a stable surface pressure in Pa before submerging. Keep depth
+  unavailable until that reference is valid. Never assume a submerged
+  restart occurred at the surface. For freshwater, use
+  `depth_mm = round((pressure_pa - surface_pa) / 9.80665)` assuming
+  1000 kg/m³. A rise of 9807 Pa should give about 1000 mm.
+- Update the existing depth record (slot 0, BCP ID `0x01`). Preserve
+  sample age and report failed reads as faults. Verify surface zero,
+  known depths, disconnection and recovery against a reference.
+- Publishing absolute pressure (`0x02`) or water temperature (`0x08`)
+  separately requires [telemetry capacity](../ADDING_SENSORS.md#count-the-records-before-adding-one).
+  Compare sensor temperature with a reference in the installed housing
+  before treating it as water temperature.
 
 ## When a reading is missing
 

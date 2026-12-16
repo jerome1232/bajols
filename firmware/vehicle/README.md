@@ -236,7 +236,10 @@ readings carry `SensorFault` and unknown age.
   reset or accumulator overflow invalidates the totals until the controller
   restarts. The monitor uses the INA228's hardware accumulators.
   [INA228 wiring and remaining-charge estimate](../../Documentation/Wiring/BATTERY_MONITOR.md)
-- **Depth.** The XGZP040 is treated as a 40 kPa differential or gauge sensor
+- **Selected depth sensor.** The [GY-MS5837-30BA](../../Documentation/Sensor_notes/README.md#depth-and-pressure)
+  requires an I²C driver and a surface pressure reference. Support is pending.
+  The ADC flags below apply only to the analog alternative.
+- **Analog depth alternative.** The XGZP040 is treated as a 40 kPa differential or gauge sensor
   with an analog signal conditioned for the board's ADC. At the water surface
   and at a known positive reference pressure, measure ADC counts with the
   installed amplifier and plumbing. Set `BAJOLS_DEPTH_ADC_PIN`,

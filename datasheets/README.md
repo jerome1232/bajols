@@ -39,7 +39,10 @@ The Mega, L298N and servo references are listed above.
 
 - **DFRobot SEN0599 sonar.** DFRobot publishes the specifications, pinout
   and UART reference on its [SEN0599 wiki](https://wiki.dfrobot.com/sen0599/).
-- **XGZP040 depth module.** The firmware documentation gives the module
+- **GY-MS5837-30BA selected depth module.** See the [TE sensor specifications](https://www.te.com/en/product-CAT-BLPS0017.html)
+  and [integration notes](../Documentation/Sensor_notes/README.md#depth-and-pressure).
+  The breakout schematic remains unverified.
+- **XGZP040 analog alternative.** The firmware documentation gives the module
   marking and pressure range. The exact sensor and amplifier revision are
   unconfirmed. See the [module listing](https://domoticx.net/webshop/lucht-waterdruk-sensor-tot-04-bar-40-kpa-6-psi-module-xgzp040/).
 - **D-1458 power distribution block.** The [electronics frame guide](../hardware/electronics-frame/README.md)

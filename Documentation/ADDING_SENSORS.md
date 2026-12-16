@@ -9,6 +9,11 @@ bench build. It uses a hypothetical linear analog probe on A2. The pin,
 calibration and build flag below are examples. The checked-in firmware
 does not enable or implement this probe.
 
+The [selected pressure sensor](Sensor_notes/README.md#depth-and-pressure)
+also measures temperature for pressure compensation. If testing confirms
+it tracks the water, reuse that compensated temperature in place of the
+analog conversion below. The record budget and dashboard steps still apply.
+
 ## Plan the measurement
 
 1. Specify what the instrument measures, where it is mounted and its unit.
