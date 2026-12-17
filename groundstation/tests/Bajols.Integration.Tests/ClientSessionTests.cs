@@ -26,7 +26,7 @@ public sealed class ClientSessionTests
 
     private sealed class RadioTransport : IByteTransport
     {
-        public readonly SimulatorTransport Link = new();
+        public readonly SimulatorTransport Link = new(reportRadioSignal: false);
         public volatile RadioSignal? Sample;
         public ConnectionState State => Link.State;
         public ValueTask OpenAsync(CancellationToken token) => Link.OpenAsync(token);
@@ -67,6 +67,29 @@ public sealed class ClientSessionTests
         await Until(() => client.Snapshot is { HasRadio: true, RadioRxDbm: null, RadioTxDbm: null });
         await client.DisconnectAsync();
         Assert.False(client.Snapshot.HasRadio);
+    }
+
+    /// <summary>The simulator reports fresh RX and TX strength using the local radio packet.</summary>
+    [Fact]
+    public async Task Simulator_reports_radio_strength()
+    {
+        MovementIntent intent = default;
+        await using var client = new VehicleClient(new SimulatorTransport(), SimulatedVehicle.DefaultVehicleId,
+            () => intent, () => BuoyancyTarget.Neutral);
+        await client.ConnectAsync(TestContext.Current.CancellationToken);
+        await Until(() => client.Snapshot is { HasRadio: true, RadioRxDbm: not null, RadioTxDbm: not null });
+        Assert.InRange(client.Snapshot.RadioRxDbm!.Value, -128, -1);
+        Assert.InRange(client.Snapshot.RadioTxDbm!.Value, -128, -1);
+        await Until(() => client.Snapshot is
+        {
+            StatusFresh: true,
+            Status: { SafetyState: SafetyState.Disarmed, ArmingBlockers: ArmingBlockers.None }
+        });
+        await client.RequestAsync(MessageType.Arm, TestContext.Current.CancellationToken);
+        await Until(() => client.Snapshot.Status?.SafetyState == SafetyState.Armed);
+        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        Assert.True(client.Snapshot.Status?.SafetyState == SafetyState.Armed,
+            $"status={client.Snapshot.Status}; ticketFresh={client.Snapshot.TicketFresh}; connection={client.Snapshot.Connection}");
     }
 
     /// <summary>
@@ -205,7 +228,7 @@ public sealed class ClientSessionTests
     [Fact]
     public async Task Simulator_read_honors_cancellation_and_wire_frame_bound()
     {
-        await using var transport = new SimulatorTransport();
+        await using var transport = new SimulatorTransport(reportRadioSignal: false);
         await transport.OpenAsync(CancellationToken.None);
         using var limit = new CancellationTokenSource(100);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await transport.ReadAsync(new byte[256], limit.Token));

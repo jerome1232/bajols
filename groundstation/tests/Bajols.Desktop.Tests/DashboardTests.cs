@@ -44,20 +44,37 @@ public sealed class DashboardTests
         window.Show();
         try
         {
+            var themePicker = window.FindControl<ComboBox>("ThemePicker")!;
+            Assert.Same(window.FindResource(ThemeVariant.Dark, "StationDisplay"), themePicker.Background);
+            themePicker.SelectedIndex = 6;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(window.FindResource(StationThemes.PixelArt, "StationDisplay"), themePicker.Background);
+            themePicker.SelectedIndex = 0;
+            Dispatcher.UIThread.RunJobs();
             Assert.Equal(ConnectionState.Disconnected, vm.Connection);
             Assert.Equal("UNKNOWN", vm.VehicleState);
+            Assert.Contains("Connect to a camera-equipped vehicle",
+                window.GetVisualDescendants().OfType<CameraPreview>().Single()
+                    .FindControl<TextBlock>("Placeholder")!.Text);
             AssertConfigurationLoading(window, vm);
+            var stationMenu = window.FindControl<Button>("StationMenu")!;
+            stationMenu.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(window.FindControl<Border>("StationMenuPanel")!.IsVisible);
+            stationMenu.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(window.FindControl<Border>("StationMenuPanel")!.IsVisible);
             Assert.False(vm.ArmCommand.CanExecute(null));
             Assert.False(vm.DisarmCommand.CanExecute(null));
             AssertDashboardFits(window);
             AssertAttitudeProjection(window);
-            var diagnosticsItem = window.FindControl<MenuItem>("DiagnosticsItem")!;
-            diagnosticsItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            diagnosticsItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            var diagnosticsItem = window.FindControl<Button>("DiagnosticsItem")!;
+            diagnosticsItem.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            diagnosticsItem.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var diagnostics = Assert.Single(window.OwnedWindows.OfType<DiagnosticsDialog>());
             Assert.Contains(diagnostics.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "No confirmed status");
             diagnostics.Close();
-            window.FindControl<MenuItem>("SensorsItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            window.FindControl<Button>("SensorsItem")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var sensors = Assert.Single(window.OwnedWindows.OfType<SensorCalibrationDialog>());
             Button SensorButton(string label) => sensors.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, label));
             sensors.Receive("SET 112 " + new string('0', ImuCalibration.PayloadBytes * 2));
@@ -162,7 +179,7 @@ public sealed class DashboardTests
             sensors.Close();
             vm.HoldInput(true);
             vm.Forward = 0.5;
-            window.FindControl<MenuItem>("ControlsItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            window.FindControl<Button>("ControlsItem")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var controls = Assert.Single(window.OwnedWindows.OfType<ControlsDialog>());
             Assert.Equal(0, vm.Forward);
             var controlLabels = controls.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text);
@@ -170,7 +187,7 @@ public sealed class DashboardTests
             Assert.Contains("Right trigger", controlLabels);
             controls.FindControl<Button>("CloseControlsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Empty(window.OwnedWindows.OfType<ControlsDialog>());
-            window.FindControl<MenuItem>("AboutItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            window.FindControl<Button>("AboutItem")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var about = Assert.Single(window.OwnedWindows.OfType<AboutDialog>());
             var buildVersion = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!;
             Assert.Equal($"Version {buildVersion.InformationalVersion.Split('+')[0]}",
@@ -211,14 +228,19 @@ public sealed class DashboardTests
             window.Height = defaultHeight;
             Wait(vm.ConnectAsync(), vm);
             Until(() => vm.LinkFreshness == "CONFIRMED", vm);
-            var preview = new CameraDialog(vm);
-            preview.Show(window);
-            Until(() => preview.FindControl<Image>("Preview")!.Source != null, vm);
-            Assert.Equal(1, preview.FindControl<ComboBox>("SizePicker")!.SelectedIndex);
-            Assert.Equal(5m, preview.FindControl<NumericUpDown>("Interval")!.Value);
-            Assert.True(preview.FindControl<Button>("RecordButton")!.IsEnabled);
-            preview.Close();
-            Assert.False(window.FindControl<MenuItem>("LoadConfigItem")!.IsEnabled);
+            Until(() => vm.RadioStrength.Contains("RX", StringComparison.Ordinal), vm);
+            var radioAttitudeView = window.GetVisualDescendants().OfType<SubmarineAttitude>().Single();
+            Assert.Equal(vm.RadioStrength, radioAttitudeView.FindControl<TextBlock>("RadioStrengthOverlay")!.Text);
+            var cameraPreview = window.GetVisualDescendants().OfType<CameraPreview>().Single();
+            Until(() => cameraPreview.FindControl<Image>("Preview")!.Source != null, vm);
+            Assert.Equal(1, cameraPreview.FindControl<ComboBox>("SizePicker")!.SelectedIndex);
+            Assert.Equal(5m, cameraPreview.FindControl<NumericUpDown>("Interval")!.Value);
+            Assert.True(cameraPreview.FindControl<Button>("RecordButton")!.IsEnabled);
+            Assert.Equal(360, cameraPreview.FindControl<Border>("Frame")!.Width);
+            Assert.Equal(300, cameraPreview.FindControl<Border>("Frame")!.Height);
+            Assert.Null(window.FindControl<Button>("CameraButton"));
+            Assert.Null(cameraPreview.FindControl<Button>("ExpandButton"));
+            Assert.False(window.FindControl<Button>("LoadConfigItem")!.IsEnabled);
             Assert.Equal("Disarmed", vm.VehicleState);
             AssertDashboardFits(window);
             var attitudeScene = window.GetVisualDescendants().OfType<SubmarineScene>().Single();
@@ -292,8 +314,12 @@ public sealed class DashboardTests
             vm.Forward = 0.5;
             vm.UpdatePresentation();
             Until(() => vm.MotorRpm != "0 RPM SIM", vm);
+            var controlSub = window.FindControl<SubmarineSchematic>("ControlSubmarine")!;
             vm.Yaw = 0.5;
             vm.Dive = 0.5;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(vm.Yaw, controlSub.Rudder);
+            Assert.Equal(vm.Dive, controlSub.DivePlane);
             Until(() => vm.PitchScreenAngle > 2 && vm.HeadingAngle > 91, vm);
             Until(() => attitudeScene.Pitch < -2 && attitudeScene.Heading > 91 && attitudeScene.Roll > 0, vm);
             Assert.Contains("starboard down", vm.RollLabel);
@@ -331,7 +357,7 @@ public sealed class DashboardTests
             vm.RestoreDepthCommand.Execute(null);
             Until(() => vm.HasDepth, vm);
             Wait(vm.DisconnectAsync(), vm);
-            Assert.True(window.FindControl<MenuItem>("LoadConfigItem")!.IsEnabled);
+            Assert.True(window.FindControl<Button>("LoadConfigItem")!.IsEnabled);
             Assert.Equal("UNKNOWN", vm.VehicleState);
             Wait(vm.ConnectAsync(), vm);
             Until(() => vm.LinkFreshness == "CONFIRMED", vm);
@@ -524,6 +550,14 @@ public sealed class DashboardTests
         var frames = controls.GetVisualDescendants().OfType<PixelConsole>()
             .OrderBy(frame => frame.Bounds.X).ToArray();
         Assert.Equal(2, frames.Length);
+        var telemetryReadouts = window.GetVisualDescendants().OfType<TelemetryReadouts>().ToArray();
+        Assert.Equal(2, telemetryReadouts.Length);
+        Assert.All(telemetryReadouts, readouts => Assert.True(readouts.Bounds.Height < 25));
+        var attitudeView = Assert.Single(window.GetVisualDescendants().OfType<SubmarineAttitude>());
+        var attitudeViewport = attitudeView.FindControl<Grid>("AttitudeViewport")!;
+        var attitudeTelemetry = attitudeView.FindControl<TelemetryReadouts>("TelemetryOverlay")!;
+        var attitudeTelemetryPosition = attitudeTelemetry.TranslatePoint(default, attitudeViewport)!.Value;
+        Assert.InRange(attitudeTelemetryPosition.Y, 0, 10);
         foreach (var (name, frame) in new[] { ("MovementControlBox", frames[0]), ("BuoyancyControlBox", frames[1]) })
         {
             var box = window.FindControl<Border>(name)!;
@@ -536,6 +570,37 @@ public sealed class DashboardTests
         Assert.Null(guide.Background);
         var schematic = Assert.Single(controls.GetVisualDescendants().OfType<SubmarineSchematic>());
         Assert.Equal(!guide.IsVisible, schematic.IsVisible);
+        if (!guide.IsVisible)
+        {
+            var instrumentPanel = window.FindControl<Grid>("SubmarineInstrumentPanel")!;
+            var schematicTelemetry = window.FindControl<TelemetryReadouts>("SchematicTelemetry")!;
+            var schematicGauge = window.FindControl<PixelDepthGauge>("SchematicDepthGauge")!;
+            var schematicStatus = window.FindControl<TextBlock>("SchematicVehicleStatus")!;
+            var schematicDetails = window.FindControl<StackPanel>("SchematicVehicleDetails")!;
+            var telemetryPosition = schematicTelemetry.TranslatePoint(default, instrumentPanel)!.Value;
+            var statusPosition = schematicStatus.TranslatePoint(default, instrumentPanel)!.Value;
+            var schematicPosition = schematic.TranslatePoint(default, instrumentPanel)!.Value;
+            var gaugePosition = schematicGauge.TranslatePoint(default, instrumentPanel)!.Value;
+            var detailsPosition = schematicDetails.TranslatePoint(default, instrumentPanel)!.Value;
+            Assert.True(telemetryPosition.Y + schematicTelemetry.Bounds.Height <= schematicPosition.Y);
+            Assert.True(telemetryPosition.Y + schematicTelemetry.Bounds.Height <= statusPosition.Y);
+            Assert.True(statusPosition.Y + schematicStatus.Bounds.Height <= schematicPosition.Y);
+            Assert.True(schematicPosition.Y + schematic.Bounds.Height <= detailsPosition.Y);
+            Assert.Equal(schematicPosition.X + schematic.Bounds.Width, gaugePosition.X, 1);
+            Assert.InRange(Math.Abs(schematicGauge.Bounds.Height - schematic.Bounds.Height), 0, 1);
+            Assert.Equal(44, schematicGauge.Bounds.Width);
+
+            var cameraPreview = attitudeView.FindControl<CameraPreview>("CameraPreview")!;
+            var cameraFrame = cameraPreview.FindControl<Border>("Frame")!;
+            var forwardReturns = attitudeView.FindControl<StackPanel>("ForwardReturnsOverlay")!;
+            var cameraBounds = new Rect(cameraFrame.TranslatePoint(default, attitudeViewport)!.Value,
+                cameraFrame.Bounds.Size);
+            var forwardBounds = new Rect(forwardReturns.TranslatePoint(default, attitudeViewport)!.Value,
+                forwardReturns.Bounds.Size);
+            Assert.True(cameraBounds.Right <= forwardBounds.Left || cameraBounds.Left >= forwardBounds.Right ||
+                        cameraBounds.Bottom <= forwardBounds.Top || cameraBounds.Top >= forwardBounds.Bottom);
+        }
+
         if (guide.IsVisible)
         {
             Assert.True(guide.Bounds.Left >= frames[0].Bounds.Right);
@@ -554,7 +619,7 @@ public sealed class DashboardTests
 
     private static void AssertConfigurationLoading(MainWindow window, MainWindowViewModel vm)
     {
-        Assert.True(window.FindControl<MenuItem>("LoadConfigItem")!.IsEnabled);
+        Assert.True(window.FindControl<Button>("LoadConfigItem")!.IsEnabled);
         Assert.False(vm.ConnectCommand.CanExecute(null));
         Assert.Contains("Load a YAML configuration", vm.StatusMessage);
 
@@ -691,6 +756,7 @@ public sealed class DashboardTests
             picker.SelectedIndex = index;
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(label, picker.SelectedItem);
+            Assert.Same(window.FindResource(variant, "StationDisplay"), picker.Background);
             var image = Assert.IsType<DrawingImage>(icon.Source);
             Assert.True(icons.Add(image));
             Assert.Equal(new Size(72, 36), image.Size);

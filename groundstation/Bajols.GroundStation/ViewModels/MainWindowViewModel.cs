@@ -60,13 +60,28 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
 
     internal DiveCamera? Camera => client?.Camera;
 
-    /// <summary>Keep recording and storage failures visible after closing the preview.</summary>
-    public string CameraButtonLabel => Camera?.View switch
+    internal void ToggleCameraRecording()
     {
-        { Recording: true } => "● Recording",
-        { Error: not null } => "Camera · Save failed",
-        _ => "Camera"
-    };
+        if (Camera is not { } camera)
+        {
+            return;
+        }
+
+        if (camera.View.Recording)
+        {
+            camera.StopRecording();
+        }
+        else
+        {
+            string pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+            if (string.IsNullOrEmpty(pictures))
+            {
+                pictures = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Pictures");
+            }
+
+            camera.Record(Path.Combine(pictures, "BAJOLS", IsSimulation ? "Simulator" : "Dives"));
+        }
+    }
 
     internal byte CameraSize { get; private set; } = 1;
     internal int CameraInterval { get; private set; } = 5;

@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Bajols.GroundStation.Views.CameraPreview"
+             x:ClassModifier="internal">
+  <Border x:Name="Frame" Width="360" Height="300" Padding="6"
+          Background="{DynamicResource StationOverlay}"
+          BorderBrush="{DynamicResource StationOutline}" BorderThickness="1"
+          CornerRadius="{DynamicResource StationPanelRadius}">
+    <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="3">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="3">
+        <TextBlock Text="CAMERA" Classes="label" VerticalAlignment="Center" FontSize="10" />
+        <Button x:Name="SettingsButton" Grid.Column="1" Content="SET" Click="ToggleSettings"
+                Padding="4,1" MinHeight="0" FontSize="10" ToolTip.Tip="Show camera settings" />
+        <Button x:Name="RecordButton" Grid.Column="2" Content="REC" Click="ToggleRecording"
+                Padding="4,1" MinHeight="0" FontSize="10" ToolTip.Tip="Record incoming photos" />
+      </Grid>
+      <Border Grid.Row="1" Background="#10171D" CornerRadius="4" ClipToBounds="True">
+        <Grid>
+          <Image x:Name="Preview" Stretch="Uniform" />
+          <TextBlock x:Name="Placeholder" Foreground="White" HorizontalAlignment="Center"
+                     VerticalAlignment="Center" TextWrapping="Wrap" Margin="12"
+                     TextAlignment="Center" FontSize="11" />
+          <Border x:Name="SettingsPanel" IsVisible="False" Background="{DynamicResource StationOverlay}"
+                  Padding="8">
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="6">
+              <StackPanel Spacing="3">
+                <TextBlock Text="Resolution" FontSize="11" />
+                <ComboBox x:Name="SizePicker" AutomationProperties.Name="Photo resolution" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="3">
+                <TextBlock Text="Interval (seconds)" FontSize="11" />
+                <NumericUpDown x:Name="Interval" Minimum="1" Maximum="300" Increment="1"
+                               FormatString="0" AutomationProperties.Name="Capture interval in seconds" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal"
+                          HorizontalAlignment="Right" Spacing="6">
+                <Button Content="Apply" Click="ApplySettings" Padding="6,2" MinHeight="0" />
+                <Button Content="Cancel" Click="CancelSettings" Padding="6,2" MinHeight="0" />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+      <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <TextBlock x:Name="Progress" TextTrimming="CharacterEllipsis" FontSize="10"
+                   VerticalAlignment="Center" />
+        <TextBlock x:Name="Age" Grid.Column="1" Foreground="{DynamicResource StationHighlight}"
+                   FontSize="10" VerticalAlignment="Center" />
+      </Grid>
+      <TextBlock x:Name="Archive" Grid.Row="3" TextTrimming="CharacterEllipsis"
+                 Foreground="{DynamicResource StationMuted}" FontSize="9" />
+    </Grid>
+  </Border>
+</UserControl>

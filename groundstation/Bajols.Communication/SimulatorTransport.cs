@@ -12,6 +12,8 @@ public sealed class SimulatorTransport : IByteTransport
     private const int QueuedFrameCapacity = 16;
     // Interval between simulator updates in milliseconds.
     private const int SimulationTickMs = 10;
+    // Keep local simulated receiver-strength samples fresh without flooding the wire queue.
+    private const uint RadioSignalIntervalMs = 500;
 
     /// <summary>
     /// Bounded queue of whole encoded client frames awaiting peer processing.
@@ -58,6 +60,10 @@ public sealed class SimulatorTransport : IByteTransport
     /// </summary>
     private long origin;
 
+    private uint lastRadioSignalAt;
+    private bool hasPublishedRadioSignal;
+    private readonly bool reportRadioSignal;
+
     /// <summary>
     /// Deterministic simulated peer retained when reconnect behavior requires shared state.
     /// </summary>
@@ -82,11 +88,13 @@ public sealed class SimulatorTransport : IByteTransport
     /// <summary>
     /// Creates a bounded simulated wire link, optionally retaining an existing vehicle and simulation clock origin.
     /// </summary>
-    public SimulatorTransport(TimeProvider? clock = null, SimulatedVehicle? vehicle = null, long? timeOrigin = null)
+    public SimulatorTransport(TimeProvider? clock = null, SimulatedVehicle? vehicle = null, long? timeOrigin = null,
+        bool reportRadioSignal = true)
     {
         this.clock = clock ?? TimeProvider.System;
         Vehicle = vehicle ?? new();
         this.timeOrigin = timeOrigin;
+        this.reportRadioSignal = reportRadioSignal;
     }
 
     /// <summary>
@@ -122,6 +130,7 @@ public sealed class SimulatorTransport : IByteTransport
         {
             while (await timer.WaitForNextTickAsync(token))
             {
+                uint now = Now;
                 for (int n = 0; n < 8 && incoming.Reader.TryRead(out var frame); n++)
                 {
                     foreach (byte b in frame)
@@ -135,6 +144,7 @@ public sealed class SimulatorTransport : IByteTransport
                                     Publish(response);
                                 }
                             }
+
                         }
                     }
                 }
@@ -145,6 +155,17 @@ public sealed class SimulatorTransport : IByteTransport
                     {
                         Publish(response);
                     }
+                }
+
+                if (reportRadioSignal &&
+                    (!hasPublishedRadioSignal || unchecked(now - lastRadioSignalAt) >= RadioSignalIntervalMs))
+                {
+                    uint sample = now / RadioSignalIntervalMs;
+                    byte shore = (byte)(62 + sample % 4);
+                    byte buoy = (byte)(70 + sample % 5);
+                    Publish(new BcpPacket(default, 0, new RadioSignal(shore, buoy)));
+                    lastRadioSignalAt = now;
+                    hasPublishedRadioSignal = true;
                 }
             }
         }

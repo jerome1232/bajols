@@ -88,6 +88,7 @@ public partial class MainWindow : Window
         };
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(KeyUpEvent, OnKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
         Closing += OnClosing;
     }
 
@@ -96,25 +97,25 @@ public partial class MainWindow : Window
     /// </summary>
     private MainWindowViewModel? Model => DataContext as MainWindowViewModel;
 
-    private CameraDialog? camera;
+    private void ToggleStationMenu(object? sender, RoutedEventArgs e) =>
+        StationMenuPanel.IsVisible = !StationMenuPanel.IsVisible;
 
-    private void ShowCamera(object? sender, RoutedEventArgs e)
+    private void CloseStationMenu(object? sender, RoutedEventArgs e) =>
+        StationMenuPanel.IsVisible = false;
+
+    private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (Model is not { } model)
+        if (!StationMenuPanel.IsVisible)
         {
             return;
         }
-        model.ReleaseInput();
-        if (camera == null)
+
+        Point position = e.GetPosition(this);
+        Rect menuBounds = new(StationMenuPanel.TranslatePoint(default, this)!.Value, StationMenuPanel.Bounds.Size);
+        Rect buttonBounds = new(StationMenu.TranslatePoint(default, this)!.Value, StationMenu.Bounds.Size);
+        if (!menuBounds.Contains(position) && !buttonBounds.Contains(position))
         {
-            camera = new CameraDialog(model);
-            camera.Closed += (_, _) => camera = null;
-            camera.Show(this);
-        }
-        else
-        {
-            camera.WindowState = WindowState.Normal;
-            camera.Activate();
+            StationMenuPanel.IsVisible = false;
         }
     }
 
@@ -122,6 +123,7 @@ public partial class MainWindow : Window
 
     private void ShowDiagnostics(object? sender, RoutedEventArgs e)
     {
+        StationMenuPanel.IsVisible = false;
         if (Model is not { } model)
         {
             return;
@@ -143,18 +145,21 @@ public partial class MainWindow : Window
 
     private async void ShowControls(object? sender, RoutedEventArgs e)
     {
+        StationMenuPanel.IsVisible = false;
         Model?.ReleaseInput();
         await new ControlsDialog().ShowDialog(this);
     }
 
     private async void ShowAbout(object? sender, RoutedEventArgs e)
     {
+        StationMenuPanel.IsVisible = false;
         Model?.ReleaseInput();
         await new AboutDialog().ShowDialog(this);
     }
 
     private async void CalibrateGamepad(object? sender, RoutedEventArgs e)
     {
+        StationMenuPanel.IsVisible = false;
         if (Model is not { CanLoadConfiguration: true } model)
         {
             return;
@@ -195,6 +200,7 @@ public partial class MainWindow : Window
 
     private async void CalibrateSensors(object? sender, RoutedEventArgs e)
     {
+        StationMenuPanel.IsVisible = false;
         if (Model is not { CanLoadConfiguration: true } model)
         {
             return;
@@ -207,6 +213,7 @@ public partial class MainWindow : Window
     /// <summary>Opens initial EEPROM provisioning while the station is disconnected.</summary>
     private async void ProvisionMega(object? sender, RoutedEventArgs e)
     {
+        StationMenuPanel.IsVisible = false;
         if (Model is not { CanLoadConfiguration: true } model)
         {
             return;
@@ -218,6 +225,7 @@ public partial class MainWindow : Window
 
     private async void ChooseConfiguration(object? sender, RoutedEventArgs e)
     {
+        StationMenuPanel.IsVisible = false;
         if (Model is not { CanLoadConfiguration: true } model)
         {
             return;
@@ -445,6 +453,13 @@ public partial class MainWindow : Window
     /// </summary>
     private void Key(KeyEventArgs e, bool down)
     {
+        if (down && e.Key == Avalonia.Input.Key.Escape && StationMenuPanel.IsVisible)
+        {
+            StationMenuPanel.IsVisible = false;
+            e.Handled = true;
+            return;
+        }
+
         if (Model is not { } model)
         {
             return;

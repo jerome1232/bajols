@@ -40,28 +40,20 @@
       <Border Grid.Column="1" Classes="panel" VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="12">
           <TextBlock Text="Theme" VerticalAlignment="Center" />
-          <ComboBox x:Name="ThemePicker" MinWidth="164" AutomationProperties.Name="Theme" />
-          <Button x:Name="CameraButton" Content="{Binding CameraButtonLabel}" Click="ShowCamera" ToolTip.Tip="Preview photos and record a dive" />
+          <ComboBox x:Name="ThemePicker" MinWidth="164"
+                    Background="{DynamicResource StationDisplay}"
+                    BorderBrush="{DynamicResource StationOutline}"
+                    Foreground="{DynamicResource StationHighlight}"
+                    AutomationProperties.Name="Theme" />
           <TextBlock Text="{Binding Connection}" Foreground="{DynamicResource StationNotice}" VerticalAlignment="Center" />
-          <Menu VerticalAlignment="Center">
-            <MenuItem x:Name="StationMenu" AutomationProperties.Name="Station menu" ToolTip.Tip="Station menu">
-              <MenuItem.Header>
-                <Path Width="18" Height="14" Stretch="Uniform"
-                      Data="M0,1 L18,1 M0,7 L18,7 M0,13 L18,13"
-                      Stroke="{DynamicResource StationHighlight}" StrokeThickness="2" />
-              </MenuItem.Header>
-              <MenuItem x:Name="LoadConfigItem" Header="Load YAML…" IsEnabled="{Binding CanLoadConfiguration}" Click="ChooseConfiguration" />
-              <MenuItem Header="Provision Mega…" IsEnabled="{Binding CanLoadConfiguration}" Click="ProvisionMega" />
-              <MenuItem Header="Connect" Command="{Binding ConnectCommand}" />
-              <MenuItem Header="Disconnect" Command="{Binding DisconnectCommand}" />
-              <MenuItem x:Name="CameraItem" Header="Dive camera…" Click="ShowCamera" />
-              <MenuItem x:Name="DiagnosticsItem" Header="Vehicle diagnostics…" Click="ShowDiagnostics" />
-              <MenuItem x:Name="SensorsItem" Header="Sensor calibration…" IsEnabled="{Binding CanLoadConfiguration}" Click="CalibrateSensors" />
-              <MenuItem Header="Calibrate gamepad…" IsEnabled="{Binding CanLoadConfiguration}" Click="CalibrateGamepad" />
-              <MenuItem x:Name="ControlsItem" Header="Controls" Click="ShowControls" />
-              <MenuItem x:Name="AboutItem" Header="About" Click="ShowAbout" />
-            </MenuItem>
-          </Menu>
+          <Button x:Name="StationMenu" Width="32" Height="28" Padding="6,5"
+                  Background="Transparent" BorderBrush="Transparent"
+                  Click="ToggleStationMenu" AutomationProperties.Name="Station menu"
+                  ToolTip.Tip="Station menu">
+            <Path Width="18" Height="14" Stretch="Uniform"
+                  Data="M0,1 L18,1 M0,7 L18,7 M0,13 L18,13"
+                  Stroke="{DynamicResource StationHighlight}" StrokeThickness="2" />
+          </Button>
         </StackPanel>
       </Border>
     </Grid>
@@ -134,9 +126,56 @@
                 </Grid>
               </Grid>
             </Border>
-            <views:SubmarineSchematic Grid.Column="1" IsVisible="{Binding !#ControlGuide.IsVisible}"
-                                      Throttle="{Binding Forward}" Buoyancy="{Binding BuoyancyPosition}"
-                                      IsHitTestVisible="False" />
+            <Grid x:Name="SubmarineInstrumentPanel" Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto"
+                  ColumnDefinitions="*,Auto" RowSpacing="4" ColumnSpacing="0"
+                  IsVisible="{Binding !#ControlGuide.IsVisible}" IsHitTestVisible="False">
+              <views:TelemetryReadouts x:Name="SchematicTelemetry" Grid.ColumnSpan="2" />
+              <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                <TextBlock Text="VEHICLE STATUS" Foreground="{DynamicResource StationMuted}"
+                           FontSize="11" VerticalAlignment="Center" />
+                <TextBlock x:Name="SchematicVehicleStatus" Text="{Binding VehicleStatusLabel}"
+                           FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+              </StackPanel>
+              <views:SubmarineSchematic x:Name="ControlSubmarine" Grid.Row="2"
+                                        IsVisible="{Binding !#ControlGuide.IsVisible}"
+                                        Throttle="{Binding Forward}" Buoyancy="{Binding BuoyancyPosition}"
+                                        Rudder="{Binding Yaw}" DivePlane="{Binding Dive}" />
+              <views:PixelDepthGauge x:Name="SchematicDepthGauge" Grid.Row="2" Grid.Column="1"
+                                     Width="44" VerticalAlignment="Stretch"
+                                     DepthMetres="{Binding DepthMetres}"
+                                     HasDepth="{Binding HasDepth}"
+                                     MaximumDepthMetres="{Binding DepthGaugeMaximumMetres}"
+                                     DepthWarningBrush="{Binding DepthWarningBrush}"
+                                     AutomationProperties.Name="Pixel-art depth scale, maximum set by station YAML" />
+              <StackPanel x:Name="SchematicVehicleDetails" Grid.Row="3" Grid.ColumnSpan="2"
+                          Spacing="3" Margin="4,0">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                  <TextBlock Text="{Binding ControlSourceLabel}" FontSize="11"
+                             Foreground="{DynamicResource StationMuted}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="1" Text="{Binding BuoyancyStatus}" FontSize="11"
+                             Foreground="{DynamicResource StationMuted}" TextWrapping="Wrap" />
+                </Grid>
+                <StackPanel Spacing="2" IsVisible="{Binding ShowNeutralHold}">
+                  <TextBlock Text="{Binding NeutralHoldLabel}" FontSize="11" />
+                  <ProgressBar x:Name="NeutralHoldProgress" Minimum="0" Maximum="1000" Height="6"
+                               Value="{Binding NeutralHoldProgress}" Foreground="{DynamicResource StationAccent}"
+                               AutomationProperties.Name="One-second neutral input qualification" />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                  <TextBlock Text="{Binding Qualification}" FontSize="10"
+                             Foreground="{DynamicResource StationNotice}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="1" Text="{Binding Restrictions}" FontSize="10"
+                             TextWrapping="Wrap" />
+                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                  <TextBlock Text="{Binding LastAction}" FontSize="10"
+                             Foreground="{DynamicResource StationMuted}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="1" Text="{Binding LastFault}" FontSize="10"
+                             Foreground="{DynamicResource StationMuted}" TextWrapping="Wrap" />
+                </Grid>
+              </StackPanel>
+            </Grid>
             <Border x:Name="ControlGuide" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center"
                     BorderBrush="{DynamicResource StationOutline}" BorderThickness="1"
                     CornerRadius="{DynamicResource StationInsetRadius}" Padding="12">
@@ -228,5 +267,27 @@
       </StackPanel>
     </Border>
     <TextBlock Grid.Row="4" Text="{Binding LinkFreshness}" Classes="label" />
+    <Border x:Name="StationMenuPanel" Grid.RowSpan="5" HorizontalAlignment="Right" VerticalAlignment="Top"
+            Margin="0,72,0,0" Width="260" Classes="panel" Padding="8" IsVisible="False"
+            ZIndex="10">
+      <StackPanel Spacing="2">
+        <Button x:Name="LoadConfigItem" Content="Load YAML…" IsEnabled="{Binding CanLoadConfiguration}"
+                HorizontalContentAlignment="Left" Click="ChooseConfiguration" />
+        <Button Content="Provision Mega…" IsEnabled="{Binding CanLoadConfiguration}"
+                HorizontalContentAlignment="Left" Click="ProvisionMega" />
+        <Button Content="Connect" Command="{Binding ConnectCommand}" HorizontalContentAlignment="Left"
+                Click="CloseStationMenu" />
+        <Button Content="Disconnect" Command="{Binding DisconnectCommand}" HorizontalContentAlignment="Left"
+                Click="CloseStationMenu" />
+        <Button x:Name="DiagnosticsItem" Content="Vehicle diagnostics…" HorizontalContentAlignment="Left"
+                Click="ShowDiagnostics" />
+        <Button x:Name="SensorsItem" Content="Sensor calibration…" IsEnabled="{Binding CanLoadConfiguration}"
+                HorizontalContentAlignment="Left" Click="CalibrateSensors" />
+        <Button Content="Calibrate gamepad…" IsEnabled="{Binding CanLoadConfiguration}"
+                HorizontalContentAlignment="Left" Click="CalibrateGamepad" />
+        <Button x:Name="ControlsItem" Content="Controls" HorizontalContentAlignment="Left" Click="ShowControls" />
+        <Button x:Name="AboutItem" Content="About" HorizontalContentAlignment="Left" Click="ShowAbout" />
+      </StackPanel>
+    </Border>
   </Grid>
 </Window>

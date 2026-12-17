@@ -33,7 +33,7 @@ public enum GamepadButtons
     /// <summary>X (west face button).</summary>
     TrimThrottleReverse = 1024,
     /// <summary>B (east face button).</summary>
-    TrimThrottleAhead = 2048
+    TrimThrottleAhead = 2048,
 }
 
 /// <summary>A fresh snapshot from an SDL-mapped gamepad.</summary>
@@ -195,7 +195,7 @@ public sealed class Gamepad : IDisposable
 
     private enum ControllerAxis { LeftY = 1, RightX, RightY, LeftTrigger, RightTrigger }
 
-    private enum ControllerButton { A, B, X, Y, LeftStick = 7, LeftShoulder = 9, RightShoulder, DpadUp, DpadDown, DpadLeft, DpadRight }
+    private enum ControllerButton { A, B, X, Y, Back = 4, LeftStick = 7, LeftShoulder = 9, RightShoulder, DpadUp, DpadDown, DpadLeft, DpadRight }
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct JoystickGuid(ulong First, ulong Second);

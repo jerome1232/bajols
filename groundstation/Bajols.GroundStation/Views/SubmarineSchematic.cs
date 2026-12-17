@@ -14,6 +14,15 @@ public sealed class SubmarineSchematic : Control
     /// <summary>Identifies the buoyancy input.</summary>
     public static readonly StyledProperty<double> BuoyancyProperty =
         AvaloniaProperty.Register<SubmarineSchematic, double>(nameof(Buoyancy));
+    /// <summary>Identifies the starboard-positive rudder command.</summary>
+    public static readonly StyledProperty<double> RudderProperty =
+        AvaloniaProperty.Register<SubmarineSchematic, double>(nameof(Rudder));
+    /// <summary>Identifies the downward-positive dive-plane command.</summary>
+    public static readonly StyledProperty<double> DivePlaneProperty =
+        AvaloniaProperty.Register<SubmarineSchematic, double>(nameof(DivePlane));
+
+    static SubmarineSchematic() =>
+        AffectsRender<SubmarineSchematic>(ThrottleProperty, BuoyancyProperty, RudderProperty, DivePlaneProperty);
 
     /// <summary>Signed forward effort.</summary>
     public double Throttle
@@ -27,6 +36,20 @@ public sealed class SubmarineSchematic : Control
     {
         get => GetValue(BuoyancyProperty);
         set => SetValue(BuoyancyProperty, value);
+    }
+
+    /// <summary>Signed rudder command, with positive values turning starboard.</summary>
+    public double Rudder
+    {
+        get => GetValue(RudderProperty);
+        set => SetValue(RudderProperty, value);
+    }
+
+    /// <summary>Signed dive-plane command, with positive values requesting a dive.</summary>
+    public double DivePlane
+    {
+        get => GetValue(DivePlaneProperty);
+        set => SetValue(DivePlaneProperty, value);
     }
 
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
@@ -70,14 +93,15 @@ public sealed class SubmarineSchematic : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        double scale = Math.Min(Bounds.Width / 160, Bounds.Height / 80);
+        double scale = Math.Min(Bounds.Width / 144, Bounds.Height / 80);
         if (scale <= 0)
         {
             return;
         }
 
+        using var viewport = context.PushClip(new Rect(0, 0, Bounds.Width, Bounds.Height));
         using var transform = context.PushTransform(new Matrix(scale, 0, 0, scale,
-            (Bounds.Width - 160 * scale) / 2, (Bounds.Height - 80 * scale) / 2));
+            Bounds.Width - 144 * scale, (Bounds.Height - 80 * scale) / 2));
 
         IBrush Color(string key) => (IBrush)this.FindResource(ActualThemeVariant, key)!;
         var line = Color("StationOutline");
@@ -87,27 +111,6 @@ public sealed class SubmarineSchematic : Control
         var lamp = Color("StationNotice");
         void Block(IBrush brush, double x, double y, double w, double h) =>
             context.FillRectangle(brush, new Rect(x, y, w, h));
-
-        using (context.PushOpacity(0.22))
-        {
-            for (int x = 8; x <= 152; x += 8)
-            {
-                Block(line, x, 8, 0.25, 64);
-            }
-
-            for (int y = 8; y <= 72; y += 8)
-            {
-                Block(line, 8, y, 144, 0.25);
-            }
-        }
-        foreach (int x in new[] { 8, 147 })
-        {
-            foreach (int y in new[] { 8, 72 })
-            {
-                Block(line, x, y, 5, 0.6);
-                Block(line, x == 8 ? x : x + 5, y == 8 ? y : y - 5, 0.6, 5);
-            }
-        }
 
         if (fishFrame >= 0)
         {
@@ -136,8 +139,15 @@ public sealed class SubmarineSchematic : Control
             Block(water, x, 27, 2, 1);
         }
 
-        Block(line, 28, 30, 5, 30);
-        Block(line, 33, 34, 5, 22);
+        double rudder = double.IsFinite(Rudder) ? Math.Clamp(Rudder, -1, 1) : 0;
+        double rudderForeshortening = 1 - 0.7 * Math.Abs(rudder);
+        using (context.PushTransform(new Matrix(rudderForeshortening, 0, 0, 1,
+                   33 * (1 - rudderForeshortening), 0)))
+        {
+            Block(line, 28, 30, 5, 30);
+            Block(line, 33, 34, 5, 22);
+        }
+
         Block(light, 20, 44, 14, 2);
 
         // Stepped hull silhouette, with a narrow highlight along the upper edge.
@@ -157,6 +167,13 @@ public sealed class SubmarineSchematic : Control
         {
             Block(line, x, 41, 5, 5);
             Block(water, x + 1, 42, 3, 3);
+        }
+
+        double divePlane = double.IsFinite(DivePlane) ? Math.Clamp(DivePlane, -1, 1) : 0;
+        using (context.PushTransform(Matrix.CreateRotation(-divePlane * 0.45) * Matrix.CreateTranslation(35, 45)))
+        {
+            Block(line, -7, -1, 8, 3);
+            Block(water, -6, 0, 6, 1);
         }
 
         // The two cutaways show the commanded ballast state.

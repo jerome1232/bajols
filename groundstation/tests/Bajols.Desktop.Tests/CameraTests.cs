@@ -17,6 +17,24 @@ public sealed class CameraTests
         public override long GetTimestamp() => Now;
     }
 
+    /// <summary>Simulated camera captures cycle through distinct underwater cartoons.</summary>
+    [Fact]
+    public void SimulatedCameraCyclesThroughUnderwaterScenes()
+    {
+        uint[] ids = [1, 2, 3];
+        byte[][] frames = ids.Select(id => CameraTestCard.Create(0, id)).ToArray();
+        Assert.False(frames[0].SequenceEqual(frames[1]));
+        Assert.False(frames[1].SequenceEqual(frames[2]));
+        Assert.False(frames[2].SequenceEqual(frames[0]));
+        foreach (byte[] frame in frames)
+        {
+            using var image = SKBitmap.Decode(frame);
+            Assert.NotNull(image);
+            Assert.Equal(160, image.Width);
+            Assert.Equal(120, image.Height);
+        }
+    }
+
     /// <summary>Lost, duplicated and stale responses cannot advance the requested byte offset.</summary>
     [Fact]
     public async Task RetryAndCadence()
