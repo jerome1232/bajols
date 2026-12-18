@@ -78,8 +78,10 @@ package-windows:
     - cd groundstation
     - dotnet restore Bajols.GroundStation.slnx --locked-mode
     - dotnet publish Bajols.GroundStation -c Release -r win-x64 --self-contained true "-p:Version=$env:DISPLAY_VERSION" -o package-publish
+    - '& .\packaging\download-sdl2.ps1'
     - |
       if (!(Test-Path package-publish/Bajols.GroundStation.exe)) { throw "Missing executable" }
+      if (!(Test-Path package-publish/SDL2.dll)) { throw "Missing SDL2 gamepad runtime" }
       New-Item -ItemType Directory -Path packages -Force | Out-Null
       & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:DISPLAY_VERSION" packaging/windows.iss
       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

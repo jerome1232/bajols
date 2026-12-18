@@ -140,8 +140,8 @@ Run the Windows installer, or install the downloaded Linux package with
 `sudo apt install ./<package>.deb` or `sudo dnf install ./<package>.rpm`.
 On Linux, open **BAJOLS Ground Station** from the application menu or run
 `bajols-groundstation`. Each package bundles .NET. Keep your YAML file
-separately and select it with **Load YAML…** after launch. Windows gamepad support requires a separately
-installed x64 SDL2 DLL available to the application.
+separately and select it with **Load YAML…** after launch. The Windows installer
+includes the x64 SDL2 runtime required for gamepad support.
 
 ## Operate the simulator
 
@@ -357,8 +357,9 @@ latency remains OS/device-dependent and requires hardware testing.
 ## Gamepad
 
 The ground station uses the first SDL2-mapped game controller. On Debian or
-Ubuntu, install `libsdl2-2.0-0` if needed. On Windows, put the SDL2 runtime's
-`SDL2.dll` beside the executable and match its architecture. Connect the
+Ubuntu, install `libsdl2-2.0-0` if needed. The Windows installer includes the
+x64 `SDL2.dll`; manually assembled Windows builds need the matching SDL2 runtime
+beside the executable. Connect the
 controller by USB or Bluetooth and keep the ground-station window focused.
 
 While disconnected from the vehicle, select **Calibrate gamepad…**. Release both

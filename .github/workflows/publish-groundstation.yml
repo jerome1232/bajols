@@ -61,12 +61,19 @@ jobs:
           --runtime ${{ matrix.rid }} --self-contained true
           -p:Version=${{ needs.version.outputs.display }}
           --output package-publish
+      - name: Stage SDL2 gamepad runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/download-sdl2.ps1
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           if (!(Test-Path package-publish/Bajols.GroundStation.exe)) {
             throw "The published application is missing."
+          }
+          if (!(Test-Path package-publish/SDL2.dll)) {
+            throw "The published application is missing the SDL2 gamepad runtime."
           }
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           New-Item -ItemType Directory -Path packages -Force | Out-Null
