@@ -21,24 +21,24 @@ public sealed class MegaProvisioningTests
         Assert.Contains("Confirm replacement", failure.Message);
     }
 
-    /// <summary>Checks YAML loader compatibility and protects an existing configuration from overwrite.</summary>
+    /// <summary>Checks generated YAML uses the selected-port workflow and protects existing files.</summary>
     [Fact]
-    public void Generated_yaml_loads_with_verified_identity_and_runtime_port()
+    public void Generated_yaml_loads_with_verified_identity_without_a_runtime_port()
     {
         const string identity = "0102030405060708090A0B0C0D0E0F10";
-        const string vehiclePort = "/dev/serial/by-id/vehicle #1";
         var output = Directory.CreateTempSubdirectory();
         try
         {
-            string path = MegaProvisioning.SaveStationYaml(output.FullName, identity, vehiclePort);
+            string path = MegaProvisioning.SaveStationYaml(output.FullName, identity);
             var configuration = StationConfiguration.Load(path);
 
             Assert.Equal("serial", configuration.Transport);
             Assert.Equal(identity, configuration.ExpectedVehicleId);
-            Assert.Equal(vehiclePort, configuration.Port);
+            Assert.Null(configuration.DeprecatedPort);
+            Assert.DoesNotContain("\nport:", "\n" + File.ReadAllText(path));
             Assert.Equal(115200, configuration.BaudRate);
-            Assert.Throws<IOException>(() => MegaProvisioning.SaveStationYaml(output.FullName, identity, "COM4"));
-            Assert.Equal(vehiclePort, StationConfiguration.Load(path).Port);
+            Assert.Throws<IOException>(() => MegaProvisioning.SaveStationYaml(output.FullName, identity));
+            Assert.Null(StationConfiguration.Load(path).DeprecatedPort);
         }
         finally
         {

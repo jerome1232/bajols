@@ -41,18 +41,18 @@ internal static class MegaProvisioning
     }
 
     /// <summary>Saves a loadable station configuration for the verified vehicle.</summary>
-    public static string SaveStationYaml(string output, string vehicleId, string vehiclePort)
+    public static string SaveStationYaml(string output, string vehicleId)
     {
         var configuration = new StationConfiguration
         {
             Transport = "serial",
-            Port = vehiclePort.Trim(),
             ExpectedVehicleId = vehicleId
         };
         configuration.Validate();
         var serializer = new SerializerBuilder()
             .WithNamingConvention(UnderscoredNamingConvention.Instance)
             .WithQuotingNecessaryStrings()
+            .ConfigureDefaultValuesHandling(DefaultValuesHandling.OmitNull)
             .Build();
         var path = Path.Combine(output, "vehicle.yaml");
         SaveNew(path, Encoding.UTF8.GetBytes(serializer.Serialize(configuration)));

@@ -32,7 +32,6 @@ internal sealed class MegaProvisioningDialog : Window
     /// <summary>Reports the checked identity and transaction status.</summary>
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
 
-    private readonly TextBox vehiclePort = new() { PlaceholderText = "/dev/ttyACM1 or COM4" };
     private readonly Button saveYaml = new() { Content = "Generate YAML" };
     private readonly TextBlock yamlStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel yamlOptions = new() { IsVisible = false, Spacing = 8 };
@@ -53,8 +52,10 @@ internal sealed class MegaProvisioningDialog : Window
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        yamlOptions.Children.Add(new TextBlock { Text = "Vehicle runtime serial port (used by the ground station)" });
-        yamlOptions.Children.Add(vehiclePort);
+        yamlOptions.Children.Add(new TextBlock
+        {
+            Text = "Select the vehicle's serial port from the top-bar dropdown after loading this YAML."
+        });
         yamlOptions.Children.Add(saveYaml);
         yamlOptions.Children.Add(yamlStatus);
         Content = new StackPanel
@@ -127,7 +128,6 @@ internal sealed class MegaProvisioningDialog : Window
         startFresh.IsChecked = false;
         provisioned = null;
         yamlOptions.IsVisible = false;
-        vehiclePort.Text = "";
         yamlStatus.Text = "";
         saveYaml.IsEnabled = true;
         SetBusy(true, "Reading the Mega’s EEPROM…");
@@ -212,7 +212,7 @@ internal sealed class MegaProvisioningDialog : Window
 
         try
         {
-            string path = MegaProvisioning.SaveStationYaml(vehicle.Output, vehicle.VehicleId, vehiclePort.Text ?? "");
+            string path = MegaProvisioning.SaveStationYaml(vehicle.Output, vehicle.VehicleId);
             yamlStatus.Text = $"Saved {path}. Open it using Load YAML…";
             saveYaml.IsEnabled = false;
         }

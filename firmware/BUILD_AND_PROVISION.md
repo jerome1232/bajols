@@ -480,7 +480,6 @@ Copy the appropriate bundle's vehicle ID into a separate YAML configuration:
 ```yaml
 schema_version: 1
 transport: serial
-port: "/dev/ttyUSB0"
 expected_vehicle_id: "COPY_THE_32_HEX_CHARACTERS_FROM_THE_MANIFEST"
 baud_rate: 115200
 ```
@@ -488,7 +487,9 @@ baud_rate: 115200
 A Mega commonly appears as `/dev/ttyACM0`, a USB-UART ESP32 as `/dev/ttyUSB0`,
 and Windows boards as `COM3` or similar. Use the physical vehicle ID from the
 manifest. Open the ground station and use **Load YAML…** to select the file while
-disconnected. To supply the file at startup from a source checkout, run:
+disconnected, then select the vehicle's port from the top-bar dropdown. Linux lists
+only `/dev/ttyUSB*` and `/dev/ttyACM*`; Windows lists `COM*`. A legacy YAML
+`port` field is ignored. To supply the file at startup from a source checkout, run:
 
 ```sh
 dotnet run --project groundstation/Bajols.GroundStation -- --config /absolute/path/to/vehicle.yaml

@@ -50,9 +50,10 @@ public sealed record StationConfiguration
     public string Transport { get; init; } = "simulator";
 
     /// <summary>
-    /// Explicit serial device path or COM port name; unused for simulation.
+    /// Deprecated YAML field retained for compatibility and ignored; choose the port in the ground station.
     /// </summary>
-    public string Port { get; init; } = "";
+    [YamlMember(Alias = "port")]
+    public string? DeprecatedPort { get; init; }
 
     /// <summary>
     /// Expected provisioned vehicle identity as 32 hexadecimal characters in wire-byte order.
@@ -115,11 +116,6 @@ public sealed record StationConfiguration
         if (ExpectedVehicleId is null || ExpectedVehicleId.Length != VehicleIdHexLength || !ExpectedVehicleId.All(Uri.IsHexDigit) || ExpectedVehicleId.All(c => c == '0'))
         {
             throw new ConfigurationException("expected_vehicle_id must be exactly 32 hexadecimal characters.");
-        }
-
-        if (Transport == "serial" && string.IsNullOrWhiteSpace(Port))
-        {
-            throw new ConfigurationException("serial transport requires a port.");
         }
 
         if (Transport == "serial" && ExpectedVehicleId.Equals(SimulatorVehicleId, StringComparison.OrdinalIgnoreCase))

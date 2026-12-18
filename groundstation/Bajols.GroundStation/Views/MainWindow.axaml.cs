@@ -97,11 +97,13 @@ public partial class MainWindow : Window
     /// </summary>
     private MainWindowViewModel? Model => DataContext as MainWindowViewModel;
 
-    private void ToggleStationMenu(object? sender, RoutedEventArgs e) =>
+    private void ToggleStationMenu(object? sender, RoutedEventArgs e)
+    {
         StationMenuPanel.IsVisible = !StationMenuPanel.IsVisible;
+    }
 
-    private void CloseStationMenu(object? sender, RoutedEventArgs e) =>
-        StationMenuPanel.IsVisible = false;
+    private void RefreshSerialPorts(object? sender, RoutedEventArgs e) =>
+        Model?.RefreshSerialPorts();
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {

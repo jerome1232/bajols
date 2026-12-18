@@ -36,7 +36,8 @@ public sealed class DashboardTests
         {
             UseHeadlessDrawing = false
         }).SetupWithoutStarting();
-        var vm = new MainWindowViewModel(() => null, TimeProvider.System);
+        var vm = new MainWindowViewModel(() => null, TimeProvider.System,
+            () => ["/dev/ttyUSB0", "/dev/ttyACM0"]);
         var window = new MainWindow(null)
         {
             DataContext = vm
@@ -52,6 +53,7 @@ public sealed class DashboardTests
             themePicker.SelectedIndex = 0;
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(ConnectionState.Disconnected, vm.Connection);
+            Assert.Equal("Connect", vm.ConnectionButtonLabel);
             Assert.Equal("UNKNOWN", vm.VehicleState);
             Assert.Contains("Connect to a camera-equipped vehicle",
                 window.GetVisualDescendants().OfType<CameraPreview>().Single()
@@ -227,6 +229,8 @@ public sealed class DashboardTests
             window.Width = defaultWidth;
             window.Height = defaultHeight;
             Wait(vm.ConnectAsync(), vm);
+            Assert.Equal("Disconnect", vm.ConnectionButtonLabel);
+            Assert.Same(vm.DisconnectCommand, vm.ConnectionButtonCommand);
             Until(() => vm.LinkFreshness == "CONFIRMED", vm);
             Until(() => vm.RadioStrength.Contains("RX", StringComparison.Ordinal), vm);
             var radioAttitudeView = window.GetVisualDescendants().OfType<SubmarineAttitude>().Single();
@@ -357,6 +361,7 @@ public sealed class DashboardTests
             vm.RestoreDepthCommand.Execute(null);
             Until(() => vm.HasDepth, vm);
             Wait(vm.DisconnectAsync(), vm);
+            Assert.Equal("Connect", vm.ConnectionButtonLabel);
             Assert.True(window.FindControl<Button>("LoadConfigItem")!.IsEnabled);
             Assert.Equal("UNKNOWN", vm.VehicleState);
             Wait(vm.ConnectAsync(), vm);
@@ -633,11 +638,22 @@ public sealed class DashboardTests
             Assert.Contains("Unsupported schema_version", vm.StatusMessage);
             Assert.False(vm.ConnectCommand.CanExecute(null));
 
-            File.WriteAllText(path, "transport: serial\nport: /dev/vehicle\nexpected_vehicle_id: '01010101010101010101010101010101'");
+            File.WriteAllText(path, "transport: serial\nport: /dev/legacy\nexpected_vehicle_id: '01010101010101010101010101010101'");
             vm.LoadConfiguration(path);
-            Assert.True(vm.ConnectCommand.CanExecute(null));
+            Assert.False(vm.ConnectCommand.CanExecute(null));
             Assert.False(vm.IsSimulation);
-            Assert.Contains("/dev/vehicle", vm.StatusMessage);
+            Assert.DoesNotContain("/dev/legacy", vm.StatusMessage);
+            Assert.Null(vm.SelectedSerialPort);
+            Assert.Equal(["/dev/ttyACM0", "/dev/ttyUSB0"], vm.SerialPorts);
+            Assert.True(window.FindControl<ComboBox>("SerialPortPicker")!.IsVisible);
+            Assert.True(window.FindControl<Button>("RefreshSerialPortsButton")!.IsVisible);
+            Assert.True(window.FindControl<Button>("ConnectionButton")!.IsVisible);
+            Assert.False(window.FindControl<Border>("StationMenuPanel")!.IsVisible);
+            Assert.Equal("Connect", vm.ConnectionButtonLabel);
+            Assert.Same(vm.ConnectCommand, vm.ConnectionButtonCommand);
+            vm.SelectedSerialPort = "/dev/ttyUSB0";
+            Assert.True(vm.ConnectCommand.CanExecute(null));
+            Assert.Contains("/dev/ttyUSB0", vm.StatusMessage);
 
             File.WriteAllText(path, "transport: simulator\ndead_zone: 0.01\ninput_freshness_ms: 100");
             vm.HoldInput(true);

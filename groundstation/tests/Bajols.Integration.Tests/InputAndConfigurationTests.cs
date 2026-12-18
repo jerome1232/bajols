@@ -97,7 +97,6 @@ public sealed class InputAndConfigurationTests
     [InlineData("unknown_key: 1")]
     [InlineData("transport: simulator\ntransport: serial")]
     [InlineData("transport: serial")]
-    [InlineData("transport: serial\nport: COM3")]
     [InlineData("expected_vehicle_id: invalid")]
     [InlineData("expected_vehicle_id: null")]
     [InlineData("baud_rate: 9600")]
@@ -139,6 +138,30 @@ public sealed class InputAndConfigurationTests
             Assert.Equal("simulator", StationConfiguration.Load(path).Transport);
             File.WriteAllText(path, new string('x', 16385));
             Assert.Throws<ConfigurationException>(() => StationConfiguration.Load(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>Serial YAML no longer requires a port, and a legacy port value is retained but ignored.</summary>
+    [Fact]
+    public void Serial_configuration_ignores_legacy_yaml_port()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path,
+                "schema_version: 1\ntransport: serial\nport: COM7\nexpected_vehicle_id: '0102030405060708090A0B0C0D0E0F10'");
+            var configuration = StationConfiguration.Load(path);
+
+            Assert.Equal("serial", configuration.Transport);
+            Assert.Equal("COM7", configuration.DeprecatedPort);
+
+            File.WriteAllText(path,
+                "schema_version: 1\ntransport: serial\nexpected_vehicle_id: '0102030405060708090A0B0C0D0E0F10'");
+            Assert.Null(StationConfiguration.Load(path).DeprecatedPort);
         }
         finally
         {

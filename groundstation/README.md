@@ -301,10 +301,12 @@ run the following from `groundstation/`. For an installed Linux build, run
 dotnet run --project Bajols.GroundStation -- --config /path/to/station.yaml
 ```
 
-Schema 1 selects `transport: simulator` or `transport: serial`. Serial also requires
-an explicit port (such as `/dev/ttyACM0` or `COM3`) and the actual provisioned
-32-hex-character vehicle ID; the simulator ID cannot be used for serial. Baud is
-fixed at the BCP v1 115200/8N1 profile. This adapter requires BCP firmware/another BCP
+Schema 1 selects `transport: simulator` or `transport: serial`. Serial requires
+the actual provisioned 32-hex-character vehicle ID; the simulator ID cannot be
+used for serial. Select the vehicle's port from the top-bar dropdown: Linux lists only
+`/dev/ttyUSB*` and `/dev/ttyACM*`, and Windows lists `COM*`. The legacy YAML
+`port` field is ignored. Baud is fixed at the BCP v1 115200/8N1 profile. This
+adapter requires BCP firmware/another BCP
 peer. The default vehicle build now integrates BCP without actuator
 support; it requires verified writable startup before establishing a session.
 See [vehicle integration](../firmware/vehicle/README.md) and

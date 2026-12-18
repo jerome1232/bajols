@@ -113,10 +113,12 @@ native tests or compile CI. Use the independent emergency latch and validate the
 board's endurance/brownout policy before any operational control implementation.
 The current fixed pairs are not wear leveling.
 
-For the existing ground station, select `transport: serial`, the correct `port`,
-`baud_rate: 115200` and the bundle's `expected_vehicle_id` in a separate vehicle
-configuration. Open the ground station and use **Load YAML…** to select that
-file while disconnected. Monitoring can connect but its unsupported control
+For the existing ground station, select `transport: serial`, `baud_rate: 115200`
+and the bundle's `expected_vehicle_id` in a separate vehicle configuration.
+Open the ground station and use **Load YAML…** to select that file while
+disconnected, then select the serial port from the top-bar dropdown. Linux lists only
+`/dev/ttyUSB*` and `/dev/ttyACM*`; Windows lists `COM*`. A legacy YAML `port`
+field is ignored. Monitoring can connect but its unsupported control
 capabilities keep Arm unavailable. Physical USB reset,
 port permission and programmer behavior remain to be checked on actual hardware.
 

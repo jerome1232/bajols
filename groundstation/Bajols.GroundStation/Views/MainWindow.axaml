@@ -45,6 +45,17 @@
                     BorderBrush="{DynamicResource StationOutline}"
                     Foreground="{DynamicResource StationHighlight}"
                     AutomationProperties.Name="Theme" />
+          <TextBlock Text="Port" IsVisible="{Binding IsSerialTransport}" VerticalAlignment="Center" />
+          <ComboBox x:Name="SerialPortPicker" Width="150" ItemsSource="{Binding SerialPorts}"
+                    SelectedItem="{Binding SelectedSerialPort, Mode=TwoWay}"
+                    IsEnabled="{Binding CanSelectSerialPort}" IsVisible="{Binding IsSerialTransport}"
+                    AutomationProperties.Name="Vehicle serial port" />
+          <Button x:Name="RefreshSerialPortsButton" Content="Refresh"
+                  IsEnabled="{Binding CanSelectSerialPort}" IsVisible="{Binding IsSerialTransport}"
+                  Click="RefreshSerialPorts" />
+          <Button x:Name="ConnectionButton" Content="{Binding ConnectionButtonLabel}"
+                  Command="{Binding ConnectionButtonCommand}" IsEnabled="{Binding CanUseConnectionButton}"
+                  AutomationProperties.Name="Connect or disconnect vehicle" />
           <TextBlock Text="{Binding Connection}" Foreground="{DynamicResource StationNotice}" VerticalAlignment="Center" />
           <Button x:Name="StationMenu" Width="32" Height="28" Padding="6,5"
                   Background="Transparent" BorderBrush="Transparent"
@@ -275,10 +286,6 @@
                 HorizontalContentAlignment="Left" Click="ChooseConfiguration" />
         <Button Content="Provision Mega…" IsEnabled="{Binding CanLoadConfiguration}"
                 HorizontalContentAlignment="Left" Click="ProvisionMega" />
-        <Button Content="Connect" Command="{Binding ConnectCommand}" HorizontalContentAlignment="Left"
-                Click="CloseStationMenu" />
-        <Button Content="Disconnect" Command="{Binding DisconnectCommand}" HorizontalContentAlignment="Left"
-                Click="CloseStationMenu" />
         <Button x:Name="DiagnosticsItem" Content="Vehicle diagnostics…" HorizontalContentAlignment="Left"
                 Click="ShowDiagnostics" />
         <Button x:Name="SensorsItem" Content="Sensor calibration…" IsEnabled="{Binding CanLoadConfiguration}"

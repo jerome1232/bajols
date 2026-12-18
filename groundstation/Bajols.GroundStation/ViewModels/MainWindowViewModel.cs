@@ -47,6 +47,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     private StationConfiguration? configuration;
     private string? configurationFileName;
     private readonly string? recentConfigurationFile;
+    private readonly Func<IReadOnlyList<string>> serialPortProvider;
+    private IReadOnlyList<string> serialPorts = [];
+    private string? selectedSerialPort;
 
     /// <summary>
     /// Thread-safe fresh operator input shared with the background session client.
@@ -114,6 +117,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// Operator-facing configuration or command error that takes precedence in the status banner.
     /// </summary>
     private string? problem;
+    private string? serialPortError;
 
     /// <summary>
     /// Current on-screen forward-effort request normalized to -1 through 1.
@@ -288,9 +292,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// <summary>
     /// Initializes validated configuration, fresh operator input, explicit commands and presentation refresh scheduling.
     /// </summary>
-    public MainWindowViewModel(Func<StationConfiguration?> loadConfiguration, TimeProvider clock)
+    public MainWindowViewModel(Func<StationConfiguration?> loadConfiguration, TimeProvider clock,
+        Func<IReadOnlyList<string>>? serialPortProvider = null)
     {
         this.clock = clock;
+        this.serialPortProvider = serialPortProvider ?? SerialPortDiscovery.GetSelectablePorts;
         simulationOrigin = clock.GetTimestamp();
         try
         {
@@ -311,7 +317,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
             Refresh();
         }
 
-        ConnectCommand = new(ConnectAsync, Error, () => configuration != null && CanLoadConfiguration);
+        ConnectCommand = new(ConnectAsync, Error, () => CanConnect);
         DisconnectCommand = new(DisconnectAsync, Error, () => client != null);
         ArmCommand = new(() => Request(MessageType.Arm), Error, () => CanArm);
         DisarmCommand = new(() => Request(MessageType.Disarm), Error, () => CanStop);
@@ -352,6 +358,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
             SimulateForwardObstacle = false;
             return Task.CompletedTask;
         }, Error, () => simulator != null);
+        RefreshSerialPorts();
         timer = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) => UpdatePresentation());
         timer.Start();
     }
@@ -399,7 +406,84 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     /// Whether a configuration can be selected while the link is idle.
     /// </summary>
     public bool CanLoadConfiguration => client is null && !disconnecting && !disposed;
-    internal string? SensorPort => configuration?.Port;
+    internal string? SensorPort => SelectedSerialPort;
+
+    /// <summary>Supported serial ports currently reported by the operating system.</summary>
+    public IReadOnlyList<string> SerialPorts => serialPorts;
+
+    /// <summary>The explicitly selected vehicle serial port.</summary>
+    public string? SelectedSerialPort
+    {
+        get => selectedSerialPort;
+        set
+        {
+            if (value is not null && !serialPorts.Contains(value, StringComparer.Ordinal))
+            {
+                value = null;
+            }
+
+            if (selectedSerialPort == value)
+            {
+                return;
+            }
+
+            selectedSerialPort = value;
+            Changed();
+            Refresh();
+        }
+    }
+
+    /// <summary>Whether the active configuration uses a physical serial link.</summary>
+    public bool IsSerialTransport => configuration?.Transport == "serial";
+
+    /// <summary>Whether the serial-port selector can currently be changed.</summary>
+    public bool CanSelectSerialPort => IsSerialTransport && CanLoadConfiguration;
+
+    /// <summary>Text for the top-bar connection action.</summary>
+    public string ConnectionButtonLabel => disconnecting ? "Disconnecting…" : client is null ? "Connect" : "Disconnect";
+
+    /// <summary>Connection action matching whether a client currently exists.</summary>
+    public AsyncCommand ConnectionButtonCommand => client is null ? ConnectCommand : DisconnectCommand;
+
+    /// <summary>Whether the current top-bar connection action can run.</summary>
+    public bool CanUseConnectionButton => client is null
+        ? ConnectCommand.CanExecute(null)
+        : !disconnecting && DisconnectCommand.CanExecute(null);
+
+    /// <summary>Hint displayed beside the available serial ports.</summary>
+    public string SerialPortHint => serialPortError ??
+        (serialPorts.Count == 0 ? "No supported ports found. Connect a board and refresh." : "Select the vehicle's port.");
+
+    /// <summary>Refreshes the OS port list, preserving a selection only while it remains available.</summary>
+    public void RefreshSerialPorts()
+    {
+        try
+        {
+            serialPorts = serialPortProvider()
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            serialPortError = null;
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or
+                                        System.ComponentModel.Win32Exception or
+                                        InvalidOperationException or PlatformNotSupportedException)
+        {
+            serialPorts = [];
+            serialPortError = $"Could not enumerate serial ports. {failure.Message}";
+        }
+
+        if (selectedSerialPort is not null && !serialPorts.Contains(selectedSerialPort, StringComparer.Ordinal))
+        {
+            selectedSerialPort = null;
+        }
+
+        Refresh();
+    }
+
+    private bool CanConnect => configuration is not null && CanLoadConfiguration &&
+        (configuration.Transport == "simulator" ||
+         selectedSerialPort is not null && serialPorts.Contains(selectedSerialPort, StringComparer.Ordinal));
 
     /// <summary>
     /// Validates a selected YAML file before replacing the configuration of an idle station.
@@ -430,6 +514,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
         input = new(clock, loaded.InputFreshnessMs, loaded.DeadZone);
         configuration = loaded;
         configurationFileName = Path.GetFileName(path);
+        Changed(nameof(IsSerialTransport));
+        Changed(nameof(CanSelectSerialPort));
         Changed(nameof(DepthGaugeMaximumMetres));
         Changed(nameof(DepthIndicatorOffset));
         Changed(nameof(DepthGaugeTicks));
@@ -464,6 +550,14 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
             return;
         }
 
+        if (configuration.Transport == "serial" &&
+            (selectedSerialPort is null || !serialPorts.Contains(selectedSerialPort, StringComparer.Ordinal)))
+        {
+            problem = "Select an available serial port before connecting.";
+            Refresh();
+            return;
+        }
+
         problem = null;
         ReleaseInput();
         IByteTransport transport;
@@ -473,7 +567,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
         }
         else
         {
-            transport = new SerialByteTransport(configuration.Port, configuration.ReadTimeoutMs, configuration.WriteTimeoutMs, configuration.BufferBytes);
+            transport = new SerialByteTransport(selectedSerialPort!, configuration.ReadTimeoutMs, configuration.WriteTimeoutMs, configuration.BufferBytes);
         }
 
         var connectionInput = input;
@@ -1156,10 +1250,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IAsyncDisposab
     {
         get
         {
-            string status = problem ?? Snapshot?.Error ?? (configuration?.Transport switch
+            string status = problem ?? (IsSerialTransport ? serialPortError : null) ?? Snapshot?.Error ?? (configuration?.Transport switch
             {
                 "simulator" => $"SIMULATION · {LinkFreshness}",
-                "serial" => $"SERIAL · {LinkFreshness} · {configuration.Port}",
+                "serial" => selectedSerialPort is null
+                    ? $"SERIAL · {SerialPortHint} · {LinkFreshness}"
+                    : $"SERIAL · {LinkFreshness} · {selectedSerialPort}",
                 _ => "Load a YAML configuration to connect."
             });
             return configurationFileName is null ? status : $"{status} · Active config: {configurationFileName}";
